@@ -441,58 +441,87 @@ void main() {
       expect(kernel.lookups, 0);
     });
 
-    test('760 configuration reuses the saved target without opening a Steam session', () async {
-      setup.dispose();
-      cloud.dispose();
-      final steamRoot = await Directory(p.join(directory.path, 'Steam'))
-          .create();
-      await settings.set('steamPath', steamRoot.path);
-      await File(p.join(steamRoot.path, 'cloud_redirect.dll'))
-          .writeAsBytes([77, 90]);
-      cloud = CloudService(
-        paths: kernel.paths,
-        settings: settings,
-        configDirectory: p.join(directory.path, 'cloud-config'),
-        processReader: () async => [],
-        capabilityProbe: (_) async =>
-            const CloudPluginCapabilities(steam760: true),
-        client: MockClient(
-          (_) async => throw StateError('Setup must not connect'),
-        ),
-      );
-      await cloud.refreshStatus();
-      final target = await cloud.saveStorage(
-        name: 'My 760',
-        kind: 'steam760',
-        values: {},
-      );
-      setup = KernelSetupService(
-        kernel: kernel,
-        cloud: cloud,
-        steam: SteamProcessActions(
-          isRunning: () async => false,
-          start: () async {},
-          stop: () async {},
-          restart: () async {},
-        ),
-      );
+    for (final initialProvider in ['folder', 'steam']) {
+      test(
+        '760 configuration reuses the saved target from $initialProvider without opening a Steam session',
+        () async {
+          setup.dispose();
+          cloud.dispose();
+          final steamRoot = await Directory(p.join(directory.path, 'Steam'))
+              .create();
+          await settings.set('steamPath', steamRoot.path);
+          await File(p.join(steamRoot.path, 'cloud_redirect.dll'))
+              .writeAsBytes([77, 90]);
+          final saveRoot = await Directory(p.join(directory.path, 'saves'))
+              .create();
+          final save = File(p.join(saveRoot.path, 'save.dat'));
+          const saveBytes = [1, 2, 3];
+          await save.writeAsBytes(saveBytes);
+          final configDirectory = await Directory(
+            p.join(directory.path, 'cloud-config'),
+          ).create();
+          await File(p.join(configDirectory.path, 'config.json')).writeAsString(
+            jsonEncode({
+              'provider': initialProvider,
+              'sync_path': saveRoot.path,
+            }),
+          );
+          cloud = CloudService(
+            paths: kernel.paths,
+            settings: settings,
+            configDirectory: configDirectory.path,
+            processReader: () async => [],
+            capabilityProbe: (_) async =>
+                const CloudPluginCapabilities(steam760: true),
+            client: MockClient(
+              (_) async => throw StateError('Setup must not connect'),
+            ),
+          );
+          await cloud.refreshStatus();
+          final target = await cloud.saveStorage(
+            name: 'My 760',
+            kind: 'steam760',
+            values: {},
+          );
+          setup = KernelSetupService(
+            kernel: kernel,
+            cloud: cloud,
+            steam: SteamProcessActions(
+              isRunning: () async => false,
+              start: () async {},
+              stop: () async {},
+              restart: () async {},
+            ),
+          );
 
-      await setup.runStep(KernelSetupStep.steam760);
-      await setup.runStep(KernelSetupStep.steam760);
+          await setup.runStep(KernelSetupStep.steam760);
+          await setup.runStep(KernelSetupStep.steam760);
 
-      expect(cloud.activeStorageId, target.id);
-      expect(
-        cloud.savedStorageProfiles.where(
-          (profile) => profile.provider == 'steam760',
-        ),
-        hasLength(1),
+          expect(cloud.activeStorageId, target.id);
+          expect(cloud.provider, 'steam760');
+          expect(
+            cloud.savedStorageProfiles.where(
+              (profile) => profile.provider == 'steam760',
+            ),
+            hasLength(1),
+          );
+          expect(cloud.storage(target.id).name, 'My 760');
+          expect(
+            cloud.savedStorageProfiles
+                .where((profile) => profile.id == 'current')
+                .single
+                .provider,
+            initialProvider,
+          );
+          expect(cloud.syncPath, saveRoot.path);
+          expect(await save.readAsBytes(), saveBytes);
+          expect(
+            setup.statusOf(KernelSetupStep.steam760),
+            KernelSetupStepStatus.complete,
+          );
+        },
       );
-      expect(cloud.storage(target.id).name, 'My 760');
-      expect(
-        setup.statusOf(KernelSetupStep.steam760),
-        KernelSetupStepStatus.complete,
-      );
-    });
+    }
 
     test('setup accepts a non-760 cloud release without reinstalling it on retry', () async {
       setup.dispose();

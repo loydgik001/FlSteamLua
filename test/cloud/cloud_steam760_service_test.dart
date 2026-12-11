@@ -93,9 +93,8 @@ class _ObservedWorker extends CloudWorker {
         await File(request['payload_path'] as String).writeAsBytes(bytes);
         return {...result, 'size': bytes.length};
       case 'write':
-        final bytes = await File(
-          request['payload_path'] as String,
-        ).readAsBytes();
+        final bytes = await File(request['payload_path'] as String)
+            .readAsBytes();
         files[path] = bytes;
         return {...result, 'size': bytes.length};
       case 'delete':
@@ -227,23 +226,20 @@ void main() {
     await temp.delete(recursive: true);
   });
 
-  test(
-    'native provider proof enables plugin synchronization independently of management',
-    () async {
-      var proof = const CloudPluginCapabilities();
-      service.dispose();
-      service = create(probe: (_) async => proof);
-      for (final (candidate, expected) in [
-        (const CloudPluginCapabilities(), false),
-        (const CloudPluginCapabilities(steam760: true), true),
-      ]) {
-        proof = candidate;
-        await service.refreshPluginCapabilities(force: true);
-        expect(service.supportsSteam760, expected);
-        expect(service.availableProviders.contains('steam760'), expected);
-      }
-    },
-  );
+  test('native provider proof enables plugin synchronization independently of management', () async {
+    var proof = const CloudPluginCapabilities();
+    service.dispose();
+    service = create(probe: (_) async => proof);
+    for (final (candidate, expected) in [
+      (const CloudPluginCapabilities(), false),
+      (const CloudPluginCapabilities(steam760: true), true),
+    ]) {
+      proof = candidate;
+      await service.refreshPluginCapabilities(force: true);
+      expect(service.supportsSteam760, expected);
+      expect(service.availableProviders.contains('steam760'), expected);
+    }
+  });
 
   test(
     'inventory, 64-bit server quota and partial deletion preserve outcomes',
@@ -397,9 +393,8 @@ void main() {
       await service.configureProvider('steam760', {});
       await service.setMetadataSync(achievements: true, playtime: true);
       final config = jsonDecode(
-        await File(
-          p.join(service.configDirectory, 'config.json'),
-        ).readAsString(),
+        await File(p.join(service.configDirectory, 'config.json'))
+            .readAsString(),
       );
       expect(config['provider'], 'steam760');
       expect(config['sync_achievements'], true);
@@ -491,6 +486,54 @@ void main() {
       await service.configureProvider('folder', {});
       expect(service.provider, 'folder');
       expect(jsonDecode(await config.readAsString())['provider'], 'folder');
+    },
+  );
+
+  test(
+    'plugin watcher ignores unrelated Steam writes and probes DLL changes',
+    () async {
+      final probes = StreamController<int>.broadcast();
+      var probeCalls = 0;
+      service.dispose();
+      service = create(
+        probe: (_) async {
+          probes.add(++probeCalls);
+          return capabilities();
+        },
+      );
+      await service.refreshPluginCapabilities();
+      expect(probeCalls, 1);
+
+      final unrelated = File(p.join(library.parent.path, 'Steam.log'));
+      final unrelatedWrite = Completer<void>();
+      final directoryEvents = library.parent.watch().listen((event) {
+        if (p.equals(event.path, unrelated.path) &&
+            !unrelatedWrite.isCompleted) {
+          unrelatedWrite.complete();
+        }
+      });
+      try {
+        await unrelated.writeAsString('Steam log entry');
+        await unrelatedWrite.future.timeout(const Duration(seconds: 5));
+        expect(probeCalls, 1);
+        final unexpectedProbe = await probes.stream.first.timeout(
+          const Duration(seconds: 1),
+          onTimeout: () => -1,
+        );
+        expect(unexpectedProbe, -1);
+        expect(probeCalls, 1);
+
+        final changedProbe = probes.stream.first.timeout(
+          const Duration(seconds: 5),
+        );
+        await library.writeAsBytes([77, 90, 1, 2]);
+        expect(await changedProbe, 2);
+        expect(probeCalls, 2);
+      } finally {
+        await service.shutdown();
+        await directoryEvents.cancel();
+        await probes.close();
+      }
     },
   );
 

@@ -26,6 +26,12 @@ Failed/interrupted recovery backups are exempt from ordinary limits and can be i
 
 Residue cleanup and installation overwrite use their own or the central recovery entry, preview destinations, save current contents and roll back failure. Ordinary setting edits use atomic writes without continuous TOML history. See [operation backups](BACKUP_RECOVERY.en.md).
 
+## Steam purification
+
+Both the Steam client page and the bottom of the Core & plugins panel offer Purify Steam. After confirmation, it closes Steam, cleans client files and remnants from other library tools, restores the installed OpenSteamTool and CloudRedirect components, allows Steam updates and restarts Steam. Components retain their current files and enabled state; purification does not download or switch their versions.
+
+Game libraries, `userdata`, account records, Lua directories, manifest caches, core configuration and configured cloud-save folders are preserved. Other unprotected client and custom files are deleted without a cleanup backup. The task center shows progress, logs, and removed and skipped counts. Cancellation during cleanup restores the captured components before stopping, and leaves Steam closed. Completion means Steam has been asked to start; Steam continues the client update itself.
+
 ## Steam compatibility data
 
 Steam version compatibility selects repository, branch and format, previewing/downloading TOML by current DLL fingerprint. The same source serves automatic and manual downloads; cancelling edits preserves configuration. Writes require Steam closed.

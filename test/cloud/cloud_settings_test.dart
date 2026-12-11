@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_service.dart';
+import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
+import 'package:fl_steam_lua/features/kernel/kernel_config.dart';
+import 'package:fl_steam_lua/l10n/localization.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -25,6 +28,7 @@ void main() {
       settings: settings,
       configDirectory: config.parent.path,
       processReader: () async => [],
+      capabilityProbe: (_) async => const CloudPluginCapabilities(),
       credentialCodec: CredentialCodec(protect: (v) => v, unprotect: (v) => v),
     );
   });
@@ -33,6 +37,113 @@ void main() {
     service.dispose();
     settings.dispose();
     await temp.delete(recursive: true);
+  });
+
+  test(
+    'uninstalled plugin status does not reject an inactive storage provider',
+    () async {
+      await config.writeAsString(
+        jsonEncode({
+          'provider': 'steam',
+          'sync_path': p.join(temp.path, 'saves'),
+        }),
+      );
+      final before = await config.readAsBytes();
+
+      await service.refresh(includeRemote: false);
+      await service.refresh(includeRemote: false);
+
+      expect(service.pluginStatus?.installed, isFalse);
+      expect(service.status.pluginInstalled, isFalse);
+      expect(service.status.enabled, isFalse);
+      expect(service.status.configured, isFalse);
+      expect(service.provider, 'steam');
+      expect(service.lastError, isNull);
+      expect(service.loading, isFalse);
+      expect(await config.readAsBytes(), before);
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await expectLater(
+          service.refreshIfNeeded(),
+          throwsA(isA<FormatException>()),
+        );
+        expect(
+          service.lastError,
+          contains(localizationsFor(settings.language).cloudUnknownStorage),
+        );
+        expect(service.saves, isEmpty);
+        expect(await config.readAsBytes(), before);
+      }
+    },
+  );
+
+  Future<KernelConfig> prepareEnabledRedirect({
+    required String provider,
+    required bool installed,
+  }) async {
+    final kernel = KernelConfig(settings.steamPath);
+    await kernel.file.parent.create(recursive: true);
+    await kernel.file.writeAsString(
+      '[cloud]\nenabled = true\nlibrary = "cloud_redirect.dll"\n',
+    );
+    if (installed) {
+      await File(p.join(settings.steamPath, 'cloud_redirect.dll'))
+          .writeAsBytes([77, 90]);
+    }
+    await config.writeAsString(
+      jsonEncode({
+        'provider': provider,
+        'sync_path': p.join(temp.path, 'saves'),
+      }),
+    );
+    return kernel;
+  }
+
+  for (final installed in [false, true]) {
+    final provider = installed ? 'steam760' : 'folder';
+    test(
+      'passive refresh disables redirect with ${installed ? 'unsupported Steam 760' : 'a missing plugin'} and retains storage',
+      () async {
+        final kernel = await prepareEnabledRedirect(
+          provider: provider,
+          installed: installed,
+        );
+
+        await service.refreshStatus();
+
+        expect(kernel.readSync()['cloud']['enabled'], isFalse);
+        expect(service.status.enabled, isFalse);
+        expect(service.pluginStatus?.installed, installed);
+        expect(service.provider, provider);
+        expect(service.storage('current').provider, provider);
+        expect(
+          (jsonDecode(await config.readAsString()) as Map)['provider'],
+          provider,
+        );
+        if (installed) expect(service.status.configured, isFalse);
+      },
+    );
+  }
+
+  test('selecting an available provider keeps redirect disabled until manually enabled', () async {
+    final kernel = await prepareEnabledRedirect(
+      provider: 'steam760',
+      installed: true,
+    );
+    await service.refreshStatus();
+
+    await service.configureProvider('folder', {});
+    await service.refreshStatus();
+
+    expect(service.provider, 'folder');
+    expect(service.status.enabled, isFalse);
+    expect(kernel.readSync()['cloud']['enabled'], isFalse);
+
+    await service.enableRedirect();
+
+    expect(service.provider, 'folder');
+    expect(service.status.enabled, isTrue);
+    expect(kernel.readSync()['cloud']['enabled'], isTrue);
   });
 
   test(
@@ -297,9 +408,8 @@ void main() {
         'file_tokens.cloudredirect': 'slot.sav\troot-A\n',
       };
       for (final entry in metadata.entries) {
-        await File(
-          p.join(repository.path, entry.key),
-        ).writeAsString(entry.value);
+        await File(p.join(repository.path, entry.key))
+            .writeAsString(entry.value);
       }
       await File(p.join(repository.path, 'game.sav')).writeAsString('save');
       expect(

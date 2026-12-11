@@ -32,15 +32,13 @@ class _PluginUiService extends CloudService {
     required super.settings,
     required super.configDirectory,
     required super.client,
-    bool supports760 = false,
+    required super.capabilityProbe,
   }) : super(
          credentialCodec: CredentialCodec(
            protect: (b) => b,
            unprotect: (b) => b,
          ),
          processReader: () async => [],
-         capabilityProbe: (_) async =>
-             CloudPluginCapabilities(steam760: supports760),
        );
 
   final achievementModeSaved = Completer<void>();
@@ -104,12 +102,7 @@ class _PluginUiService extends CloudService {
   }
 
   @override
-  Future<CloudPluginStatus> inspectPlugin() async => CloudPluginStatus(
-    installed: true,
-    enabled: true,
-    path: p.join(settings.steamPath, 'cloud_redirect.dll'),
-    managedVersion: 'v2.6.10',
-  );
+  Future<CloudPluginStatus> inspectPlugin() => _ioZone.run(super.inspectPlugin);
 }
 
 Future<void> _flush(WidgetTester tester, [int count = 15]) async {
@@ -139,9 +132,11 @@ void main() {
   final requests = <Uri>[];
   var giteeOffline = false;
   var latestTag = 'v2.6.11';
+  var supports760 = false;
   const downloadedDll = [77, 90, 3, 4, 5];
 
   Future<void> create({bool community = false, bool steam760 = false}) async {
+    supports760 = steam760;
     temp = await Directory.systemTemp.createTemp('cloud-plugin-ui-');
     final paths = AppPaths(p.join(temp.path, 'app'));
     await paths.initialize();
@@ -158,6 +153,9 @@ void main() {
     await dll.parent.create(recursive: true);
     await dll.writeAsBytes([77, 90, 1, 2]);
     await File(p.join(settings.steamPath, 'steam.exe')).writeAsBytes([77, 90]);
+    await File(p.join(settings.steamPath, 'opensteamtool.toml')).writeAsString(
+      '[cloud]\nenabled = true\nlibrary = "cloud_redirect.dll"\n',
+    );
     metadata = File(paths.file('data/cloud-redirect-plugin.json'));
     await metadata.writeAsString(
       jsonEncode({
@@ -181,7 +179,8 @@ void main() {
       paths: paths,
       settings: settings,
       configDirectory: config.parent.path,
-      supports760: steam760,
+      capabilityProbe: (_) async =>
+          CloudPluginCapabilities(steam760: supports760),
       client: MockClient((request) async {
         requests.add(request.url);
         if (request.url.host == 'gitee.com' && giteeOffline) {
@@ -231,6 +230,74 @@ void main() {
     service.dispose();
     settings.dispose();
     await temp.delete(recursive: true);
+  }
+
+  for (final provider in ['steam', 'steam760']) {
+    testWidgets(
+      'unsupported provider $provider disables redirection until a usable provider is selected',
+      (tester) async {
+        final texts = localizationsFor('en');
+        await tester.runAsync(() => create(steam760: provider == 'steam760'));
+        try {
+          await tester.runAsync(() async {
+            await tester.pumpWidget(
+              _app(CloudRedirectPluginPage(service: service)),
+            );
+          });
+          await _flush(tester);
+          final redirection = find.byKey(
+            const ValueKey('cloud-plugin-redirection'),
+          );
+          final toggle = find.descendant(
+            of: redirection,
+            matching: find.byType(ui.Switch),
+          );
+          expect(tester.widget<ui.Switch>(toggle).onChanged, isNotNull);
+
+          await tester.runAsync(() async {
+            if (provider == 'steam760') {
+              supports760 = false;
+              await dll.writeAsBytes([77, 90, 1, 2, 3]);
+            } else {
+              final config = File(
+                p.join(service.configDirectory, 'config.json'),
+              );
+              final values = jsonDecode(await config.readAsString()) as Map;
+              values['provider'] = provider;
+              await config.writeAsString(jsonEncode(values));
+            }
+            await service.refresh(includeRemote: false);
+          });
+          await _flush(tester);
+
+          expect(service.provider, provider);
+          expect(
+            tester.widget<ui.DecorationListItem>(redirection).onPressed,
+            isNull,
+          );
+          expect(tester.widget<ui.Switch>(toggle).onChanged, isNull);
+          expect(tester.widget<ui.Switch>(toggle).value, isFalse);
+          expect(find.text(texts.cloudProviderUnavailable), findsOneWidget);
+          expect(find.text(texts.cloudSwitchProviderHint), findsOneWidget);
+
+          await tester.runAsync(() => service.configureProvider('folder', {}));
+          await _flush(tester);
+
+          expect(service.provider, 'folder');
+          expect(
+            tester.widget<ui.DecorationListItem>(redirection).onPressed,
+            isNotNull,
+          );
+          expect(tester.widget<ui.Switch>(toggle).onChanged, isNotNull);
+          expect(find.text(texts.cloudProviderUnavailable), findsNothing);
+          expect(find.text(texts.cloudSwitchProviderHint), findsNothing);
+          expect(tester.takeException(), isNull);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.runAsync(close);
+        }
+      },
+    );
   }
 
   for (final withTasks in [false, true]) {
@@ -1127,6 +1194,15 @@ void main() {
             await Future<void>.delayed(const Duration(milliseconds: 100));
           });
           await _flush(tester);
+          if (failure == 'initial load') {
+            expect(
+              find.descendant(
+                of: find.byKey(const ValueKey('cloud-plugin-status')),
+                matching: find.byType(ui.ActivityIndicator),
+              ),
+              findsNothing,
+            );
+          }
           if (failure == 'save settings') {
             await tester.runAsync(
               () => config.writeAsString('{invalid fixture'),
@@ -1320,6 +1396,8 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 100));
         });
         await _flush(tester);
+        await tester.runAsync(service.flush);
+        await tester.pump();
         expect(tasks.tasks, hasLength(1));
         expect(
           tasks.tasks.single.title,

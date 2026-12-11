@@ -156,6 +156,36 @@ class _CloudPageState extends State<CloudPage> {
     );
   }
 
+  Future<void> _toggleRedirect(bool enabled) async {
+    final title = context.l10n.localSaveRedirection;
+    try {
+      if (!await confirmCloudOperation(
+        context,
+        title: title,
+        details: [(context.l10n.path, service.pluginStatus!.path)],
+        explanation: context.l10n.cloudConfigurationRestartDescription,
+        steam: widget.steamProcess,
+        stopSteam: true,
+      )) {
+        return;
+      }
+      if (!mounted) return;
+      await runCloudOperation(
+        context,
+        service,
+        title: title,
+        tasks: widget.tasks,
+        appId: widget.game?.appId,
+        success: context.l10n.cloudConfigurationSavedRestart,
+        action: (_) async {
+          await service.redirectEnabled.set(enabled);
+        },
+      );
+    } catch (error) {
+      if (mounted) appui.showAppError(context, error);
+    }
+  }
+
   GameEntry _game(int id) => widget.game?.appId == id
       ? widget.game!
       : widget.games.where((game) => game.appId == id).firstOrNull ??
@@ -272,6 +302,21 @@ class _CloudPageState extends State<CloudPage> {
     final rows = groups.entries.toList()
       ..sort((a, b) => _gameName(a.key.$1).compareTo(_gameName(b.key.$1)));
     final status = service.status;
+    final providerAvailable = service.providerAvailable(status.provider);
+    final unavailableStorage =
+        !providerAvailable ||
+        !service.providerAvailable(service.browsingStorage.provider);
+    final error = service.lastError;
+    final errorTexts = localizationsFor(service.settings.language);
+    final emptyDescription =
+        error == 'Bad state: ${errorTexts.cloud760Unsupported}'
+        ? context.l10n.cloud760UnavailableHint
+        : error == 'FormatException: ${errorTexts.cloudUnknownStorage}'
+        ? context.l10n.cloudStorageUnavailableHint
+        : error ??
+              (unavailableStorage
+                  ? context.l10n.cloudSwitchProviderHintShort
+                  : '');
     return flapp.AppScaffold(
       title: widget.game == null
           ? context.l10n.cloudSaves
@@ -390,6 +435,24 @@ class _CloudPageState extends State<CloudPage> {
           ),
         ],
       ],
+      trailingAction: ui.Tooltip(
+        message: service.pluginStatus?.installed != true
+            ? context.l10n.cloudInstallPluginFirst
+            : !providerAvailable
+            ? context.l10n.cloudSwitchProviderHint
+            : context.l10n.localSaveRedirection,
+        child: ui.Switch(
+          key: const ValueKey('cloud-redirect-enabled'),
+          value: service.redirectEnabled.value,
+          semanticLabel: context.l10n.localSaveRedirection,
+          onChanged:
+              service.redirectAvailable &&
+                  !service.pluginBusy &&
+                  !service.redirectEnabled.isPending
+              ? _toggleRedirect
+              : null,
+        ),
+      ),
       body: ListView(
         padding: ui.Scrollbar.pageContentPadding(
           context,
@@ -428,23 +491,37 @@ class _CloudPageState extends State<CloudPage> {
             ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 300),
               child: ui.NullStatus(
+                key: const ValueKey('cloud-empty-status'),
                 scrollable: false,
                 label: service.lastError != null
                     ? context.l10n.cloudLoadFailed
                     : _query.isNotEmpty
                     ? context.l10n.noSearchResults
                     : context.l10n.noRedirectedSavesFound,
-                description: service.lastError,
+                description: emptyDescription.isEmpty ? null : emptyDescription,
                 illustration: service.lastError != null
                     ? flapp.AppIllustration.error
                     : _query.isNotEmpty
                     ? flapp.AppIllustration.search
                     : flapp.AppIllustration.data,
-                action: service.lastError == null
+                action: service.lastError == null && !unavailableStorage
                     ? null
-                    : ui.TonalButton(
-                        label: context.l10n.retry,
-                        onPressed: _refresh,
+                    : Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 12,
+                        runSpacing: 8,
+                        children: [
+                          if (service.lastError != null)
+                            ui.TonalButton(
+                              label: context.l10n.retry,
+                              onPressed: _refresh,
+                            ),
+                          if (unavailableStorage)
+                            ui.TonalButton(
+                              label: context.l10n.cloudStorages,
+                              onPressed: _storages,
+                            ),
+                        ],
                       ),
               ),
             ),

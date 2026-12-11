@@ -252,12 +252,6 @@ extension CloudPluginRecovery on CloudService {
       throw const FormatException('Plugin or backup changed after preview');
     }
     final data = await _readPluginRecovery(plan.backup.path);
-    if (data.dll != null) {
-      final candidate = plan.backup.legacy
-          ? plan.backup.path
-          : p.join(plan.backup.path, 'plugin.dll');
-      await _validatePluginCandidate(candidate);
-    }
     context?.checkCancelled();
     final target = File(plan.targetPath);
     final undo = await _savePluginRecovery(target, reason: 'before-restore');

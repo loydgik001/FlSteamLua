@@ -90,6 +90,7 @@ extension CloudProfileOperations on CloudService {
 
   Future<Map<String, dynamic>> storageValues(String id) async {
     final profile = storage(id);
+    if (!providerAvailable(profile.provider)) return {};
     if (profile.provider == 'folder') return {'folder': profile.folder};
     if (usesNativeProvider(profile.provider)) return {};
     if (_nativeCurrent(id)) {

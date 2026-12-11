@@ -771,6 +771,7 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
             if (quota != null)
               ui.generateSection(
                 footer: context.l10n.cloud760InventoryHint,
+                last: true,
                 items: [_accountOverview(), _quotaOverview(quota)],
               ),
             if (_error != null)

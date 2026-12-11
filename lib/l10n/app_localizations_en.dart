@@ -544,6 +544,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupAdvanced => 'Core settings & maintenance';
 
   @override
+  String get setupSteam => 'Steam';
+
+  @override
+  String get setupStorage => 'Storage';
+
+  @override
   String get setupReady => 'Configured';
 
   @override
@@ -565,6 +571,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupNoKernelRelease => 'No installable core release was found.';
+
+  @override
+  String get steamPurification => 'Purify Steam';
+
+  @override
+  String get steamPurificationDescription =>
+      'Clean client files and tool remnants while keeping games, saves and Lua scripts. Restore installed components and restart Steam to update.';
+
+  @override
+  String get steamPurificationConfirm =>
+      'Steam will close. Client files, other tools and unprotected custom files in its installation folder will be deleted without a backup. Games, user data, account records, Lua scripts and configured cloud-save folders will be kept. Installed OpenSteamTool and CloudRedirect components will be restored, and Steam updates will be allowed before it restarts. Make sure Steam can connect to the network. Continue?';
+
+  @override
+  String get steamPurificationStart => 'Purify';
+
+  @override
+  String get steamPurificationCleaning =>
+      'Cleaning Steam client files and tool remnants';
+
+  @override
+  String get steamPurificationRestoring =>
+      'Restoring the installed core and plugin';
+
+  @override
+  String steamPurificationCompleted(int deleted, int skipped) {
+    return 'Purification finished: $deleted removed, $skipped skipped. Steam has been launched to update the client.';
+  }
+
+  @override
+  String get steamPurificationInvalidDirectory =>
+      'Choose a regular Steam installation folder containing steam.exe. Linked folders and system roots cannot be purified.';
+
+  @override
+  String get steamPurificationRestoreFailed =>
+      'Could not restore the installed core or plugin. Steam has not been restarted. Check the task log before reinstalling the affected component.';
 
   @override
   String get githubMirrorSmart => 'Smart (default)';
@@ -6367,6 +6408,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudUnknownStorage => 'Invalid storage type.';
 
   @override
+  String get cloudProviderUnavailable => 'Unavailable';
+
+  @override
+  String get cloudSwitchProviderHint =>
+      'This provider is unavailable. Select an available provider before enabling save redirection.';
+
+  @override
+  String get cloudSwitchProviderHintShort =>
+      'This provider is unavailable. Switch storage.';
+
+  @override
+  String get cloudStorageUnavailableHint =>
+      'Invalid storage type. Select another storage.';
+
+  @override
+  String get cloud760UnavailableHint =>
+      'This plugin cannot use Steam 760. Update it or switch storage.';
+
+  @override
   String get cloudAuthorizeFirst => 'Authorize an account in this form first.';
 
   @override
@@ -7426,10 +7486,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cloud760Unsupported =>
       'The installed CloudRedirect plugin does not support Steam 760 synchronization.';
-
-  @override
-  String get cloud760SwitchStorageFirst =>
-      'Switch the active storage away from Steam 760 before replacing the plugin with a DLL that does not support it.';
 
   @override
   String get cloud760Connecting => 'Connecting to Steam Cloud 760';

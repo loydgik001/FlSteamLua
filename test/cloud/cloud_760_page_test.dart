@@ -415,8 +415,22 @@ void main() {
       );
       expect(find.text('2.33 GB used / 18.6 GB'), findsOneWidget);
       expect(find.text('12.5%'), findsOneWidget);
+      final inventoryHint = find.text(
+        localizationsFor('en').cloud760InventoryHint,
+      );
+      final firstGame = find
+          .byKey(const ValueKey('cloud760-game-summary-440'))
+          .last;
+      expect(
+        tester.getRect(inventoryHint).bottom,
+        lessThanOrEqualTo(tester.getRect(firstGame).top),
+      );
       tester.view.physicalSize = const Size(600, 1000);
       await tester.pumpAndSettle();
+      expect(
+        tester.getRect(inventoryHint).bottom,
+        lessThanOrEqualTo(tester.getRect(firstGame).top),
+      );
       expect(
         tester.getTopRight(refreshedAt).dx,
         closeTo(tester.getTopRight(lastChecked).dx, 0.1),
@@ -433,9 +447,11 @@ void main() {
       );
       final selectAll = find.byKey(const ValueKey('cloud760-select-all'));
       expect(
-        scaffold.actions.any(
-          (action) => action.key == const ValueKey('cloud760-select-all'),
-        ),
+        scaffold.actionGroups!
+            .expand((group) => group)
+            .any(
+              (action) => action.key == const ValueKey('cloud760-select-all'),
+            ),
         isTrue,
       );
       expect(

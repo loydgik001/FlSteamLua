@@ -15,6 +15,7 @@ import '../features/patching/offline_patch_backup.dart';
 import '../features/patching/offline_patch_config.dart';
 import '../features/patching/offline_patch_service.dart';
 import '../features/patching/steamless_service.dart';
+import '../features/steam/steam_purification_service.dart';
 import '../l10n/localization.dart';
 
 final appFeedbackKey = GlobalKey<flapp.StatusManagerState>();
@@ -41,6 +42,13 @@ String appErrorText(BuildContext context, Object error) {
     return texts.connectionFailedRetry;
   }
   if (error is FileSystemException) return texts.fileOperationFailedHint;
+  if (error is SteamPurificationException) {
+    return switch (error.code) {
+      'invalidDirectory' => texts.steamPurificationInvalidDirectory,
+      'restoreFailed' => texts.steamPurificationRestoreFailed,
+      _ => texts.operationFailedDetails,
+    };
+  }
   if (error is OfflinePatchConfigException) {
     return texts.offlinePatchInvalidConfiguration;
   }

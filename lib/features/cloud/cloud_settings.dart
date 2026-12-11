@@ -43,7 +43,7 @@ extension CloudSettings on CloudService {
           key,
         ]),
       ),
-      ResourceAccess.write(ResourceScope.file(_configFile.path)),
+      ..._redirectConfigResources,
     ],
     save: (value) => runMutation(() async {
       await save(value);
@@ -84,7 +84,7 @@ extension CloudSettings on CloudService {
 
   Future<void> saveCloudPluginSettings(CloudPluginSettings values) =>
       _coordinate([
-        ResourceAccess.write(ResourceScope.file(_configFile.path)),
+        ..._redirectConfigResources,
       ], () => _saveCloudPluginSettings(values));
 
   Future<void> _saveCloudPluginSettings(CloudPluginSettings values) async {

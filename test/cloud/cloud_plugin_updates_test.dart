@@ -7,6 +7,8 @@ import 'package:crypto/crypto.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_service.dart';
+import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
+import 'package:fl_steam_lua/features/kernel/kernel_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -67,6 +69,7 @@ void main() {
 
   CloudService createService({
     Future<http.Response> Function(http.Request)? handler,
+    CloudCapabilityProbe? probe,
   }) => CloudService(
     paths: paths,
     settings: settings,
@@ -76,6 +79,7 @@ void main() {
       unprotect: (value) => Uint8List.fromList(value),
     ),
     processReader: () async => const [],
+    capabilityProbe: probe,
     client: MockClient((request) async {
       requests.add(request.url);
       return handler == null ? releaseResponse(request.url) : handler(request);
@@ -98,6 +102,7 @@ void main() {
   });
 
   tearDown(() async {
+    await service.shutdown();
     service.dispose();
     settings.dispose();
     await temp.delete(recursive: true);
@@ -296,6 +301,50 @@ void main() {
     await expectLater(service.installPlugin(), throwsA(isA<HttpException>()));
     expect(await getDll().readAsBytes(), githubBytes);
     expect(await getMetadata().readAsBytes(), previousMetadata);
+  });
+
+  test('replacing a 760 plugin with an unsupported DLL disables redirect and retains storage', () async {
+    await service.shutdown();
+    service.dispose();
+    service = createService(
+      probe: (path) async => CloudPluginCapabilities(
+        steam760: (await File(path).readAsBytes()).last == githubBytes.last,
+      ),
+    );
+    await service.installPlugin();
+    final storage = await service.saveStorage(
+      name: 'Selected 760 storage',
+      kind: 'steam760',
+      values: {},
+    );
+    await service.activateStorage(storage.id);
+    await service.enableRedirect();
+    expect(service.status.enabled, isTrue);
+    final profiles = service.savedStorageProfiles
+        .map((profile) => profile.toJson())
+        .toList();
+
+    final replacement = await service.setPluginRepository(
+      cloudPluginCommunityRepository,
+    );
+    await service.installPlugin(release: replacement);
+
+    expect(await getDll().readAsBytes(), giteeBytes);
+    expect(service.status.enabled, isFalse);
+    expect(service.supportsSteam760, isFalse);
+    expect(service.provider, 'steam760');
+    expect(service.activeStorageId, storage.id);
+    expect(
+      service.savedStorageProfiles.map((profile) => profile.toJson()),
+      profiles,
+    );
+    final config = jsonDecode(await getConfig().readAsString()) as Map;
+    expect(config['provider'], 'steam760');
+    expect(config['flsteamlua_storage_id'], storage.id);
+    final toml = KernelConfig.decode(
+      await KernelConfig(settings.steamPath).file.readAsString(),
+    );
+    expect((toml['cloud'] as Map)['enabled'], isFalse);
   });
 
   test(

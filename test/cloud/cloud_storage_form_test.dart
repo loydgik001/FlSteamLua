@@ -121,6 +121,50 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final unavailable in ['steam760', 'steam']) {
+    testWidgets(
+      'unavailable $unavailable provider stays selected until the user switches',
+      (tester) async {
+        await tester.pumpWidget(_app(service, provider: unavailable));
+        await tester.tap(find.text('Open form'));
+        await tester.pumpAndSettle();
+        final selector = find.byKey(const ValueKey('cloud-storage-provider'));
+        final provider = tester.widget<flapp.FormRowSelect<String>>(selector);
+        expect(provider.value, unavailable);
+        expect(
+          provider.options.map((option) => option.$1),
+          contains(unavailable),
+        );
+        final texts = tester.element(selector).l10n;
+        expect(
+          provider.options.singleWhere((option) => option.$1 == unavailable).$2,
+          contains(texts.cloudProviderUnavailable),
+        );
+        expect(find.text(texts.cloudSwitchProviderHint), findsOneWidget);
+        expect(provider.enabled, isTrue);
+        expect(
+          tester.widget<flapp.FormPage>(find.byType(flapp.FormPage)).canSave,
+          isFalse,
+        );
+
+        provider.onChanged!('folder');
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<flapp.FormRowSelect<String>>(selector).value,
+          'folder',
+        );
+        expect(
+          tester.widget<flapp.FormPage>(find.byType(flapp.FormPage)).canSave,
+          isTrue,
+        );
+        expect(find.text(texts.cloudSwitchProviderHint), findsNothing);
+        expect(service.savedStorageProfiles, isEmpty);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('Cancel closes an authorizing storage form and frees its port', (
     tester,
   ) async {

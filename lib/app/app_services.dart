@@ -37,6 +37,7 @@ import '../features/patching/patching_service.dart';
 import '../features/preferences/preferences_controller.dart';
 import '../features/preferences/settings_controller.dart';
 import '../features/steam_protocol/steam_protocol_service.dart';
+import '../features/steam/steam_purification_service.dart';
 import '../features/store/store_service.dart';
 import '../features/tools/tools_page.dart';
 import '../platform/windows/dedicated_steam_launcher.dart';
@@ -154,6 +155,14 @@ class AppServices extends ChangeNotifier {
       cloud: cloud,
       steam: library.processActions,
     );
+    steamPurification = SteamPurificationService(
+      kernel: kernel,
+      cloud: cloud,
+      library: library,
+      stoolPath: Platform.isWindows && Platform.environment['APPDATA'] != null
+          ? p.join(Platform.environment['APPDATA']!, 'Stool')
+          : null,
+    );
     steam = SteamProtocolService(paths: paths, settings: settings);
     lanTransfer = LanTransferService(
       paths: paths,
@@ -232,6 +241,7 @@ class AppServices extends ChangeNotifier {
   late final ManifestSourceService manifests;
   late final KernelService kernel;
   late final KernelSetupService kernelSetup;
+  late final SteamPurificationService steamPurification;
   late final KeyCacheService keyCache;
   late final ContentSourceRegistry contentSources;
   late final ContentResolver contentResolver;
@@ -606,6 +616,7 @@ class AppServices extends ChangeNotifier {
     contentSources.dispose();
     manifests.dispose();
     kernelSetup.dispose();
+    steamPurification.dispose();
     kernel.dispose();
     keyCache.dispose();
     cloud.dispose();

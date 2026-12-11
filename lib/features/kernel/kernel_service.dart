@@ -35,6 +35,7 @@ import 'local_toml_builder.dart';
 export 'kernel_models.dart';
 
 part 'kernel_recovery.dart';
+part 'kernel_purification.dart';
 
 typedef KernelFileWriter = Future<void> Function(File file, List<int> bytes);
 

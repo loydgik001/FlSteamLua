@@ -4,6 +4,8 @@ import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
 import 'package:fl_steam_lua/l10n/localization.dart';
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_steam_lua/features/library/library_service.dart';
@@ -17,9 +19,11 @@ import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_redirect_plugin_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_service.dart';
+import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_storage_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_steam760_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_workflows.dart';
+import 'package:fl_steam_lua/features/kernel/kernel_config.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -96,7 +100,226 @@ class _FilesCloudService extends CloudService {
   }
 }
 
+class _RedirectPageService extends CloudService {
+  _RedirectPageService({
+    required super.paths,
+    required super.settings,
+    required super.configDirectory,
+  }) : _ioZone = Zone.current,
+       super(
+         processReader: () async => [],
+         capabilityProbe: (_) async => const CloudPluginCapabilities(),
+         credentialCodec: CredentialCodec(
+           protect: (v) => v,
+           unprotect: (v) => v,
+         ),
+       );
+
+  final Zone _ioZone;
+  final initialRefreshCompleted = Completer<void>();
+
+  @override
+  Future<void> refreshIfNeeded({int? appId, TaskContext? context}) =>
+      _ioZone.run(() async {
+        try {
+          await super.refreshIfNeeded(appId: appId, context: context);
+        } finally {
+          initialRefreshCompleted.complete();
+        }
+      });
+}
+
 void main() {
+  for (final (installed, provider) in [
+    (false, 'steam'),
+    (true, 'steam'),
+    (true, 'steam760'),
+    (true, 'folder'),
+  ]) {
+    testWidgets(
+      provider == 'folder'
+          ? 'cloud toolbar confirms redirect changes and writes the shared setting'
+          : 'cloud toolbar disables redirect for $provider with ${installed ? 'an installed' : 'no'} plugin',
+      (tester) async {
+        late Directory directory;
+        late SettingsStore settings;
+        late _RedirectPageService service;
+        late Completer<void> enabled;
+        late VoidCallback enabledListener;
+        await tester.runAsync(() async {
+          final root = await Directory(
+            p.join(Directory.current.path, '.temp', 'cloud-toolbar-test'),
+          ).create(recursive: true);
+          directory = await root.createTemp();
+          final paths = AppPaths(p.join(directory.path, 'app'));
+          await paths.initialize();
+          settings = SettingsStore(paths);
+          final steam = await Directory(p.join(directory.path, 'Steam'))
+              .create();
+          await settings.set('steamPath', steam.path);
+          if (installed) {
+            await File(p.join(steam.path, 'cloud_redirect.dll'))
+                .writeAsBytes([77, 90]);
+          }
+          await KernelConfig(steam.path).file.writeAsString(
+            '[cloud]\nenabled = false\nlibrary = "cloud_redirect.dll"\n',
+          );
+          final saves = await Directory(p.join(directory.path, 'saves'))
+              .create();
+          final configDirectory = await Directory(
+            p.join(directory.path, 'config'),
+          ).create();
+          await File(p.join(configDirectory.path, 'config.json')).writeAsString(
+            jsonEncode({'provider': provider, 'sync_path': saves.path}),
+          );
+          service = _RedirectPageService(
+            paths: paths,
+            settings: settings,
+            configDirectory: configDirectory.path,
+          );
+          await service.refreshStatus();
+          enabled = Completer<void>();
+          enabledListener = () {
+            if (!service.redirectEnabled.isPending &&
+                service.redirectEnabled.confirmed &&
+                !enabled.isCompleted) {
+              enabled.complete();
+            }
+          };
+          service.redirectEnabled.addListener(enabledListener);
+        });
+        tester.view.physicalSize = const Size(1400, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        try {
+          await tester.runAsync(() async {
+            await tester.pumpWidget(
+              TestApp(
+                builder: (_, child) => flapp.StatusManager(child: child!),
+                home: CloudPage(service: service),
+              ),
+            );
+            await service.initialRefreshCompleted.future.timeout(
+              const Duration(seconds: 10),
+            );
+          });
+          await tester.pump();
+
+          final toggle = find.byKey(const ValueKey('cloud-redirect-enabled'));
+          expect(toggle, findsOneWidget);
+          final control = tester.widget<ui.Switch>(toggle);
+          expect(control.value, isFalse);
+          expect(
+            control.semanticLabel,
+            localizationsFor('en').localSaveRedirection,
+          );
+          final hint = find.ancestor(
+            of: toggle,
+            matching: find.byType(ui.Tooltip),
+          );
+          final texts = localizationsFor('en');
+          expect(
+            tester.widget<ui.Tooltip>(hint).message,
+            !installed
+                ? texts.cloudInstallPluginFirst
+                : provider != 'folder'
+                ? texts.cloudSwitchProviderHint
+                : texts.localSaveRedirection,
+          );
+          if (provider == 'folder') {
+            expect(control.onChanged, isNotNull);
+            await tester.runAsync(() => tester.tap(toggle));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 600));
+            final confirm = find.byKey(
+              const ValueKey('cloud-confirm-operation'),
+            );
+            expect(confirm, findsOneWidget);
+            expect(service.redirectEnabled.confirmed, isFalse);
+            expect(
+              KernelConfig(settings.steamPath).readSync()['cloud']['enabled'],
+              isFalse,
+            );
+
+            await tester.runAsync(() async {
+              await tester.tap(confirm);
+              await enabled.future.timeout(const Duration(seconds: 10));
+            });
+            await tester.pump();
+
+            expect(tester.widget<ui.Switch>(toggle).value, isTrue);
+            expect(service.redirectEnabled.confirmed, isTrue);
+            expect(
+              KernelConfig(settings.steamPath).readSync()['cloud']['enabled'],
+              isTrue,
+            );
+          } else {
+            expect(control.onChanged, isNull);
+            expect(
+              service.lastError,
+              contains(
+                provider == 'steam760'
+                    ? localizationsFor(settings.language).cloud760Unsupported
+                    : localizationsFor(settings.language).cloudUnknownStorage,
+              ),
+            );
+            final status = find.byKey(const ValueKey('cloud-storage-status'));
+            expect(
+              find.descendant(
+                of: status,
+                matching: find.textContaining(texts.cloudSwitchProviderHint),
+              ),
+              findsNothing,
+            );
+            expect(
+              find.descendant(
+                of: status,
+                matching: find.textContaining('steam ·'),
+              ),
+              findsNothing,
+            );
+            final empty = tester.widget<ui.NullStatus>(
+              find.byKey(const ValueKey('cloud-empty-status')),
+            );
+            expect(empty.label, texts.cloudLoadFailed);
+            expect(
+              empty.description,
+              provider == 'steam760'
+                  ? texts.cloud760UnavailableHint
+                  : texts.cloudStorageUnavailableHint,
+            );
+            expect(empty.description, isNot(contains('\n\n')));
+            expect(find.text(texts.retry), findsOneWidget);
+            expect(
+              find.descendant(
+                of: status,
+                matching: find.text(texts.cloudProviderUnavailable),
+              ),
+              findsNothing,
+            );
+            expect(
+              tester.widget<ui.DecorationListItem>(status).onPressed,
+              isNotNull,
+            );
+          }
+          expect(service.provider, provider);
+          expect(tester.takeException(), isNull);
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          await tester.runAsync(() async {
+            service.redirectEnabled.removeListener(enabledListener);
+            await service.shutdown();
+            service.dispose();
+            settings.dispose();
+            await directory.delete(recursive: true);
+          });
+        }
+      },
+    );
+  }
+
   testWidgets(
     'plugin file saves use the shared details and management actions',
     (tester) async {

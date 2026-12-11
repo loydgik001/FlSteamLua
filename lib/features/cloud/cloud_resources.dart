@@ -21,6 +21,17 @@ extension CloudResources on CloudService {
   ResourceScope get _inventoryScope => ResourceScope.named('cloud-inventory', [
     _resourcePath(_profilesFile.path),
   ]);
+  List<ResourceAccess> get _redirectConfigResources => [
+    ResourceAccess.write(ResourceScope.file(_configFile.path)),
+    ResourceAccess.write(
+      ResourceScope.file(KernelConfig(_kernelRoot()).file.path),
+    ),
+    ResourceAccess.write(
+      ResourceScope.file(
+        p.join(_kernelRoot(), 'cloud_redirect', 'config.json'),
+      ),
+    ),
+  ];
   ResourceScope _saveScope(String storageId, String accountId, int appId) =>
       ResourceScope.named('cloud-save', [
         _resourcePath(_profilesFile.path),
@@ -149,7 +160,7 @@ extension CloudResources on CloudService {
       [
         for (final id in ids) ResourceAccess.write(_profileScope(id)),
         ResourceAccess.write(ResourceScope.file(_profilesFile.path)),
-        ResourceAccess.write(ResourceScope.file(_configFile.path)),
+        ..._redirectConfigResources,
         if (active) ResourceAccess.write(_activeStorageScope),
         ...extra,
       ],

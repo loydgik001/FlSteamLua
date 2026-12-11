@@ -3,6 +3,40 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.39] - 2026-12-12
+
+### 中文
+
+#### 新增
+
+- “Steam 客户端”页面和“内核与插件”面板增加“净化 Steam”。保留游戏、用户数据、账号记录、Lua、内核配置及已配置的云存档目录，清理客户端文件和其它工具残留，按原版本和启用状态恢复已安装的内核与云插件，再允许 Steam 更新并请求重新启动。未受保护的文件直接删除，不创建清理备份。
+- 云存档页面增加存档重定向开关，可直接启用或停用重定向；操作前按需确认并关闭 Steam。
+
+#### 改进
+
+- “内核与插件”面板改为网格快捷入口，集中访问 Steam、内核、云插件、存储和净化操作。
+- CloudRedirect 更新、回退或外部更换后重新检查存储能力；当前存储不受支持时自动停用重定向并保留配置。存储列表和编辑表单保留不可用配置、显示切换提示，并支持编辑、删除和排序。
+
+#### 修复
+
+- 云插件状态加载失败后显示失败状态，避免一直停留在加载指示，并允许再次刷新。
+
+### English
+
+#### Added
+
+- Added Purify Steam to the Steam client page and Core & plugins panel. It preserves games, user data, account records, Lua scripts, core configuration and configured cloud-save folders, removes client files and other tool remnants, restores installed core and cloud-plugin files with their original versions and enabled states, then allows Steam updates and requests a restart. Unprotected files are deleted without a cleanup backup.
+- Added a save-redirection switch to Cloud Saves, allowing redirection to be enabled or disabled directly. The operation requests confirmation and closes Steam when needed.
+
+#### Improved
+
+- Reorganized Core & plugins into a shortcut grid for Steam, the core, the cloud plugin, storage and purification.
+- CloudRedirect updates, rollbacks and external replacements now refresh storage capabilities. Unsupported active storage disables redirection while preserving its configuration. Storage lists and forms retain unavailable configurations, explain how to switch providers, and support editing, deletion and reordering.
+
+#### Fixed
+
+- Failed cloud-plugin status loads now show a failure state instead of leaving the loading indicator active, and can be refreshed again.
+
 ## [0.1.38] - 2026-12-11
 
 ### 中文

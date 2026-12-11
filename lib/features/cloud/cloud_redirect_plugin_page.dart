@@ -79,6 +79,7 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
   CloudPluginInstallation? _installation;
   CloudPluginSettings? _settings;
   String? _latestVersion;
+  bool _loading = true;
   bool _preparing = false;
   bool get _busy => widget.service.pluginBusy;
 
@@ -108,12 +109,15 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
 
   Future<void> _load({bool checkRelease = true, bool refresh = true}) async {
     if (!mounted) return;
+    setState(() => _loading = true);
     try {
       if (refresh) await widget.service.refresh(includeRemote: false);
       _changed();
       if (mounted && checkRelease) unawaited(_loadLatestVersion());
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -252,13 +256,6 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
   }
 
   Future<void> _toggle(bool enabled) async {
-    if (enabled && !(_status?.installed ?? false)) {
-      await _run(context.l10n.enableSaveRedirection, (task) async {
-        await widget.service.installPlugin(context: task);
-        await widget.service.redirectEnabled.set(true);
-      }, requiresStoppedSteam: true);
-      return;
-    }
     if (enabled) {
       await _run(context.l10n.enableKernel, (_) async {
         await widget.service.redirectEnabled.set(true);
@@ -401,6 +398,12 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
             scheme.surfaceContainerHighest,
             scheme.onSurfaceVariant,
           )
+        : !widget.service.redirectAvailable
+        ? (
+            context.l10n.cloudProviderUnavailable,
+            scheme.tertiaryContainer,
+            scheme.onTertiaryContainer,
+          )
         : status.enabled
         ? (
             context.l10n.configurationEnabled,
@@ -434,6 +437,8 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
   Widget build(BuildContext context) {
     final status = _status;
     final settings = _settings;
+    final redirectAvailable =
+        status != null && widget.service.redirectAvailable;
     final metadataEnabled =
         status != null &&
         (widget.service.provider != 'steam760' ||
@@ -464,7 +469,9 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
             key: const ValueKey('cloud-plugin-refresh'),
             glyph: flapp.AppGlyphs.refresh,
             tooltip: context.l10n.refresh,
-            onPressed: _busy ? null : () => _load(checkRelease: false),
+            onPressed: _busy || _loading
+                ? null
+                : () => _load(checkRelease: false),
           ),
         ],
       ],
@@ -491,9 +498,15 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 onPressed: status?.installed == true ? _details : null,
-                trailing: status == null
+                trailing: status != null
+                    ? _stateChip(context, status)
+                    : _loading
                     ? const ui.ActivityIndicator(size: 18)
-                    : _stateChip(context, status),
+                    : ui.TonalChip(
+                        label: context.l10n.failed,
+                        color: context.colorScheme.errorContainer,
+                        foregroundColor: context.colorScheme.onErrorContainer,
+                      ),
               ),
             ],
           ),
@@ -537,7 +550,14 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
                 key: const ValueKey('cloud-plugin-redirection'),
                 leading: const ui.GlyphIcon(flapp.AppGlyphs.settings),
                 title: Text(context.l10n.localSaveRedirection),
-                onPressed: _busy || status?.installed != true
+                subtitle: status != null && !redirectAvailable
+                    ? Text(
+                        status.installed
+                            ? context.l10n.cloudSwitchProviderHint
+                            : context.l10n.cloudInstallPluginFirst,
+                      )
+                    : null,
+                onPressed: _busy || !redirectAvailable
                     ? null
                     : () => _toggle(!widget.service.redirectEnabled.value),
                 trailing: Row(
@@ -551,18 +571,18 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
                       alignment: Alignment.center,
                       children: [
                         Visibility(
-                          visible: status != null,
+                          visible: status != null || !_loading,
                           maintainState: true,
                           maintainAnimation: true,
                           maintainSize: true,
                           child: ui.Switch(
                             value: widget.service.redirectEnabled.value,
-                            onChanged: _busy || status?.installed != true
+                            onChanged: _busy || !redirectAvailable
                                 ? null
                                 : _toggle,
                           ),
                         ),
-                        if (status == null)
+                        if (status == null && _loading)
                           const ui.SkeletonPill(
                             width: ui.Switch.trackWidth,
                             height: ui.Switch.trackHeight,

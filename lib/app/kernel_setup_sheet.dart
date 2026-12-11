@@ -13,6 +13,7 @@ import '../features/cloud/cloud_redirect_plugin_page.dart';
 import '../features/cloud/cloud_storage_page.dart';
 import '../features/kernel/kernel_settings_page.dart';
 import '../features/kernel/kernel_setup_panel.dart';
+import '../features/steam/steam_purification_action.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -57,8 +58,8 @@ class _KernelSetupSheetState extends State<KernelSetupSheet> {
       final available = await File(
         p.join(services.settings.steamPath, 'steam.exe'),
       ).exists();
-      await services.kernelSetup.refresh();
       if (mounted) setState(() => _steamAvailable = available);
+      await services.kernelSetup.refresh();
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
     } finally {
@@ -76,7 +77,10 @@ class _KernelSetupSheetState extends State<KernelSetupSheet> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: services.kernelSetup,
+    listenable: Listenable.merge([
+      services.kernelSetup,
+      services.steamPurification,
+    ]),
     builder: (context, _) => flapp.SideSheetScaffold(
       key: const ValueKey('kernel-setup-sheet'),
       title: context.l10n.setupTitle,
@@ -86,7 +90,12 @@ class _KernelSetupSheetState extends State<KernelSetupSheet> {
               ? const ui.ActivityIndicator(size: 22)
               : const ui.GlyphIcon(flapp.AppGlyphs.refresh, size: 22),
           tooltip: context.l10n.refresh,
-          onPressed: services.kernelSetup.busy || _loading ? null : _refresh,
+          onPressed:
+              services.kernelSetup.busy ||
+                  services.steamPurification.busy ||
+                  _loading
+              ? null
+              : _refresh,
         ),
       ],
       body: ui.Scrollbar(
@@ -111,53 +120,8 @@ class _KernelSetupSheetState extends State<KernelSetupSheet> {
                       steamProcess: services.library.processActions,
                       steamAvailable: _steamAvailable && !_loading,
                     ),
-                    ui.generateSection(
-                      items: [
-                        _link(
-                          context.l10n.steamInstallationFolder,
-                          services.settings.steamPath,
-                          flapp.AppGlyphs.resources,
-                          () => _open(SteamFilesPage(services: services)),
-                        ),
-                        _link(
-                          context.l10n.setupAdvanced,
-                          null,
-                          flapp.AppGlyphs.wrench,
-                          () => _open(
-                            KernelSettingsPage(
-                              service: services.kernel,
-                              tasks: services.tasks,
-                              settings: services.settings,
-                              steamProcess: services.library.processActions,
-                            ),
-                          ),
-                        ),
-                        _link(
-                          context.l10n.cloudRedirectPlugin,
-                          null,
-                          flapp.AppGlyphs.cloudSync,
-                          () => _open(
-                            CloudRedirectPluginPage(
-                              service: services.cloud,
-                              tasks: services.tasks,
-                              steamProcess: services.library.processActions,
-                            ),
-                          ),
-                        ),
-                        _link(
-                          context.l10n.cloudStorages,
-                          null,
-                          flapp.AppGlyphs.cloudDownload,
-                          () => _open(
-                            CloudStoragePage(
-                              service: services.cloud,
-                              tasks: services.tasks,
-                              steam: services.library.processActions,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                    const ui.ListSectionGap(),
+                    _tools(),
                   ],
                 ),
               ),
@@ -168,18 +132,126 @@ class _KernelSetupSheetState extends State<KernelSetupSheet> {
     ),
   );
 
-  Widget _link(
-    String title,
-    String? subtitle,
-    ui.Glyph glyph,
-    VoidCallback onPressed,
-  ) => ui.DecorationListItem(
-    leading: ui.GlyphIcon(glyph),
-    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: subtitle == null
-        ? null
-        : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-    onPressed: services.kernelSetup.busy ? null : onPressed,
-    trailing: const ui.GlyphIcon(flapp.AppGlyphs.chevronForward, size: 18),
+  Widget _tools() {
+    final disabled =
+        services.kernelSetup.busy || services.steamPurification.busy;
+    return GridView(
+      key: const ValueKey('kernel-setup-tools'),
+      padding: EdgeInsets.zero,
+      shrinkWrap: true,
+      primary: false,
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent:
+            64 +
+            ui.MeasureScope.of(context)
+                    .textHeight(ui.AppTextStyle.subheadline) *
+                2,
+      ),
+      children: [
+        _KernelToolCard(
+          key: const ValueKey('kernel-setup-steam'),
+          title: context.l10n.setupSteam,
+          glyph: flapp.AppGlyphs.resources,
+          onPressed: disabled
+              ? null
+              : () => _open(SteamFilesPage(services: services)),
+        ),
+        _KernelToolCard(
+          key: const ValueKey('kernel-setup-core'),
+          title: context.l10n.kernel,
+          glyph: flapp.AppGlyphs.wrench,
+          onPressed: disabled
+              ? null
+              : () => _open(
+                  KernelSettingsPage(
+                    service: services.kernel,
+                    tasks: services.tasks,
+                    settings: services.settings,
+                    steamProcess: services.library.processActions,
+                  ),
+                ),
+        ),
+        _KernelToolCard(
+          key: const ValueKey('kernel-setup-cloud'),
+          title: context.l10n.cloudSaves,
+          glyph: flapp.AppGlyphs.cloudSync,
+          onPressed: disabled
+              ? null
+              : () => _open(
+                  CloudRedirectPluginPage(
+                    service: services.cloud,
+                    tasks: services.tasks,
+                    steamProcess: services.library.processActions,
+                  ),
+                ),
+        ),
+        _KernelToolCard(
+          key: const ValueKey('kernel-setup-storage'),
+          title: context.l10n.setupStorage,
+          glyph: flapp.AppGlyphs.cloudDownload,
+          onPressed: disabled
+              ? null
+              : () => _open(
+                  CloudStoragePage(
+                    service: services.cloud,
+                    tasks: services.tasks,
+                    steam: services.library.processActions,
+                  ),
+                ),
+        ),
+        SteamPurificationRow(
+          key: const ValueKey('kernel-setup-purification'),
+          services: services,
+          enabled: _steamAvailable && !_loading,
+          actionBuilder: (context, onPressed, busy) => _KernelToolCard(
+            title: context.l10n.steamPurificationStart,
+            glyph: flapp.AppGlyphs.delete,
+            onPressed: onPressed,
+            busy: busy,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _KernelToolCard extends StatelessWidget {
+  const _KernelToolCard({
+    super.key,
+    required this.title,
+    required this.glyph,
+    required this.onPressed,
+    this.busy = false,
+  });
+
+  final String title;
+  final ui.Glyph glyph;
+  final VoidCallback? onPressed;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) => ui.Card(
+    onPressed: onPressed,
+    padding: const EdgeInsets.all(16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        busy
+            ? const ui.ActivityIndicator(size: 24)
+            : ui.GlyphIcon(glyph, size: 24),
+        const SizedBox(height: 8),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
+    ),
   );
 }

@@ -105,33 +105,36 @@ extension CloudSteam760 on CloudService {
             usesNativeProvider(storage(save.storageId).provider),
       );
     }
-    _watchPlugin(file.parent.path);
+    _watchPlugin(file);
     if (changed) _notify();
   }
 
-  void _watchPlugin(String directory) {
-    if (_watchedPluginDirectory == directory && _pluginWatcher != null) return;
+  void _watchPlugin(File plugin) {
+    if (_watchedPluginPath == plugin.path && _pluginWatcher != null) return;
     _pluginWatcher?.cancel();
     _pluginWatcher = null;
-    _watchedPluginDirectory = null;
-    if (!Directory(directory).existsSync()) return;
-    _pluginWatcher = Directory(directory).watch().listen((_) {
+    _watchedPluginPath = null;
+    final directory = plugin.parent;
+    if (!directory.existsSync()) return;
+    _pluginWatcher = directory.watch().listen((event) {
+      final destination = event is FileSystemMoveEvent
+          ? event.destination
+          : null;
+      if (!p.equals(event.path, plugin.path) &&
+          (destination == null || !p.equals(destination, plugin.path))) {
+        return;
+      }
       _probeDebounce?.cancel();
       _probeDebounce = Timer(const Duration(milliseconds: 250), () {
-        unawaited(refreshPluginCapabilities(force: true));
+        unawaited(
+          refreshStatus().catchError((Object error) {
+            lastError = error.toString();
+            _notify();
+          }),
+        );
       });
     }, onError: (Object _) {});
-    _watchedPluginDirectory = directory;
-  }
-
-  Future<void> _validatePluginCandidate(String library) async {
-    final config = await _readConfig();
-    if (config['provider'] == 'steam760') {
-      final capabilities = await _capabilityProbe(library);
-      if (!capabilities.steam760) {
-        throw StateError(_l10n.cloud760SwitchStorageFirst);
-      }
-    }
+    _watchedPluginPath = plugin.path;
   }
 
   Future<void> _require760() async {

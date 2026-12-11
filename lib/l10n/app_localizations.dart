@@ -1068,6 +1068,18 @@ abstract class AppLocalizations {
   /// **'Core settings & maintenance'**
   String get setupAdvanced;
 
+  /// No description provided for @setupSteam.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam'**
+  String get setupSteam;
+
+  /// No description provided for @setupStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage'**
+  String get setupStorage;
+
   /// No description provided for @setupReady.
   ///
   /// In en, this message translates to:
@@ -1109,6 +1121,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No installable core release was found.'**
   String get setupNoKernelRelease;
+
+  /// No description provided for @steamPurification.
+  ///
+  /// In en, this message translates to:
+  /// **'Purify Steam'**
+  String get steamPurification;
+
+  /// No description provided for @steamPurificationDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Clean client files and tool remnants while keeping games, saves and Lua scripts. Restore installed components and restart Steam to update.'**
+  String get steamPurificationDescription;
+
+  /// No description provided for @steamPurificationConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam will close. Client files, other tools and unprotected custom files in its installation folder will be deleted without a backup. Games, user data, account records, Lua scripts and configured cloud-save folders will be kept. Installed OpenSteamTool and CloudRedirect components will be restored, and Steam updates will be allowed before it restarts. Make sure Steam can connect to the network. Continue?'**
+  String get steamPurificationConfirm;
+
+  /// No description provided for @steamPurificationStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Purify'**
+  String get steamPurificationStart;
+
+  /// No description provided for @steamPurificationCleaning.
+  ///
+  /// In en, this message translates to:
+  /// **'Cleaning Steam client files and tool remnants'**
+  String get steamPurificationCleaning;
+
+  /// No description provided for @steamPurificationRestoring.
+  ///
+  /// In en, this message translates to:
+  /// **'Restoring the installed core and plugin'**
+  String get steamPurificationRestoring;
+
+  /// No description provided for @steamPurificationCompleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Purification finished: {deleted} removed, {skipped} skipped. Steam has been launched to update the client.'**
+  String steamPurificationCompleted(int deleted, int skipped);
+
+  /// No description provided for @steamPurificationInvalidDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a regular Steam installation folder containing steam.exe. Linked folders and system roots cannot be purified.'**
+  String get steamPurificationInvalidDirectory;
+
+  /// No description provided for @steamPurificationRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the installed core or plugin. Steam has not been restarted. Check the task log before reinstalling the affected component.'**
+  String get steamPurificationRestoreFailed;
 
   /// GitHub mirror selection that probes available public download sources.
   ///
@@ -11409,6 +11475,36 @@ abstract class AppLocalizations {
   /// **'Invalid storage type.'**
   String get cloudUnknownStorage;
 
+  /// No description provided for @cloudProviderUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable'**
+  String get cloudProviderUnavailable;
+
+  /// No description provided for @cloudSwitchProviderHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider is unavailable. Select an available provider before enabling save redirection.'**
+  String get cloudSwitchProviderHint;
+
+  /// No description provided for @cloudSwitchProviderHintShort.
+  ///
+  /// In en, this message translates to:
+  /// **'This provider is unavailable. Switch storage.'**
+  String get cloudSwitchProviderHintShort;
+
+  /// No description provided for @cloudStorageUnavailableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid storage type. Select another storage.'**
+  String get cloudStorageUnavailableHint;
+
+  /// No description provided for @cloud760UnavailableHint.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin cannot use Steam 760. Update it or switch storage.'**
+  String get cloud760UnavailableHint;
+
   /// No description provided for @cloudAuthorizeFirst.
   ///
   /// In en, this message translates to:
@@ -13254,12 +13350,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The installed CloudRedirect plugin does not support Steam 760 synchronization.'**
   String get cloud760Unsupported;
-
-  /// No description provided for @cloud760SwitchStorageFirst.
-  ///
-  /// In en, this message translates to:
-  /// **'Switch the active storage away from Steam 760 before replacing the plugin with a DLL that does not support it.'**
-  String get cloud760SwitchStorageFirst;
 
   /// No description provided for @cloud760Connecting.
   ///

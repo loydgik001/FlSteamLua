@@ -522,6 +522,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get setupAdvanced => '内核设置与维护';
 
   @override
+  String get setupSteam => 'Steam';
+
+  @override
+  String get setupStorage => '存储';
+
+  @override
   String get setupReady => '已配置';
 
   @override
@@ -541,6 +547,39 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get setupNoKernelRelease => '未找到可安装的内核版本。';
+
+  @override
+  String get steamPurification => '净化 Steam';
+
+  @override
+  String get steamPurificationDescription =>
+      '清理客户端文件及工具残留，保留游戏、存档和 Lua，恢复已安装组件并重启 Steam 更新客户端。';
+
+  @override
+  String get steamPurificationConfirm =>
+      '将关闭 Steam，直接删除安装目录中的客户端文件、其它工具及未受保护的自定义文件，不会备份。游戏、用户数据、账号记录、Lua 脚本和已配置的云存档目录会保留。随后恢复已安装的 OpenSteamTool 与 CloudRedirect 组件，允许 Steam 更新并重新启动。请确保网络能访问 Steam。是否继续？';
+
+  @override
+  String get steamPurificationStart => '净化';
+
+  @override
+  String get steamPurificationCleaning => '正在清理 Steam 客户端文件及工具残留';
+
+  @override
+  String get steamPurificationRestoring => '正在恢复已安装的内核与插件';
+
+  @override
+  String steamPurificationCompleted(int deleted, int skipped) {
+    return '净化完成：删除 $deleted 项，跳过 $skipped 项。已启动 Steam 更新客户端。';
+  }
+
+  @override
+  String get steamPurificationInvalidDirectory =>
+      '请选择包含 steam.exe 的 Steam 安装目录，链接目录和系统根目录无法净化。';
+
+  @override
+  String get steamPurificationRestoreFailed =>
+      '内核或插件恢复失败，尚未重新启动 Steam。请查看任务日志，再重新安装受影响的组件。';
 
   @override
   String get githubMirrorSmart => '智能（默认）';
@@ -6134,6 +6173,21 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudUnknownStorage => '存储类型无效。';
 
   @override
+  String get cloudProviderUnavailable => '不可用';
+
+  @override
+  String get cloudSwitchProviderHint => '该提供商不可用，请切换到可用的提供商后再启用存档重定向。';
+
+  @override
+  String get cloudSwitchProviderHintShort => '当前提供商不可用，请切换存储。';
+
+  @override
+  String get cloudStorageUnavailableHint => '存储类型无效，请切换存储。';
+
+  @override
+  String get cloud760UnavailableHint => '插件不支持 Steam 760，请更新插件或切换存储。';
+
+  @override
   String get cloudAuthorizeFirst => '请先在此表单中登录授权。';
 
   @override
@@ -7133,10 +7187,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get cloud760Unsupported => '当前安装的 CloudRedirect 插件不支持 Steam 760 同步。';
-
-  @override
-  String get cloud760SwitchStorageFirst =>
-      '替换为不支持 Steam 760 的插件前，请先将活动存储显式切换为其他类型。';
 
   @override
   String get cloud760Connecting => '正在连接 Steam Cloud 760';

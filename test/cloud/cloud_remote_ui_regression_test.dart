@@ -18,6 +18,7 @@ import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_redirect_plugin_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_service.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_steam760_page.dart';
+import 'package:fl_steam_lua/features/cloud/cloud_storage_form.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_storage_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
 import 'package:fl_steam_lua/features/library/process_observer.dart';
@@ -217,7 +218,7 @@ void main() {
   });
 
   testWidgets(
-    'unsupported 760 profile is absent from order sheet and retained when saved',
+    'unavailable 760 storage stays visible and editable in the list and order sheet',
     (tester) async {
       await setup(tester);
       try {
@@ -228,7 +229,7 @@ void main() {
             values: {'folder': p.join(directory.path, 'a')},
           );
           await service.saveStorage(
-            name: '760 hidden fixture',
+            name: '760 unavailable fixture',
             kind: 'steam760',
             values: {},
           );
@@ -245,14 +246,79 @@ void main() {
             .toList();
         await tester.pumpWidget(app(CloudStoragePage(service: service)));
         await tester.pumpAndSettle();
-        expect(find.text('760 hidden fixture'), findsNothing);
+        expect(find.text('760 unavailable fixture'), findsOneWidget);
+        final unavailable = service.savedStorageProfiles.singleWhere(
+          (profile) => profile.provider == 'steam760',
+        );
+        final row = find.byWidgetPredicate(
+          (widget) =>
+              widget is ContextMenuRegion &&
+              widget.key == ValueKey(unavailable.id),
+        );
+        expect(
+          tester
+              .widget<DecorationListItem>(
+                find
+                    .descendant(
+                      of: row,
+                      matching: find.byType(DecorationListItem),
+                    )
+                    .first,
+              )
+              .onPressed,
+          isNull,
+        );
+        final menu = tester.widget<ContextMenuRegion>(row).menuItems!;
+        final texts = tester.element(row).l10n;
+        expect(
+          find.descendant(
+            of: row,
+            matching: find.widgetWithText(
+              MetaChip,
+              texts.cloudProviderUnavailable,
+            ),
+          ),
+          findsOneWidget,
+        );
+        for (final action in [
+          texts.cloudBrowse,
+          texts.cloudTestRead,
+          texts.cloudTestWrite,
+        ]) {
+          expect(
+            menu.singleWhere((item) => item.label == action).onPressed,
+            isNull,
+          );
+        }
+        expect(
+          menu.singleWhere((item) => item.label == texts.edit).onPressed,
+          isNotNull,
+        );
         await tester.tap(find.byTooltip('Storage order'));
         await tester.pumpAndSettle();
         expect(find.byType(flapp.SideSheetScaffold), findsOneWidget);
-        expect(find.text('760 hidden fixture'), findsNothing);
+        expect(
+          find.descendant(
+            of: find.byType(flapp.SideSheetScaffold),
+            matching: find.text('760 unavailable fixture'),
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.byTooltip('Save'));
         await settleIO(tester);
         expect(service.savedStorageProfiles.map((profile) => profile.id), ids);
+        menu.singleWhere((item) => item.label == texts.edit).onPressed!();
+        await settleIO(tester);
+        expect(find.byType(CloudStorageForm), findsOneWidget);
+        expect(
+          tester
+              .widget<flapp.FormRowSelect<String>>(
+                find.byKey(const ValueKey('cloud-storage-provider')),
+              )
+              .value,
+          'steam760',
+        );
+        expect(tester.takeException(), isNull);
       } finally {
         await cleanup(tester);
       }

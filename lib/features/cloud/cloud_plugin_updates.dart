@@ -40,7 +40,99 @@ class CloudPluginInstallation {
   final DateTime installedAt;
 }
 
+class CloudPluginPurificationSnapshot {
+  CloudPluginPurificationSnapshot._({
+    required this.steamPath,
+    required this.kernelRoot,
+    required this.path,
+    required this.appRoot,
+    required List<int> bytes,
+  }) : _bytes = List.unmodifiable(bytes);
+
+  final String steamPath, kernelRoot, path, appRoot;
+  final List<int> _bytes;
+
+  int get sizeBytes => _bytes.length;
+}
+
 extension CloudPluginUpdates on CloudService {
+  Future<List<String>> purificationProtectedPaths() async {
+    final config = await _readConfig();
+    await loadProfiles();
+    return List.unmodifiable({
+      config['sync_path'] as String? ?? syncPath,
+      configDirectory,
+      if (_kernelRoot().isNotEmpty) p.join(_kernelRoot(), 'cloud_redirect'),
+      for (final profile in storageProfiles)
+        if (profile.provider == 'folder' && profile.folder.isNotEmpty)
+          profile.folder,
+    });
+  }
+
+  Future<CloudPluginPurificationSnapshot?> preparePluginPurification({
+    TaskContext? context,
+  }) => _withPlugin(() async {
+    context?.checkCancelled();
+    final config = await _readKernelConfig();
+    final target = File(_pluginTarget(config.$2));
+    await _validatePluginPurificationFile(target, allowMissing: true);
+    if (!await target.exists()) return null;
+    if (await target.length() > 64 * 1024 * 1024) {
+      throw FileSystemException('CloudRedirect DLL exceeds 64 MB', target.path);
+    }
+    final plugin = await inspectPlugin();
+    return CloudPluginPurificationSnapshot._(
+      steamPath: settings.steamPath,
+      kernelRoot: _kernelRoot(),
+      path: plugin.path,
+      appRoot: paths.root,
+      bytes: await target.readAsBytes(),
+    );
+  });
+
+  Future<void> restorePluginPurification(
+    CloudPluginPurificationSnapshot snapshot, {
+    TaskContext? context,
+  }) => _withPlugin(() async {
+    context?.checkCancelled();
+    final config = await _readKernelConfig();
+    if (!p.equals(snapshot.steamPath, settings.steamPath) ||
+        !p.equals(snapshot.kernelRoot, _kernelRoot()) ||
+        !p.equals(snapshot.path, _pluginTarget(config.$2)) ||
+        !p.equals(snapshot.appRoot, paths.root)) {
+      throw StateError(_l10n.cloudBackupTargetChanged);
+    }
+    final target = File(snapshot.path);
+    await _validatePluginPurificationFile(target, allowMissing: true);
+    if (!await target.exists() ||
+        !listEquals(await target.readAsBytes(), snapshot._bytes)) {
+      await atomicWrite(target, snapshot._bytes);
+    }
+    _pluginRevision.value++;
+    pluginStatus = await inspectPlugin();
+    pluginInstallation = await installedPluginMetadata();
+  });
+
+  Future<void> _validatePluginPurificationFile(
+    File file, {
+    bool allowMissing = false,
+  }) async {
+    if (!p.isAbsolute(file.path) || await pathContainsLink(file.path)) {
+      throw FileSystemException(
+        'CloudRedirect target is not an absolute regular path',
+        file.path,
+      );
+    }
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type != FileSystemEntityType.file &&
+        !(allowMissing && type == FileSystemEntityType.notFound)) {
+      throw FileSystemException(
+        'CloudRedirect target is not a regular file',
+        file.path,
+      );
+    }
+  }
+
   String get pluginRepository => ReleaseRepository.parse(
     settings.get<String>('cloudPluginRepository', cloudPluginDefaultRepository),
   ).value;
@@ -328,9 +420,6 @@ extension CloudPluginUpdates on CloudService {
       ),
     );
     await atomicWrite(staged, bytes);
-    // The capability module uses this point to reject replacement while the
-    // active storage requires a 760 interface missing from the candidate DLL.
-    await _validatePluginCandidate(staged.path);
     await validateCandidate?.call(staged.path);
     context?.checkCancelled();
     if (pluginRepository != selected.value) {

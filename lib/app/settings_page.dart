@@ -34,6 +34,7 @@ import '../features/preferences/preferences_controller.dart';
 import '../features/preferences/preferences_page.dart';
 import '../features/preferences/settings_controller.dart';
 import '../features/steam/steam_close_action.dart';
+import '../features/steam/steam_purification_action.dart';
 import '../features/store/steam_store_integration_page.dart';
 import '../platform/desktop/update_service.dart';
 
@@ -646,6 +647,15 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
             ),
           ],
           footer: context.l10n.steamUpdateControlDescription,
+        ),
+        ui.generateSection(
+          items: [
+            SteamPurificationRow(
+              key: const ValueKey('steam-client-purification'),
+              services: widget.services,
+              enabled: !_saving && !preferences.isRefreshingPlatform,
+            ),
+          ],
         ),
       ],
     ),

@@ -143,6 +143,8 @@ class CloudService extends ChangeNotifier {
   bool usesNativeProvider(String kind) => _nativeProviders.contains(kind);
   bool providerAvailable(String kind) =>
       providers.contains(kind) || usesNativeProvider(kind) && supportsSteam760;
+  bool get redirectAvailable =>
+      pluginStatus?.installed == true && providerAvailable(provider);
   bool hasProviderCredentials(String kind) =>
       kind != 'folder' && !usesNativeProvider(kind);
   final Map<String, CloudProviderCapabilities> _providerCapabilities = {};
@@ -225,7 +227,7 @@ class CloudService extends ChangeNotifier {
   String? _browsingStorageId;
   CloudPluginCapabilities _capabilities = const CloudPluginCapabilities();
   String? _capabilityIdentity;
-  String? _watchedPluginDirectory;
+  String? _watchedPluginPath;
   int _capabilityGeneration = 0;
   bool _cloudClosed = false;
   bool _disposed = false;
@@ -328,13 +330,11 @@ class CloudService extends ChangeNotifier {
   }
 
   Future<void> _refreshStatus() async {
-    final config = await _readConfig();
+    var config = await _readConfig();
     final savedAchievementMode = _achievementSyncMode(config);
     final selected = config['provider'] as String? ?? 'folder';
     await refreshPluginCapabilities();
-    if (!providers.contains(selected) && !usesNativeProvider(selected)) {
-      throw FormatException(_l10n.cloudUnknownStorage);
-    }
+    final available = providerAvailable(selected);
     final token =
         (config['token_paths'] as Map?)?[selected] as String? ??
         config['token_path'] as String?;
@@ -344,11 +344,27 @@ class CloudService extends ChangeNotifier {
       overrides: {selected: ?token},
     );
     final configured =
-        selected == 'folder' ||
-        usesNativeProvider(selected) ||
-        _remoteOverride != null ||
-        await credential.read(selected) != null;
-    final plugin = await inspectPlugin();
+        available &&
+        (selected == 'folder' ||
+            usesNativeProvider(selected) ||
+            _remoteOverride != null ||
+            await credential.read(selected) != null);
+    var plugin = await inspectPlugin();
+    if (plugin.enabled && (!plugin.installed || !available)) {
+      await coordinator.run(_redirectConfigResources, () async {
+        await refreshPluginCapabilities();
+        final currentPlugin = await inspectPlugin();
+        final currentConfig = await _readConfig();
+        final currentProvider =
+            currentConfig['provider'] as String? ?? 'folder';
+        if (currentPlugin.enabled &&
+            (!currentPlugin.installed || !providerAvailable(currentProvider))) {
+          await _setKernelEnabled(false);
+        }
+      });
+      config = await _readConfig();
+      plugin = await inspectPlugin();
+    }
     pluginStatus = plugin;
     pluginInstallation = await installedPluginMetadata();
     pluginPreferences = CloudPluginSettings.fromJson(config);
@@ -467,7 +483,8 @@ class CloudService extends ChangeNotifier {
               selected.id,
               selected.provider,
               values,
-              if (usesNativeProvider(selected.provider))
+              if (usesNativeProvider(selected.provider) &&
+                  providerAvailable(selected.provider))
                 (await targetFor(selected.id, context: context)).fingerprint,
               activeStorageId,
               settings.steamPath,
@@ -494,6 +511,13 @@ class CloudService extends ChangeNotifier {
     late final String identity;
     try {
       await refreshStatus();
+      final selected = browsingStorage;
+      if (!providerAvailable(selected.provider)) {
+        if (usesNativeProvider(selected.provider)) {
+          throw StateError(_l10n.cloud760Unsupported);
+        }
+        throw FormatException(_l10n.cloudUnknownStorage);
+      }
       identity = await _inventoryCacheIdentity(context: context);
       _requestedInventoryIdentity = identity;
     } on TaskCancelled {
@@ -623,7 +647,8 @@ class CloudService extends ChangeNotifier {
           )
           .toList();
       var updated = [...keep, ...local];
-      if (selected.provider != 'folder') {
+      if (selected.provider != 'folder' &&
+          providerAvailable(selected.provider)) {
         final remote = await remoteFor(storageId, context: context);
         final found = <CloudSave>[];
         final accounts = await remote.list('');
@@ -1060,6 +1085,9 @@ class CloudService extends ChangeNotifier {
       _withPlugin(() => _enableRedirect(context: context));
 
   Future<void> _enableRedirect({TaskContext? context}) async {
+    if (!providerAvailable(provider)) {
+      throw StateError(_l10n.cloudSwitchProviderHint);
+    }
     if (usesNativeProvider(provider)) await _require760();
     final plugin = await inspectPlugin();
     if (!plugin.installed) {
@@ -1121,7 +1149,7 @@ class CloudService extends ChangeNotifier {
     required bool achievements,
     required bool playtime,
   }) => _coordinate([
-    ResourceAccess.write(ResourceScope.file(_configFile.path)),
+    ..._redirectConfigResources,
   ], () => _setMetadataSync(achievements: achievements, playtime: playtime));
 
   Future<void> _setMetadataSync({
@@ -2015,7 +2043,7 @@ class CloudService extends ChangeNotifier {
     _probeDebounce?.cancel();
     await _pluginWatcher?.cancel();
     _pluginWatcher = null;
-    _watchedPluginDirectory = null;
+    _watchedPluginPath = null;
   }
 
   Future<void> resumeAfterStorageMove() async {

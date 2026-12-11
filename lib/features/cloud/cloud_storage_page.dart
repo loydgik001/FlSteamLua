@@ -179,7 +179,9 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
     ui.PopupMenuItem(
       label: context.l10n.cloudBrowse,
       glyph: flapp.AppGlyphs.resources,
-      onPressed: () => _action('browse', profile),
+      onPressed: service.providerAvailable(profile.provider)
+          ? () => _action('browse', profile)
+          : null,
     ),
     ui.PopupMenuItem(
       label: context.l10n.edit,
@@ -189,13 +191,17 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
     ui.PopupMenuItem(
       label: context.l10n.cloudTestRead,
       glyph: flapp.AppGlyphs.cloudDownload,
-      onPressed: () => _action('testRead', profile),
+      onPressed: service.providerAvailable(profile.provider)
+          ? () => _action('testRead', profile)
+          : null,
     ),
     ui.PopupMenuItem(
       label: context.l10n.cloudTestWrite,
       subtitle: context.l10n.cloudTestWriteHint,
       glyph: flapp.AppGlyphs.cloudSync,
-      onPressed: () => _action('testWrite', profile),
+      onPressed: service.providerAvailable(profile.provider)
+          ? () => _action('testWrite', profile)
+          : null,
     ),
     if (profile.provider == 'folder' && profile.id == service.activeStorageId)
       ui.PopupMenuItem(
@@ -225,11 +231,14 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
 
   Widget _storageRow(CloudStorageProfile profile, {required bool disabled}) {
     final selected = profile.id == service.activeStorageId;
+    final available = service.providerAvailable(profile.provider);
     final items = _menuItems(profile);
     final description = service.usesNativeProvider(profile.provider)
         ? context.l10n.cloud760StorageDescription
         : '${cloudProviderName(context, profile.provider)} · ${profile.summary}';
-    final verification = profile.checkedAt == null
+    final verification = !available
+        ? context.l10n.cloudSwitchProviderHint
+        : profile.checkedAt == null
         ? context.l10n.cloudNotTested
         : '${profile.writeTested ? context.l10n.cloudWriteVerified : context.l10n.cloudReadVerified} · ${profile.checkedAt!.toLocal()}';
     return ui.ContextMenuRegion(
@@ -240,13 +249,15 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
         leading: const ui.GlyphIcon(flapp.AppGlyphs.cloudDownload),
         title: Text(profile.name),
         subtitle: Text('$description\n$verification'),
-        onPressed: disabled || selected
+        onPressed: disabled || selected || !available
             ? null
             : () => _action('activate', profile),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (selected) ui.MetaChip(label: context.l10n.cloudActiveTarget),
+            if (!available)
+              ui.MetaChip(label: context.l10n.cloudProviderUnavailable),
             ui.PopupAnchor(
               targetBuilder: (open) => IconButton(
                 tooltip: context.l10n.manage,
@@ -262,25 +273,13 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
   }
 
   Future<void> _sort() async {
-    final all = service.savedStorageProfiles;
-    final available = all
-        .where((profile) => service.providerAvailable(profile.provider))
-        .toList();
     final order = await ui.showModalSideSheet<List<String>>(
       context: context,
-      builder: (_) => _StorageSortSheet(profiles: available),
+      builder: (_) => _StorageSortSheet(profiles: service.savedStorageProfiles),
     );
     if (order == null) return;
     try {
-      final visible = available.map((profile) => profile.id).toSet();
-      final reordered = order.iterator;
-      await service.reorderStorages([
-        for (final profile in all)
-          if (visible.contains(profile.id) && reordered.moveNext())
-            reordered.current
-          else
-            profile.id,
-      ]);
+      await service.reorderStorages(order);
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
     }
@@ -289,9 +288,7 @@ class _CloudStoragePageState extends State<CloudStoragePage> {
   @override
   Widget build(BuildContext context) {
     final disabled = service.storageBusy;
-    final profiles = service.storageProfiles.where(
-      (profile) => service.providerAvailable(profile.provider),
-    );
+    final profiles = service.storageProfiles;
     return flapp.AppScaffold(
       title: context.l10n.cloudStorages,
       isLoading: false,

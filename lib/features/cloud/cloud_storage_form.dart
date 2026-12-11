@@ -266,6 +266,15 @@ class CloudStorageFormState extends State<CloudStorageForm> {
     _ => field,
   };
 
+  String _providerLabel(String provider) {
+    final name = widget.service.usesNativeProvider(provider)
+        ? context.l10n.cloud760Mode
+        : cloudProviderName(context, provider);
+    return widget.service.providerAvailable(provider)
+        ? name
+        : '$name · ${context.l10n.cloudProviderUnavailable}';
+  }
+
   Widget _fieldRow(String field) {
     final controller = _controllers[field]!;
     final secret = {
@@ -411,18 +420,24 @@ class CloudStorageFormState extends State<CloudStorageForm> {
     final connectionFields = _connectionFields[_provider] ?? const <String>[];
     final credentialFields = _credentials;
     final advancedFields = _advancedFields[_provider] ?? const <String>[];
+    final available = widget.service.providerAvailable(_provider);
+    final providers = [
+      ...widget.service.availableProviders,
+      if (!available) _provider,
+    ];
     return ui.PopGuard(
       onPop: _canClose,
       child: flapp.FormPage(
         title: context.l10n.configureStorage,
         onSave: _save,
         onCancel: _cancel,
-        canSave: widget.service.availableProviders.contains(_provider),
+        canSave: available,
         saving: _saving,
         error: _error,
         children: [
           ui.generateSection(
             title: context.l10n.basicInfo,
+            footer: available ? null : context.l10n.cloudSwitchProviderHint,
             items: [
               flapp.FormRow(
                 title: context.l10n.cloudStorageName,
@@ -439,13 +454,8 @@ class CloudStorageFormState extends State<CloudStorageForm> {
                 value: _provider,
                 enabled: !_saving,
                 options: [
-                  for (final provider in widget.service.availableProviders)
-                    (
-                      provider,
-                      widget.service.usesNativeProvider(provider)
-                          ? context.l10n.cloud760Mode
-                          : cloudProviderName(context, provider),
-                    ),
+                  for (final provider in providers)
+                    (provider, _providerLabel(provider)),
                 ],
                 onChanged: (value) {
                   if (value != null) unawaited(_switchProvider(value));
