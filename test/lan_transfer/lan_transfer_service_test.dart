@@ -206,6 +206,9 @@ void main() {
       final paths = AppPaths(p.join(root.path, 'app'));
       await paths.initialize();
       final settings = SettingsStore(paths);
+      final steam = Directory(p.join(root.path, 'steam'));
+      await Directory(p.join(steam.path, 'steamapps')).create(recursive: true);
+      await settings.set('steamPath', steam.path);
       final tasks = TaskCenter();
       final library = LibraryService(paths: paths, settings: settings);
       final engines = <_FakeEngine>[];
@@ -243,6 +246,7 @@ void main() {
           configuration['keyCacheRoot'],
           paths.file('cache/key-subscriptions'),
         );
+        expect(configuration['steamPath'], steam.path);
         expect(service.initialized, isTrue);
         expect(await service.chunkCacheStats(), (bytes: 0, files: 0));
         expect(engines.last.startCount, 1);
