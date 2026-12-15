@@ -177,6 +177,7 @@ class _KernelRecoverySheetState extends State<_KernelRecoverySheet> {
       await widget.tasks.run(
         context.l10n.kernelRecoveryRestore,
         (task) => widget.service.restoreRecovery(preview, context: task),
+        activity: TaskActivity.backup,
       );
       if (mounted) {
         appui.showAppSuccess(context, context.l10n.operationCompleted);

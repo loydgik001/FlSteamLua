@@ -174,7 +174,9 @@ class _QuickStartPageState extends State<QuickStartPage> {
         ui.DecorationListItem(
           title: Text(texts.displayLanguage),
           subtitle: Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            padding: const EdgeInsets.symmetric(
+              vertical: ui.segmentedControlOverhangY,
+            ),
             child: ui.SegmentedControl<Locale>(
               key: const ValueKey('quick-start-language'),
               segments: [
@@ -189,7 +191,9 @@ class _QuickStartPageState extends State<QuickStartPage> {
         ui.DecorationListItem(
           title: Text(texts.themeMode),
           subtitle: Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            padding: const EdgeInsets.symmetric(
+              vertical: ui.segmentedControlOverhangY,
+            ),
             child: ui.SegmentedControl<String>(
               key: const ValueKey('quick-start-theme-mode'),
               segments: [
@@ -405,18 +409,15 @@ class _QuickStartPageState extends State<QuickStartPage> {
                               ),
                         ),
                         const SizedBox(height: 8),
-                        AnimatedContainer(
+                        TweenAnimationBuilder<double>(
                           key: ValueKey('quick-start-progress-$index'),
-                          height: 4,
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 200),
-                          decoration: BoxDecoration(
-                            color: index <= _step
-                                ? colors.primary
-                                : colors.outlineVariant,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+                          tween: Tween(end: index <= _step ? 1.0 : 0.0),
+                          duration: context.motionDuration(ui.commonDuration),
+                          builder: (context, value, _) =>
+                              ui.LinearProgressIndicator(
+                                backgroundColor: colors.primary.opacity15,
+                                value: value,
+                              ),
                         ),
                       ],
                     ),

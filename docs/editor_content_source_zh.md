@@ -92,6 +92,8 @@ async function test(ctx) {
 
 响应对象包含 `status`、`ok`、`url`、`headers`、`contentType` 和 `text`。JSON 模式额外提供已解析的 `data`；base64 模式的二进制内容在 `base64`，`text` 为空。
 
+内置 SteamManifestCache（SAI）来源使用服务的 HTTP 接口，将配置的 GitHub Token 提交给 `smd.1024dream.net`。该连接不提供传输加密；只为此来源配置无仓库访问权限的专用令牌。
+
 ## 返回下载结果
 
 可直接返回单个文件对象，也可返回 `{artifacts: [...]}`。文件字段为 `filename`、非空 `content`、`encoding`（默认 `text` 或 `base64`），以及可选的 `contentType`、`capability`。文件名只能是文件本名，不允许目录或保留设备名称；支持 `.lua`、`.bin`、`.manifest`、`.zip`、`.7z`、`.rar`，每个解码文件最多 128 MiB。
@@ -118,16 +120,24 @@ return {
 同时实现 `authorization` 与 `authorize` 可接入统一授权表单：
 
 1. `authorization(ctx)` 在 `ctx.input.refresh === false` 时仅读取本地状态，返回 `{authorized, expiresAt?}`，不发网络请求；该路径用于启动恢复状态。
-2. 主动刷新时返回 HTTPS `link`，可附 `description`、ISO 时间 `publishedAt`；`inputType: "apiKey"` 切换为密钥输入，否则使用验证码输入。
+2. 主动刷新时返回 HTTPS `link`，可附 `description`、ISO 时间 `publishedAt`；`inputType: "apiKey"` 切换为隐藏密钥的输入框，`inputType: "cookie"` 切换为隐藏 Cookie 的输入框，两者显示网站链接，不显示二维码；默认使用验证码输入。
 3. `authorize(ctx)` 读取 `ctx.input.code`，向服务核验后返回 `{authorized, expiresAt?, session?}`。到期时间使用服务器的真实 ISO 时间，不以本地输入时间重新计时。
 
 浏览器回调模式可在刷新结果中提供 `browser: {port, origin, callbackPath, probes}`。宿主在 IPv4 回环地址监听指定端口，仅接收精确 HTTPS 来源的一次 JSON POST；`authorize` 从 `ctx.input.callback` 读取结果，并必须向服务核验凭据后再声明授权。取消、完成或超时会关闭接收器。
 
 密码和 token 放在加密会话或密码参数中；不要写进脚本、返回日志或发布的示例。
 
+### LuaTools 登录 Cookie
+
+打开 LuaTools 来源配置并选择授权。在 [lua.tools](https://lua.tools) 用 Discord 登录，打开浏览器开发者工具的 **Network（网络）** 面板，再在网站上查询一个 AppID。复制请求头中完整的 **Cookie** 值并粘贴到隐藏 Cookie 的输入框；若 `sb-db-auth-token` 拆分为 `.0`、`.1` 等多个分块，须全部包含。
+
+LuaTools 通过 `/api/manifest/check?appid=440` 核验 Cookie，并将其保存到当前来源的加密会话。连接测试使用同一个受保护接口，不下载内容；公开的 supporter-status 响应不能证明已登录。清单来源和可选游戏名仍分别配置，默认清单来源为 **Luie**。服务器轮换登录 Cookie 时会更新保存的会话；HTTP 401 会清除会话，需要重新授权，权限或额度错误则保留会话。启动恢复授权状态不发网络请求。
+
+先在网站检查该 AppID 的可用清单来源，再在来源配置中选择相应项。网站能搜索到游戏并不表示所选清单来源有可下载文件。不同来源可能返回 UTF-8 Lua 文本或压缩包，LuaTools 均可处理，下载使用你选择的清单来源。
+
 ## 加密工具与运行限制
 
-`ctx.crypto` 提供异步的 `randomHex`、`sha256`、`hmacSha256`、`verifyEd25519`、`encryptChaCha20Poly1305`、`decryptChaCha20Poly1305`。
+`ctx.crypto` 提供异步的 `randomHex`、`sha256`、`hmacSha256`、`verifyEd25519`、`encryptChaCha20Poly1305`、`decryptChaCha20Poly1305`、`decryptAesCbc`。
 
 | API | 参数与返回 |
 | --- | --- |
@@ -137,5 +147,6 @@ return {
 | `verifyEd25519({publicKeyHex, message, signatureBase64})` | UTF-8 消息，返回布尔值 |
 | `encryptChaCha20Poly1305({keyHex, nonceHex, dataBase64, aadBase64})` | 32 字节密钥、12 字节 nonce，返回密文及尾随 16 字节 tag 的 base64 |
 | `decryptChaCha20Poly1305(...)` | 相同字段，`dataBase64` 为密文与 tag，返回明文 base64 |
+| `decryptAesCbc({keyHex, ivHex, dataBase64})` | 16、24 或 32 字节密钥，16 字节 IV，密文长度为 16 的正整数倍，使用 PKCS7 填充，返回明文 base64 |
 
 默认一次调用总超时为 5 分钟，QuickJS 执行时限为 5000 ms，堆上限 256 MiB。使用异步宿主请求；避免同步忙等待、大型循环或把二进制内容展开到日志。

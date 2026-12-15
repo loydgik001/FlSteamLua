@@ -166,14 +166,17 @@ class SnapSheetRoute<T> extends PopupRoute<T>
         onDismiss: onDismiss,
       );
     }
-    return AnimatedModalBarrier(
-      color: animation!.drive(
-        ColorTween(begin: color.withValues(alpha: 0), end: color),
+    return modalBarrierBackdrop(
+      animation: animation!,
+      child: AnimatedModalBarrier(
+        color: animation!.drive(
+          ColorTween(begin: color.withValues(alpha: 0), end: color),
+        ),
+        dismissible: barrierDismissible,
+        semanticsLabel: barrierLabel,
+        barrierSemanticsDismissible: semanticsDismissible,
+        onDismiss: onDismiss,
       ),
-      dismissible: barrierDismissible,
-      semanticsLabel: barrierLabel,
-      barrierSemanticsDismissible: semanticsDismissible,
-      onDismiss: onDismiss,
     );
   }
 

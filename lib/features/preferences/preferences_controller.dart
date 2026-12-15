@@ -546,6 +546,7 @@ class PreferencesController extends ChangeNotifier {
           paths.directory('downloads/updates'),
           task: task,
         ),
+        activity: TaskActivity.update,
       );
     } finally {
       service.dispose();

@@ -196,8 +196,15 @@ void main() {
     expect(bar.right, greaterThanOrEqualTo(row.right));
   }
 
-  Future<void> toggleFilter(WidgetTester tester, String id) async {
-    await tester.tap(find.byKey(ValueKey(id)));
+  Future<void> chooseFilter(WidgetTester tester, String label) async {
+    await tester.tap(find.byKey(const ValueKey('log-filter-overflow')));
+    await tester.pumpAndSettle();
+    final action = find.descendant(
+      of: find.byType(ui.PopupMenu),
+      matching: find.text(label),
+    );
+    await tester.ensureVisible(action);
+    await tester.tap(action);
     await tester.pumpAndSettle();
   }
 
@@ -308,7 +315,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(textReads(), 2000);
 
-      await tester.tap(find.byKey(const ValueKey('log-level-error')));
+      await tester.tap(find.text(texts.logFilterCount(texts.logsError, 1)));
       await tester.pumpAndSettle();
       expect(textReads(), 2001);
       expect(find.byType(flapp.RecordTableRow), findsOneWidget);
@@ -339,52 +346,45 @@ void main() {
     },
   );
 
-  testWidgets(
-    'source and level buttons intersect and toggle off at desktop width',
-    (tester) async {
-      await withFixture(
-        tester,
-        (_) async {
-          final row = find.byKey(const ValueKey('log-filter-row'));
-          expect(
-            find.descendant(of: row, matching: find.byType(ui.Card)),
-            findsNWidgets(9),
-          );
-          expect(
-            find.byKey(const ValueKey('log-filter-overflow')),
-            findsNothing,
-          );
-          expect(
-            find.byKey(const ValueKey('log-filter-divider')),
-            findsOneWidget,
-          );
-          expect(tester.getTopLeft(row).dy, flapp.pageContentTopInset);
-          await toggleFilter(tester, 'log-source-kernel');
-          expect(find.byType(flapp.RecordTableRow), findsNWidgets(2));
-          expect(find.text(_applicationMessage), findsNothing);
-          expect(find.text(_cloudMessage), findsNothing);
-          final selectedSource = tester.widget<ui.Card>(
-            find.byKey(const ValueKey('log-source-kernel')),
-          );
-          expect(selectedSource.isSelected, isTrue);
-          expect(selectedSource.fillsSelection, isTrue);
-          await toggleFilter(tester, 'log-level-warning');
-          expect(find.byType(flapp.RecordTableRow), findsOneWidget);
-          expect(find.text(_warningMessage), findsOneWidget);
-          expect(find.text(_kernelMessage), findsNothing);
+  testWidgets('level tabs combine with source and multi-level filters', (
+    tester,
+  ) async {
+    final zh = localizationsFor('zh');
+    await withFixture(
+      tester,
+      (_) async {
+        final tabs = find.byKey(const ValueKey('log-level-tabs'));
+        expect(
+          tester.getTopLeft(tabs).dy,
+          greaterThanOrEqualTo(flapp.pageContentTopInset),
+        );
+        final all = find.text(zh.logFilterCount(zh.all, 5));
+        expect(all, findsOneWidget);
+        await chooseFilter(tester, zh.kernel);
+        expect(find.byType(flapp.RecordTableRow), findsNWidgets(2));
+        expect(find.text(_applicationMessage), findsNothing);
+        expect(find.text(_cloudMessage), findsNothing);
+        await tester.tap(find.text(zh.logFilterCount(zh.logsWarning, 1)));
+        await tester.pumpAndSettle();
+        expect(find.byType(flapp.RecordTableRow), findsOneWidget);
+        expect(find.text(_warningMessage), findsOneWidget);
+        expect(find.text(_kernelMessage), findsNothing);
 
-          await toggleFilter(tester, 'log-level-warning');
-          expect(find.text(_kernelMessage), findsOneWidget);
-          await toggleFilter(tester, 'log-source-kernel');
-          expect(find.byType(flapp.RecordTableRow), findsNWidgets(5));
-          expect(find.byType(ui.Chip), findsNothing);
-          expect(tester.takeException(), isNull);
-        },
-        size: const Size(1000, 900),
-        locale: const Locale('zh'),
-      );
-    },
-  );
+        await chooseFilter(tester, zh.logsInfo);
+        expect(find.byType(flapp.RecordTableRow), findsNWidgets(2));
+        await chooseFilter(tester, zh.logsInfo);
+        expect(find.byType(flapp.RecordTableRow), findsOneWidget);
+        await tester.tap(all);
+        await tester.pumpAndSettle();
+        expect(find.text(_kernelMessage), findsOneWidget);
+        await chooseFilter(tester, zh.kernel);
+        expect(find.byType(flapp.RecordTableRow), findsNWidgets(5));
+        expect(tester.takeException(), isNull);
+      },
+      size: const Size(1000, 900),
+      locale: const Locale('zh'),
+    );
+  });
 
   testWidgets('row details preserve multiline text and copy the full record', (
     tester,
@@ -549,33 +549,16 @@ void main() {
             tester.getTopLeft(entriesView()).dy,
             greaterThanOrEqualTo(flapp.pageContentTopInset),
           );
-          final overflow = find.byKey(const ValueKey('log-filter-overflow'));
-          expect(overflow, findsOneWidget);
+          final picker = find.byKey(const ValueKey('log-level-picker'));
           expect(
-            tester.getBottomLeft(overflow).dy,
-            lessThan(flapp.pageContentTopInset),
+            tester.getTopLeft(picker).dy,
+            greaterThanOrEqualTo(flapp.pageContentTopInset),
           );
-          final row = find.byKey(const ValueKey('log-filter-row'));
-          expect(tester.getTopLeft(row).dy, flapp.pageContentTopInset);
-          expect(tester.getBottomRight(row).dx, lessThanOrEqualTo(520));
-          void expectFiltersInsideRow() {
-            final bounds = tester.getRect(row);
-            for (final button
-                in find
-                    .descendant(of: row, matching: find.byType(ui.Card))
-                    .evaluate()) {
-              final rect = tester.getRect(find.byWidget(button.widget));
-              expect(rect.left, greaterThanOrEqualTo(bounds.left));
-              expect(rect.right, lessThanOrEqualTo(bounds.right));
-            }
-          }
-
-          expectFiltersInsideRow();
-          await tester.tap(overflow);
+          expect(tester.getBottomRight(picker).dx, lessThanOrEqualTo(520));
+          await tester.tap(picker);
           await tester.pumpAndSettle();
-          final menu = find.byType(ui.PopupMenu);
           final warning = find.descendant(
-            of: menu,
+            of: find.byType(ui.PopupMenu),
             matching: find.text(texts.logsWarning),
           );
           await tester.ensureVisible(warning);
@@ -583,67 +566,24 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.byType(flapp.RecordListItem), findsOneWidget);
           expect(find.text(_warningMessage), findsOneWidget);
-          await tester.tap(overflow);
-          await tester.pumpAndSettle();
-          expect(
-            tester
-                .widget<ui.PopupMenu>(menu)
-                .items
-                .singleWhere((item) => item.label == texts.logsWarning)
-                .checked,
-            isTrue,
-          );
-          await tester.ensureVisible(warning);
-          await tester.tap(warning);
-          await tester.pumpAndSettle();
-          expect(find.byType(flapp.RecordListItem), findsWidgets);
           expect(tester.takeException(), isNull);
 
           tester.view.physicalSize = const Size(900, 1000);
           await tester.pumpAndSettle();
-          expect(find.byType(flapp.RecordTableRow), findsWidgets);
+          expect(find.byType(flapp.RecordTableRow), findsOneWidget);
           expectTableAligned(tester);
-          expect(overflow, findsOneWidget);
-          expect(
-            find.byKey(const ValueKey('log-source-application')),
-            findsOneWidget,
-          );
-          expect(
-            find.byKey(const ValueKey('log-source-kernel')),
-            findsOneWidget,
-          );
-          for (final level in LogLevel.values) {
-            expect(
-              find.byKey(ValueKey('log-level-${level.name}')),
-              findsNothing,
-            );
-          }
-          expect(
-            find.byKey(const ValueKey('log-filter-divider')),
-            findsNothing,
-          );
-          expect(tester.getBottomRight(row).dx, lessThanOrEqualTo(900));
-          expectFiltersInsideRow();
-          expect(
-            tester.getTopLeft(find.byType(ui.TableColumnResizer)).dy,
-            greaterThanOrEqualTo(flapp.pageContentTopInset),
-          );
-          expect(tester.takeException(), isNull);
-
+          expect(picker, findsOneWidget);
           tester.platformDispatcher.textScaleFactorTestValue = 1;
           await tester.pumpAndSettle();
-          for (final source in LogSource.values) {
-            expect(
-              find.byKey(ValueKey('log-source-${source.name}')),
-              findsOneWidget,
-            );
-          }
-          expect(find.byKey(const ValueKey('log-level-trace')), findsOneWidget);
-          expect(
-            find.byKey(const ValueKey('log-filter-divider')),
-            findsOneWidget,
+          expect(picker, findsNothing);
+          final tabs = tester.widget<ui.SegmentedControl<LogLevel?>>(
+            find.byKey(const ValueKey('log-level-tabs')),
           );
-          expectFiltersInsideRow();
+          expect(tabs.value, LogLevel.warning);
+          await tester.tap(find.text(texts.logFilterCount(texts.all, 5)));
+          await tester.pumpAndSettle();
+          expect(find.byType(flapp.RecordTableRow), findsNWidgets(5));
+          expectTableAligned(tester);
           expect(tester.takeException(), isNull);
         },
         size: const Size(520, 1000),

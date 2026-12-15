@@ -396,13 +396,16 @@ class ModalSideSheetRoute<T> extends PopupRoute<T>
           end: barrierColor,
         ).chain(CurveTween(curve: barrierCurve)),
       );
-      return AnimatedModalBarrier(
-        color: color,
-        dismissible: barrierDismissible,
-        semanticsLabel: barrierLabel,
-        barrierSemanticsDismissible: semanticsDismissible,
-        clipDetailsNotifier: _clipDetailsNotifier,
-        semanticsOnTapHint: barrierOnTapHint,
+      return modalBarrierBackdrop(
+        animation: animation!.drive(CurveTween(curve: barrierCurve)),
+        child: AnimatedModalBarrier(
+          color: color,
+          dismissible: barrierDismissible,
+          semanticsLabel: barrierLabel,
+          barrierSemanticsDismissible: semanticsDismissible,
+          clipDetailsNotifier: _clipDetailsNotifier,
+          semanticsOnTapHint: barrierOnTapHint,
+        ),
       );
     } else {
       return ModalBarrier(

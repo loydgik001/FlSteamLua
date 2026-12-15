@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' as graphics;
 
 import 'package:flutter/rendering.dart';
@@ -132,10 +131,10 @@ Widget _app(ui.LiquidGlassQuality? quality) => TestApp(
               child: ui.LiquidGlass(
                 style: lens,
                 glow: ui.LiquidGlassGlow.none,
-                clipper: const _StarClipper(),
+                borderRadius: ui.AppRadius.all(ui.AppCorner.alert),
                 child: const Center(
                   child: Text(
-                    'STAR\nOUTLINE',
+                    'ROUNDED\nLENS',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
@@ -150,10 +149,13 @@ Widget _app(ui.LiquidGlassQuality? quality) => TestApp(
               child: ui.LiquidGlass(
                 style: regular,
                 glow: ui.LiquidGlassGlow.none,
-                clipper: const _DiamondClipper(),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(ui.AppCorner.alert),
+                  bottomRight: Radius.circular(ui.AppCorner.alert),
+                ),
                 child: const Center(
                   child: Text(
-                    'DIAMOND\nPROFILE',
+                    'ASYMMETRIC\nCORNERS',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
                   ),
@@ -360,46 +362,4 @@ Future<void> main() async {
     deadline.cancel();
     exit(code);
   }
-}
-
-class _StarClipper extends CustomClipper<Path> {
-  const _StarClipper();
-
-  @override
-  Path getClip(Size size) => _polygon(size, points: 10, innerRatio: 0.48);
-
-  @override
-  bool shouldReclip(_StarClipper oldClipper) => false;
-}
-
-class _DiamondClipper extends CustomClipper<Path> {
-  const _DiamondClipper();
-
-  @override
-  Path getClip(Size size) => Path()
-    ..moveTo(size.width / 2, 0)
-    ..lineTo(size.width, size.height / 2)
-    ..lineTo(size.width / 2, size.height)
-    ..lineTo(0, size.height / 2)
-    ..close();
-
-  @override
-  bool shouldReclip(_DiamondClipper oldClipper) => false;
-}
-
-Path _polygon(Size size, {required int points, required double innerRatio}) {
-  final center = size.center(Offset.zero);
-  final radius = size.shortestSide * 0.49;
-  final path = Path();
-  for (var index = 0; index < points * 2; index++) {
-    final turn = -math.pi / 2 + index * math.pi / points;
-    final distance = radius * (index.isEven ? 1 : innerRatio);
-    final point = center + Offset(math.cos(turn), math.sin(turn)) * distance;
-    if (index == 0) {
-      path.moveTo(point.dx, point.dy);
-    } else {
-      path.lineTo(point.dx, point.dy);
-    }
-  }
-  return path..close();
 }

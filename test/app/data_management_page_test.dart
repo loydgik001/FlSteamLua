@@ -216,13 +216,16 @@ void main() {
       await tester.pump();
       expectStorageLayout();
 
-      final clear = find.byWidgetPredicate(
-        (widget) =>
-            widget is ui.TonalButton &&
-            widget.label.startsWith('Clear cache ·'),
+      final clear = find.byKey(const ValueKey('storage-clear-cache'));
+      expect(
+        tester.widget<flapp.DashboardIconButton>(clear).tooltip,
+        startsWith('Clear cache ·'),
       );
-      await tester.scrollUntilVisible(clear, 400, scrollable: _pageScroll);
-      await Scrollable.ensureVisible(tester.element(clear), alignment: .5);
+      await tester.scrollUntilVisible(
+        find.text('Cleanup'),
+        400,
+        scrollable: _pageScroll,
+      );
       await tester.pumpAndSettle();
       expect(find.text('Cleanup'), findsOneWidget);
       await tester.tap(clear);
@@ -307,13 +310,7 @@ void main() {
         await tester.pump();
       }
       await tester.pumpAndSettle();
-      final clear = find.byWidgetPredicate(
-        (widget) =>
-            widget is ui.TonalButton &&
-            widget.label.startsWith('Clear cache ·'),
-      );
-      await tester.scrollUntilVisible(clear, 400, scrollable: _pageScroll);
-      await tester.pumpAndSettle();
+      final clear = find.byKey(const ValueKey('storage-clear-cache'));
       await tester.tap(clear);
       await tester.pumpAndSettle();
       await tester.runAsync(() async {

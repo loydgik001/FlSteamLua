@@ -85,6 +85,63 @@
   "achievementNoTime": "Time not recorded",
   "achievementDateFormat": "YYYY-MM-DD",
   "achievementTimeFormat": "HH:mm:ss",
+  "customGroups": "Groups",
+  "createGroup": "New group",
+  "groupName": "Group name",
+  "groupNameTaken": "This group name is already in use.",
+  "addToGroup": "Add to group",
+  "removeFromGroup": "Remove from group",
+  "renameGroup": "Rename group",
+  "deleteGroup": "Delete group",
+  "deleteGroupConfirm": "Delete the group “{name}”?",
+  "@deleteGroupConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "likedGroup": "Favorites",
+  "emptyGroup": "This group is empty",
+  "logFilterCount": "{label} {count}",
+  "@logFilterCount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveActivities": "Live Activities",
+  "taskPanelStyle": "Task center style",
+  "modalBackdrop": "Modal backdrop",
+  "modalBackdropBlurDescription": "Blur the content behind the task center, Live Activities and dialogs.",
+  "stackedCards": "Stacked cards",
+  "taskSidebar": "Sidebar",
+  "expandedActivityCount": "Expanded in the title bar",
+  "liveActivityPosition": "{position} of {count}",
+  "@liveActivityPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityProgress": "{value}%",
+  "@activityProgress": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "steamActive": "Steam is running",
+  "steamInactive": "Steam is not running",
   "captionStatusChecking": "Checking components",
   "captionStatusReadFailed": "Component check failed",
   "captionKernelDetails": "Core: {status}",
@@ -3798,6 +3855,8 @@
   "sourceVerificationUnavailable": "Could not load the verification link",
   "sourceApiKey": "API key",
   "sourceApiKeyHint": "Enter or paste the API key",
+  "sourceCookieLabel": "Cookie",
+  "sourceCookieHint": "Enter or paste the website's complete Cookie header",
   "sourceOpenAuthorizationWebsite": "Open authorization website",
   "sourceBrowserAuthorize": "Authorize in browser",
   "sourceBrowserAuthorizationHint": "Sign in and authorize this content source in your browser. Return here when finished; the result will be received automatically.",

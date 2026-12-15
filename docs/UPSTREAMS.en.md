@@ -6,7 +6,7 @@ FlSteamLua's UI, Steam features, protocols and external tools have distinct sour
 
 ## UI and fonts
 
-[FlClash](https://github.com/concord-net/FlClash) is the UI reference at `deba70d80d2af509171f9c6465de9d14719f0399`, with its Prism UI submodule pinned to `cae9a43572bddb9b20b9350ef7fde3f434a758c7`. The complete Prism package lives in `packages/prism_ui`; application extensions live in `packages/flapp_ui`. Source mappings and necessary local differences are recorded in [component adaptations](UPSTREAM_COMPONENTS.en.md), and dependency responsibilities in [UI architecture](UI_ARCHITECTURE.en.md).
+[FlClash](https://github.com/concord-net/FlClash) is the UI reference. FlSteamLua vendors the complete Prism package from the FlClash v0.9.5 submodule, with the segmented control and glass rendering from v0.9.6. Generic components live in `packages/prism_ui` and application extensions in `packages/flapp_ui`. See [component adaptations](UPSTREAM_COMPONENTS.en.md) for pinned revisions and local changes and [UI architecture](UI_ARCHITECTURE.en.md) for dependency responsibilities.
 
 Adapted files retain original GPL-3.0 notices. FlClash proxy, VPN and backend features are not part of FlSteamLua. JetBrains Mono and Twemoji Mozilla retain their original font files, with licenses in `assets/fonts/JetBrainsMono-OFL.txt` and `Twemoji-Mozilla-LICENSE.md`, registered in the application's license page.
 

@@ -159,13 +159,8 @@ Future<String> _completeTask(List<KeyCacheUpdateResult> results) async {
 }
 
 Future<void> _openPanel() async {
-  unawaited(
-    ui.showModalSideSheet<void>(
-      context: _hostKey.currentContext!,
-      builder: (_) => TaskPanel(tasks: _tasks),
-    ),
-  );
-  await _settle();
+  unawaited(showTaskPanel(context: _hostKey.currentContext!, tasks: _tasks));
+  await _settle(450);
 }
 
 Element _summary(String value) => _elements(_ofType<TaskPanel>()).singleWhere(
@@ -176,19 +171,16 @@ void _checkSummary(String summary, String prefix) {
   final element = _summary(summary);
   final paragraph = element.findRenderObject()! as RenderParagraph;
   final bounds = _rect(element);
-  final sheet = _rect(_ofType<flapp.SideSheetScaffold>());
+  final viewport = _rect(_panelScroll().context as Element);
   _require(
     !(paragraph.didExceedMaxLines),
     '$prefix-all-summary-lines-rendered',
   );
   _require(
-    bounds.left >= sheet.left + 16 && bounds.right <= sheet.right - 16,
-    '$prefix-summary-fits-sheet-width',
+    bounds.left >= viewport.left + 16 && bounds.right <= viewport.right - 16,
+    '$prefix-summary-fits-panel-width',
   );
-  _require(
-    bounds.top >= sheet.top + flapp.SideSheetScaffold.headerHeight,
-    '$prefix-summary-clears-toolbar',
-  );
+  _require(bounds.top >= viewport.top, '$prefix-summary-clears-toolbar');
   final texts = localizationsFor('zh');
   _require(
     summary.contains(texts.keyCacheUpdateDepotSummary(242802, 120, 5, 3)) &&
@@ -231,7 +223,7 @@ Future<void> _runScenario() async {
   await _settle();
   _require(
     _rect(warningElement).bottom <=
-        _rect(_ofType<flapp.SideSheetScaffold>()).bottom,
+        _rect(_panelScroll().context as Element).bottom,
     'wide-skipped-entry-warning-visible-in-production-task-log',
   );
   await _capture('02-key-update-skipped-log-1280');
@@ -255,9 +247,9 @@ Future<void> _runScenario() async {
   scroll.position.jumpTo(scroll.position.maxScrollExtent);
   await _settle();
   final bounds = _rect(_summary(narrowSummary));
-  final sheet = _rect(_ofType<flapp.SideSheetScaffold>());
+  final viewport = _rect(scroll.context as Element);
   _require(
-    bounds.bottom <= sheet.bottom - 16,
+    bounds.bottom <= viewport.bottom - 16,
     'large-text-760-last-summary-line-reachable-by-scrolling',
   );
   await _capture('04-key-update-large-text-760-bottom');

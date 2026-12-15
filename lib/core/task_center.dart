@@ -7,6 +7,9 @@ import 'resource_coordinator.dart';
 
 enum TaskStatus { running, succeeded, failed, cancelled }
 
+/// Only user-visible work that continues independently of its originating page.
+enum TaskActivity { download, update, transfer, backup }
+
 class TaskCancelled implements Exception {
   const TaskCancelled();
   @override
@@ -18,12 +21,20 @@ class TaskExclusiveException implements Exception {
 }
 
 class TaskProgress {
-  TaskProgress(this.id, this.title, {this.appId, this.actionId, this.details});
+  TaskProgress(
+    this.id,
+    this.title, {
+    this.appId,
+    this.actionId,
+    this.details,
+    this.activity,
+  });
   final String id;
   final String title;
   final int? appId;
   final String? actionId;
   final Object? details;
+  final TaskActivity? activity;
   final DateTime startedAt = DateTime.now();
   TaskStatus status = TaskStatus.running;
   double? progress;
@@ -93,6 +104,9 @@ class TaskCenter extends ChangeNotifier {
       ResourceCoordinator.shared.publish(super.notifyListeners);
 
   final List<TaskProgress> _tasks = [];
+  final _activities = <TaskProgress>{};
+  // Insertion order keeps the expanded slots stable as new tasks arrive.
+  Iterable<TaskProgress> get activities => _activities;
   int _sequence = 0;
   Completer<void>? _idle;
   TaskProgress? _exclusiveTask;
@@ -105,6 +119,7 @@ class TaskCenter extends ChangeNotifier {
     Future<T> Function(TaskContext) action, {
     int? appId,
     Object? details,
+    TaskActivity? activity,
     bool retryable = false,
     bool exclusive = false,
   }) async {
@@ -114,6 +129,7 @@ class TaskCenter extends ChangeNotifier {
       title,
       appId: appId,
       details: details,
+      activity: activity,
     ).._exclusive = exclusive;
     if (retryable) {
       task._retryAction = (context) async {
@@ -142,6 +158,7 @@ class TaskCenter extends ChangeNotifier {
     Future<T> Function(TaskContext) action,
   ) async {
     if (task._exclusive) _exclusiveTask = task;
+    if (task.activity != null) _activities.add(task);
     task
       ..status = TaskStatus.running
       ..cancellationRequested = false
@@ -165,21 +182,29 @@ class TaskCenter extends ChangeNotifier {
       task.error = error;
       rethrow;
     } finally {
+      _activities.remove(task);
       if (task._exclusive) _exclusiveTask = null;
       notifyListeners();
       if (runningCount == 0) _idle?.complete();
     }
   }
 
-  TaskContext begin(String title, {int? appId, String? actionId}) {
+  TaskContext begin(
+    String title, {
+    int? appId,
+    String? actionId,
+    TaskActivity? activity,
+  }) {
     _ensureCanStart(false);
     final task = TaskProgress(
       '${DateTime.now().microsecondsSinceEpoch}-${_sequence++}',
       title,
       appId: appId,
       actionId: actionId,
+      activity: activity,
     );
     _tasks.insert(0, task);
+    if (activity != null) _activities.add(task);
     if (_idle == null || _idle!.isCompleted) {
       _idle = Completer<void>();
     }
@@ -189,6 +214,7 @@ class TaskCenter extends ChangeNotifier {
 
   void complete(TaskContext context, {String? message}) {
     if (context.task.status != TaskStatus.running) return;
+    _activities.remove(context.task);
     context.task
       ..status = TaskStatus.succeeded
       ..progress = 1;
@@ -199,6 +225,7 @@ class TaskCenter extends ChangeNotifier {
 
   void fail(TaskContext context, Object error) {
     if (context.task.status != TaskStatus.running) return;
+    _activities.remove(context.task);
     context.task
       ..status = TaskStatus.failed
       ..error = error;
@@ -208,6 +235,7 @@ class TaskCenter extends ChangeNotifier {
 
   void cancelManual(TaskContext context) {
     if (context.task.status != TaskStatus.running) return;
+    _activities.remove(context.task);
     context.task.status = TaskStatus.cancelled;
     notifyListeners();
     if (runningCount == 0) _idle?.complete();
@@ -223,6 +251,12 @@ class TaskCenter extends ChangeNotifier {
 
   void clearCompleted() {
     _tasks.removeWhere((task) => task.status != TaskStatus.running);
+    notifyListeners();
+  }
+
+  void removeCompleted(TaskProgress task) {
+    if (task.status == TaskStatus.running) return;
+    _tasks.remove(task);
     notifyListeners();
   }
 

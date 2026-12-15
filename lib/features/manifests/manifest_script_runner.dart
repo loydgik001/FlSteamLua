@@ -8,8 +8,9 @@ import '../../core/task_center.dart';
 import 'manifest_models.dart';
 import 'manifest_crypto_host.dart';
 
-typedef ManifestRequestHandler =
-    Future<Map<String, Object?>> Function(Map<String, dynamic> request);
+typedef ManifestRequestHandler = Future<Map<String, Object?>> Function(
+  Map<String, dynamic> request,
+);
 
 abstract interface class ManifestScriptRunner {
   Future<Object?> invoke({
@@ -177,7 +178,8 @@ Future<void> _runManifestScript(Map<String, Object?> message) async {
           log: (message) => sendMessage('manifestLog', JSON.stringify(String(message))),
           crypto: Object.fromEntries([
             'randomHex', 'sha256', 'hmacSha256', 'verifyEd25519',
-            'encryptChaCha20Poly1305', 'decryptChaCha20Poly1305'
+            'encryptChaCha20Poly1305', 'decryptChaCha20Poly1305',
+            'decryptAesCbc'
           ].map(operation => [operation, async argument => {
             const result = await sendMessage('manifestCrypto', JSON.stringify({operation, argument}));
             if (result && result.__error) throw new Error(result.__error);

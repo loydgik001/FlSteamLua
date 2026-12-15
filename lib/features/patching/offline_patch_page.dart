@@ -367,9 +367,10 @@ class _OfflinePatchPageState extends State<OfflinePatchPage> {
     }
   }
 
-  void _logs() => ui.showModalSideSheet<void>(
+  void _logs() => showTaskPanel(
     context: context,
-    builder: (_) => TaskPanel(tasks: widget.tasks),
+    tasks: widget.tasks,
+    sidebar: widget.service.settings.taskPanelStyle == 'sidebar',
   );
   Future<void> _run(
     String title,

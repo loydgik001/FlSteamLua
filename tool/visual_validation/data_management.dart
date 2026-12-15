@@ -352,10 +352,7 @@ Future<void> _run() async {
   await _checkLocations('migration', enabled: false);
   await _capture('04-data-management-migrating-wide');
   unawaited(
-    ui.showModalSideSheet<void>(
-      context: _hostKey.currentContext!,
-      builder: (_) => TaskPanel(tasks: _services.tasks),
-    ),
+    showTaskPanel(context: _hostKey.currentContext!, tasks: _services.tasks),
   );
   await _settle();
   _require(

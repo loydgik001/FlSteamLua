@@ -729,6 +729,7 @@ class _LuaSourcePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => flapp.FormPage(
     title: context.l10n.contentImportRawLua,
+    sectioned: false,
     onBack: () => Navigator.of(context).pop(),
     onSave: () => Navigator.of(context).pop(),
     onCancel: () => Navigator.of(context).pop(),
@@ -753,6 +754,7 @@ class _ManifestCachePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => flapp.FormPage(
     title: context.l10n.contentImportManifestCache,
+    sectioned: false,
     onBack: () => Navigator.of(context).pop(),
     onSave: () => Navigator.of(context).pop(),
     onCancel: () => Navigator.of(context).pop(),
@@ -1071,6 +1073,7 @@ class _LocalContentImportDialogState extends State<LocalContentImportDialog> {
         (!_previews.any((preview) => preview.hasConflicts) || _overwrite);
     return flapp.FormPage(
       title: context.l10n.importLocalContent,
+      sectioned: false,
       actions: [
         flapp.FormPageAction(
           glyph: flapp.AppGlyphs.undo,

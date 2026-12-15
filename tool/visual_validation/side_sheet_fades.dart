@@ -63,8 +63,10 @@ Element get _sheet => _elements().singleWhere(
 Element get _list =>
     _elements(_sheet).firstWhere((element) => element.widget is ListView);
 
-ScrollPosition get _position =>
-    _elements(_list)
+ScrollPosition get _position => _scrollPositionIn(_list);
+
+ScrollPosition _scrollPositionIn(Element parent) =>
+    _elements(parent)
         .whereType<StatefulElement>()
         .map((element) => element.state)
         .whereType<ScrollableState>()
@@ -363,8 +365,6 @@ Rect _checkConfirmation(String name) {
 }
 
 Future<void> _confirmation() async {
-  Navigator.of(_sheet).pop();
-  await _settle();
   final result = confirmCloudOperation(
     _hostKey.currentContext!,
     title: _hostKey.currentContext!.l10n.confirm,
@@ -470,25 +470,28 @@ Future<void> _run() async {
   _scale.value = 1;
   await windowManager.setSize(const Size(1280, 900));
   await _settle();
-  unawaited(
-    ui.showModalSideSheet<void>(
-      context: _hostKey.currentContext!,
-      builder: (_) => TaskPanel(tasks: _tasks),
-    ),
+  unawaited(showTaskPanel(context: _hostKey.currentContext!, tasks: _tasks));
+  await _settle(450);
+  final panel = _elements().singleWhere(
+    (element) => element.widget is TaskPanel,
   );
+  final tasks = _scrollPositionIn(panel);
+  _require(
+    !_elements().any((element) => element.widget is flapp.SideSheetScaffold),
+    'tasks-float-above-the-page',
+  );
+  tasks.jumpTo(135);
   await _settle();
-  _position.jumpTo(135);
-  await _settle();
-  _checkFrame('task-panel-wide');
   await _capture('04-tasks-wide-middle');
   _scale.value = 1.5;
   await windowManager.setSize(const Size(760, 560));
   await _settle();
-  _checkFrame('task-panel-large-text');
   await _capture('05-tasks-large-text-middle');
-  _position.jumpTo(_position.maxScrollExtent);
+  tasks.jumpTo(tasks.maxScrollExtent);
   await _settle();
   await _capture('06-tasks-large-text-bottom');
+  Navigator.of(panel).pop();
+  await _settle(450);
   await _confirmation();
   _require(_errors.isEmpty, 'no-flutter-rendering-errors');
   _require(_networkAttempts == 0, 'no-network-attempts');

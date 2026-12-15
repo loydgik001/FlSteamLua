@@ -217,6 +217,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
   Future<T?> _run<T>(
     String title,
     Future<T> Function(TaskContext task) action, {
+    TaskActivity? activity,
     bool announce = true,
     bool requiresStoppedSteam = false,
   }) async {
@@ -228,7 +229,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
       return null;
     }
     setState(() => _busy = true);
-    Future<T> invoke() => widget.tasks.run(title, action);
+    Future<T> invoke() => widget.tasks.run(title, action, activity: activity);
     try {
       final result = await invoke();
       if (mounted && announce) {
@@ -368,6 +369,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     final result = await _run(
       localeText.switchKernel,
       (task) => service.switchTo(package, context: task),
+      activity: TaskActivity.update,
       announce: false,
       requiresStoppedSteam: true,
     );
@@ -440,6 +442,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     await _run(
       localeText.restoreKernelBackup,
       (task) => service.restore(backup.id, context: task),
+      activity: TaskActivity.backup,
       requiresStoppedSteam: true,
     );
     if (mounted) setState(() {});
@@ -719,7 +722,9 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
               ],
             ),
           Padding(
-            padding: const EdgeInsets.only(top: 4, bottom: 4),
+            padding: const EdgeInsets.symmetric(
+              vertical: ui.segmentedControlOverhangY,
+            ),
             child: ui.SegmentedControl<KernelSourceMode>(
               segments: [
                 (
@@ -996,14 +1001,15 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
 
   Future<void> _run(
     String title,
-    Future<void> Function(TaskContext task) action,
-  ) async {
+    Future<void> Function(TaskContext task) action, {
+    TaskActivity? activity,
+  }) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await widget.tasks.run(title, action);
+      await widget.tasks.run(title, action, activity: activity);
     } on TaskCancelled {
       // The task panel owns cancellation feedback.
     } catch (error) {
@@ -1033,6 +1039,7 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
       final result = await widget.tasks.run(
         context.l10n.switchKernel,
         (task) => service.switchTo(package, context: task),
+        activity: TaskActivity.update,
       );
       if (!mounted) return;
       if (result.success) {
@@ -1052,6 +1059,7 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
   Future<void> _download(KernelPackage package) => _run(
     context.l10n.downloadKernel,
     (task) => service.download(package, context: task),
+    activity: TaskActivity.download,
   );
 
   Future<void> _delete(KernelPackage package) async {

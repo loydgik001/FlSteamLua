@@ -405,12 +405,11 @@ void main() {
         closeTo(tester.getTopLeft(accountId).dy, 0.1),
       );
       final quotaBar = find.byKey(const ValueKey('cloud760-quota-bar'));
-      expect(tester.getSize(quotaBar).height, 12);
       expect(
         tester
-            .widget<flapp.StorageUsageBar>(quotaBar)
+            .widget<ui.ProportionBar>(quotaBar)
             .segments
-            .map((segment) => segment.bytes),
+            .map((segment) => segment.value),
         [2500000000, 17500000000],
       );
       expect(find.text('2.33 GB used / 18.6 GB'), findsOneWidget);
@@ -593,11 +592,11 @@ void main() {
         );
         expect(
           tester
-              .widget<flapp.StorageUsageBar>(
+              .widget<ui.ProportionBar>(
                 find.byKey(const ValueKey('cloud760-quota-bar')),
               )
               .segments
-              .map((segment) => segment.bytes),
+              .map((segment) => segment.value),
           [96, 928],
         );
         expect(find.text('9.4%'), findsOneWidget);

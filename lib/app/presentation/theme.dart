@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -10,6 +11,7 @@ ThemeData buildAppTheme({
   ColorStyle colorStyle = ColorStyle.vivid,
   bool pureBlack = false,
   String? fontFamily,
+  bool modalBackdropBlur = false,
 }) {
   final locales = [
     const Locale('zh'),
@@ -21,6 +23,7 @@ ThemeData buildAppTheme({
     colorStyle,
     pureBlack,
     fontFamily,
+    modalBackdropBlur,
     defaultTargetPlatform,
     locales.join(','),
   );
@@ -39,6 +42,10 @@ ThemeData buildAppTheme({
       ),
       elevatedColorScheme: brightness == Brightness.dark
           ? colors.elevated
+          : null,
+      modalBarrierBuilder: modalBackdropBlur
+          ? (_, animation, barrier) =>
+                flapp.ModalBackdrop(animation: animation, child: barrier)
           : null,
     );
   });

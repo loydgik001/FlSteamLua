@@ -136,6 +136,7 @@ Future<bool> runCloudOperation(
   required String title,
   required Future<void> Function(TaskContext?) action,
   TaskCenter? tasks,
+  TaskActivity? activity,
   int? appId,
   bool mutation = true,
   bool announce = true,
@@ -146,7 +147,7 @@ Future<bool> runCloudOperation(
     Future<void> execute(TaskContext? task) =>
         mutation ? service.runMutation(() => action(task)) : action(task);
     if (tasks != null) {
-      await tasks.run(title, execute, appId: appId);
+      await tasks.run(title, execute, appId: appId, activity: activity);
     } else {
       await execute(null);
     }

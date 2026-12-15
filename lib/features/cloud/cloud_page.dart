@@ -763,6 +763,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
       }
       String title;
       Future<void> Function(TaskContext?) operation;
+      TaskActivity? activity;
       var backup = false;
       var stop = false;
       String? explanation;
@@ -771,6 +772,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         (_locationTag(context, save), save.path),
       ];
       if (action == 'backup') {
+        activity = TaskActivity.backup;
         title = context.l10n.backUpThisGame;
         stop = !save.isRemote;
         operation = (task) async {
@@ -794,6 +796,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
           await service.delete(preview, context: task);
         };
       } else if (action == 'export') {
+        activity = TaskActivity.download;
         title = save.isRepository
             ? context.l10n.cloudExportRepository
             : context.l10n.export;
@@ -805,6 +808,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         operation = (task) =>
             service.download(save, destination, context: task);
       } else if (action == 'upload') {
+        activity = TaskActivity.transfer;
         title = context.l10n.cloudRepositoryCopy;
         stop = true;
         backup = true;
@@ -813,6 +817,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         details.add((context.l10n.cloudDestination, target.summary));
         operation = (task) => service.upload(save, context: task);
       } else {
+        activity = TaskActivity.download;
         title = context.l10n.cloudPull;
         stop = true;
         backup = true;
@@ -846,6 +851,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         title: title,
         action: operation,
         tasks: widget.tasks,
+        activity: activity,
         appId: save.appId,
         success: action == 'pull' ? context.l10n.cloudSyncVerified : null,
       );

@@ -33,7 +33,7 @@ extension BuildContextExtension on BuildContext {
   /// A compact sheet's header already trails its own gap.
   double get contentTopPadding =>
       TopInsetScope.of(this) ??
-      (isInCompactSheet ? sheetAppBarHeight : appBarInset + appBarContentGap);
+      appBarInset + (isInCompactSheet ? 0 : appBarContentGap);
 
   /// For a page that opens on a section: the section's own gap above it then
   /// lands it where [contentTopPadding] puts any other page's content.

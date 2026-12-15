@@ -73,13 +73,12 @@ depotkeys：https://pan.invalid/current/depotkeys.json
     });
   });
 
-  for (final source in ['luatools', 'ryuu', 'hubcap']) {
+  for (final source in ['ryuu', 'hubcap']) {
     test(
       '$source async script downloads through its existing endpoint',
       () async {
-        final script = await File(
-          'assets/manifest_sources/$source.js',
-        ).readAsString();
+        final script = await File('assets/manifest_sources/$source.js')
+            .readAsString();
         final result = await const QuickJsManifestRunner().invoke(
           script: script,
           function: 'download',
@@ -119,9 +118,8 @@ depotkeys：https://pan.invalid/current/depotkeys.json
     test(
       '$source fetches requested Lua and files in one source invocation',
       () async {
-        final script = await File(
-          'assets/manifest_sources/$source.js',
-        ).readAsString();
+        final script = await File('assets/manifest_sources/$source.js')
+            .readAsString();
         final responseTypes = <String>[];
         final result = await const QuickJsManifestRunner().invoke(
           script: script,

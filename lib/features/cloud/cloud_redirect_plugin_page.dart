@@ -173,6 +173,7 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
   Future<void> _run(
     String title,
     Future<void> Function(TaskContext? task) action, {
+    TaskActivity? activity,
     bool announce = true,
     bool requiresStoppedSteam = false,
     String? explanation,
@@ -196,7 +197,7 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
       if (tasks == null) {
         await action(null);
       } else {
-        await tasks.run(title, (task) => action(task));
+        await tasks.run(title, action, activity: activity);
       }
       if (mounted && announce) {
         appui.showAppSuccess(
@@ -250,6 +251,7 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
     await _run(
       context.l10n.installOrUpdatePlugin,
       (task) => widget.service.installPlugin(context: task, release: release),
+      activity: TaskActivity.update,
       requiresStoppedSteam: true,
       backup: status.installed,
     );

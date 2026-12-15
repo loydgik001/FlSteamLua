@@ -113,6 +113,7 @@ Future<void> showCloudMigrationBackupsSheet(
           service,
           title: context.l10n.restoreBackup,
           tasks: tasks,
+          activity: TaskActivity.backup,
           action: (task) async {
             await migration.restore(preview, context: task);
           },
@@ -167,6 +168,7 @@ Future<void> showCloudPluginBackupsSheet(
         service,
         title: context.l10n.restoreBackup,
         tasks: tasks,
+        activity: TaskActivity.backup,
         action: (task) => service.restorePluginBackup(
           preview,
           allowLegacyTarget: backup.legacy,

@@ -692,6 +692,7 @@ class _CoverDownloadPageState extends State<CoverDownloadPage> {
         context.l10n.downloadCover,
         (task) => widget.service.downloadCover(widget.game.appId, task: task),
         appId: widget.game.appId,
+        activity: TaskActivity.download,
       );
       if (!mounted) return;
       setState(() => _savedPath = file.path);

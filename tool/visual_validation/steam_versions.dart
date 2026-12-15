@@ -288,16 +288,20 @@ void _checkRetry(TaskProgress task, String name) {
   );
   final buttonRect = _rect(button);
   final cardRect = _rect(_taskCard(task));
-  final sheetRect = _rect(_sheet);
+  final panel = _elements().singleWhere(
+    (element) => element.widget is TaskPanel,
+  );
+  final viewport = _rect(
+    _elements(panel).firstWhere((element) => element.widget is Scrollable),
+  );
   _require(
     buttonRect.left >= cardRect.left &&
         buttonRect.right <= cardRect.right &&
         buttonRect.top >= cardRect.top &&
         buttonRect.bottom <= cardRect.bottom &&
-        buttonRect.top >=
-            sheetRect.top + flapp.SideSheetScaffold.headerHeight &&
-        buttonRect.bottom <= sheetRect.bottom,
-    '$name-retry-fits-card-and-visible-sheet',
+        buttonRect.top >= viewport.top &&
+        buttonRect.bottom <= viewport.bottom,
+    '$name-retry-fits-card-and-visible-panel',
   );
 }
 
@@ -346,13 +350,8 @@ Future<void> _runRetryScenario() async {
         cancelled.status == TaskStatus.cancelled,
     'retry-fixture-uses-failed-and-cancelled-production-tasks',
   );
-  unawaited(
-    ui.showModalSideSheet<void>(
-      context: _hostKey.currentContext!,
-      builder: (_) => TaskPanel(tasks: _tasks),
-    ),
-  );
-  await _settle();
+  unawaited(showTaskPanel(context: _hostKey.currentContext!, tasks: _tasks));
+  await _settle(450);
   _checkRetry(failed, 'wide-failed-task');
   _checkRetry(cancelled, 'wide-cancelled-task');
   await _capture('08-steam-version-task-retry-1280');

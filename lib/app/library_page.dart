@@ -15,6 +15,7 @@ import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../core/game_entry.dart';
+import '../core/settings_store.dart';
 import '../features/library/library_service.dart';
 import '../features/library/game_file_validation.dart';
 import '../features/content_sources/content_import_dialog.dart';
@@ -29,6 +30,7 @@ import '../features/patching/ticket_page.dart';
 import '../features/tools/online/online_pages.dart';
 import '../features/store/store_service.dart';
 import 'app_services.dart';
+import 'presentation/collection_groups.dart';
 import 'support_sheet.dart';
 import 'widgets.dart';
 
@@ -203,7 +205,13 @@ class LibraryPage extends StatefulWidget {
   State<LibraryPage> createState() => _LibraryPageState();
 }
 
-class _LibraryPageState extends State<LibraryPage> {
+class _LibraryPageState extends State<LibraryPage>
+    with GroupedPage<LibraryPage> {
+  @override
+  GroupScope get groupScope => GroupScope.library;
+  @override
+  SettingsStore get groupSettings => widget.services.settings;
+
   final _search = TextEditingController();
   final _contentKey = GlobalKey();
   final _selected = <int>{};
@@ -249,12 +257,14 @@ class _LibraryPageState extends State<LibraryPage> {
         oldWidget.tabRequest != widget.tabRequest) {
       _scope = widget.initialTab;
       _filter = 'all';
+      resetGroup();
       _selected.clear();
       _selectionMode = false;
     }
     if (oldWidget.services.library != _library) {
       oldWidget.services.library.removeListener(_libraryChanged);
       _library.addListener(_libraryChanged);
+      resetGroup();
       _metadataAttempted.clear();
       _metadataErrors.clear();
       _scheduleMetadata();
@@ -362,6 +372,7 @@ class _LibraryPageState extends State<LibraryPage> {
     setState(() {
       _scope = scope;
       _filter = 'all';
+      resetGroup();
       _selected.clear();
       _selectionMode = false;
     });
@@ -371,9 +382,9 @@ class _LibraryPageState extends State<LibraryPage> {
       .where((game) => _scope == 0 ? game.hasLua : game.isInstalled)
       .toList();
 
-  List<GameEntry> _filtered(LibraryService library) {
+  List<GameEntry> _filtered(List<GameEntry> scopeGames) {
     final term = _search.text.trim().toLowerCase();
-    final games = _scopeGames(library)
+    final games = scopeGames
         .where(
           (game) =>
               (term.isEmpty ||
@@ -720,6 +731,16 @@ class _LibraryPageState extends State<LibraryPage> {
         game,
         game.isFavorite ? context.l10n.unfavorite : context.l10n.favorite,
         flapp.AppGlyphs.star,
+      ),
+      ?membershipItem(
+        game.appId.toString(),
+        favorite: _library.games.any((entry) => entry.isFavorite)
+            ? ui.PopupMenuItem(
+                label: context.l10n.likedGroup,
+                checked: game.isFavorite,
+                onPressed: () => _action('favorite', game),
+              )
+            : null,
       ),
       if (luaActions.isNotEmpty)
         ui.PopupMenuItem(
@@ -1221,7 +1242,10 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
   );
 
-  List<List<Widget>> _batchActionGroups(List<GameEntry> games) {
+  List<List<Widget>> _batchActionGroups(
+    List<GameEntry> games,
+    List<GameEntry> grouped,
+  ) {
     final selected = games
         .where((game) => _selected.contains(game.appId))
         .toList();
@@ -1234,8 +1258,7 @@ class _LibraryPageState extends State<LibraryPage> {
             tooltip: context.l10n.filter,
             onPressed: open,
           ),
-          popupBuilder: (_) =>
-              ui.PopupMenu(items: _filterItems(_scopeGames(_library))),
+          popupBuilder: (_) => ui.PopupMenu(items: _filterItems(grouped)),
         ),
         flapp.DashboardIconButton(
           key: const ValueKey('library-batch-select-all'),
@@ -1253,37 +1276,53 @@ class _LibraryPageState extends State<LibraryPage> {
           tooltip: context.l10n.clearSelection2,
           onPressed: selected.isEmpty ? null : () => setState(_selected.clear),
         ),
-      ],
-      [
-        flapp.DashboardIconButton(
-          key: const ValueKey('library-batch-enable'),
-          glyph: flapp.AppGlyphs.checkCircle,
-          tooltip: context.l10n.enableSelected,
-          onPressed: selected.any((game) => !game.luaEnabled)
-              ? () => _batch('enable', selected)
-              : null,
-        ),
-        flapp.DashboardIconButton(
-          key: const ValueKey('library-batch-disable'),
-          glyph: flapp.AppGlyphs.block,
-          tooltip: context.l10n.disableSelected,
-          onPressed: selected.any((game) => game.luaEnabled)
-              ? () => _batch('disable', selected)
-              : null,
-        ),
-        flapp.DashboardIconButton(
-          key: const ValueKey('library-batch-export'),
-          glyph: flapp.AppGlyphs.export,
-          tooltip: context.l10n.export,
-          onPressed: selected.isEmpty ? null : () => _export(selected),
-        ),
-        flapp.DashboardIconButton(
-          key: const ValueKey('library-batch-delete'),
-          glyph: flapp.AppGlyphs.delete,
-          tooltip: context.l10n.deleteLua,
-          onPressed: selected.isEmpty ? null : () => _batch('delete', selected),
+        ui.PopupAnchor(
+          key: const ValueKey('library-batch-groups'),
+          targetBuilder: (open) => flapp.DashboardIconButton(
+            glyph: flapp.AppGlyphs.layers,
+            tooltip: context.l10n.customGroups,
+            onPressed: open,
+          ),
+          popupBuilder: (_) => ui.PopupMenu(
+            items: batchGroupItems(
+              selected.map((game) => game.appId.toString()),
+            ),
+          ),
         ),
       ],
+      if (_scope == 0)
+        [
+          flapp.DashboardIconButton(
+            key: const ValueKey('library-batch-enable'),
+            glyph: flapp.AppGlyphs.checkCircle,
+            tooltip: context.l10n.enableSelected,
+            onPressed: selected.any((game) => !game.luaEnabled)
+                ? () => _batch('enable', selected)
+                : null,
+          ),
+          flapp.DashboardIconButton(
+            key: const ValueKey('library-batch-disable'),
+            glyph: flapp.AppGlyphs.block,
+            tooltip: context.l10n.disableSelected,
+            onPressed: selected.any((game) => game.luaEnabled)
+                ? () => _batch('disable', selected)
+                : null,
+          ),
+          flapp.DashboardIconButton(
+            key: const ValueKey('library-batch-export'),
+            glyph: flapp.AppGlyphs.export,
+            tooltip: context.l10n.export,
+            onPressed: selected.isEmpty ? null : () => _export(selected),
+          ),
+          flapp.DashboardIconButton(
+            key: const ValueKey('library-batch-delete'),
+            glyph: flapp.AppGlyphs.delete,
+            tooltip: context.l10n.deleteLua,
+            onPressed: selected.isEmpty
+                ? null
+                : () => _batch('delete', selected),
+          ),
+        ],
     ];
   }
 
@@ -1358,6 +1397,7 @@ class _LibraryPageState extends State<LibraryPage> {
               label: context.l10n.importFolder,
               onPressed: _importFolder,
             ),
+            createGroupItem,
           ],
         ),
       ),
@@ -1476,15 +1516,14 @@ class _LibraryPageState extends State<LibraryPage> {
     ),
     popupBuilder: (_) => ui.PopupMenu(
       items: [
-        if (_scope == 0)
-          ui.PopupMenuItem(
-            label: context.l10n.select,
-            glyph: flapp.AppGlyphs.checkCircle,
-            onPressed: () => setState(() {
-              _selectionMode = true;
-              _selected.clear();
-            }),
-          ),
+        ui.PopupMenuItem(
+          label: context.l10n.select,
+          glyph: flapp.AppGlyphs.checkCircle,
+          onPressed: () => setState(() {
+            _selectionMode = true;
+            _selected.clear();
+          }),
+        ),
         ui.PopupMenuItem(
           label: context.l10n.rescan,
           glyph: flapp.AppGlyphs.refresh,
@@ -1720,11 +1759,28 @@ class _LibraryPageState extends State<LibraryPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_library, _library.luaChanges]),
+    listenable: Listenable.merge([
+      _library,
+      _library.luaChanges,
+      groupSettings,
+    ]),
     builder: (context, _) {
       final library = _library;
       final scopeGames = _scopeGames(library);
-      final games = _filtered(library);
+      final header = groupHeader(
+        hasFavorites: library.games.any((game) => game.isFavorite),
+      );
+      final grouped = groupSelected
+          ? scopeGames
+                .where(
+                  (game) => matchesGroup(
+                    game.appId.toString(),
+                    isFavorite: game.isFavorite,
+                  ),
+                )
+                .toList()
+          : scopeGames;
+      final games = _filtered(grouped);
       final filtering = _search.text.trim().isNotEmpty || _filter != 'all';
       final selectedCount = games
           .where((game) => _selected.contains(game.appId))
@@ -1752,14 +1808,15 @@ class _LibraryPageState extends State<LibraryPage> {
                 ),
               ],
         isLoading: library.isScanning || _importing || _metadataBusy,
+        bottom: header,
         actionsKey: _selectionMode ? 'library-batch' : 'library-normal',
         searchState: _searchState,
         searchHint: context.l10n.searchGameNamesOrAppid,
         trailingAction: _trailingAction(scopeGames),
         actionGroups: [
           ...(_selectionMode
-              ? _batchActionGroups(games)
-              : _normalActionGroups(scopeGames)),
+              ? _batchActionGroups(games, grouped)
+              : _normalActionGroups(grouped)),
           if (library.warnings.isNotEmpty || _metadataErrors.isNotEmpty)
             [_warningButton(library)],
         ],
@@ -1784,14 +1841,26 @@ class _LibraryPageState extends State<LibraryPage> {
                       library.isScanning && scopeGames.isEmpty && !filtering,
                   isEmpty: games.isEmpty,
                   isSearching: filtering,
-                  nullStatus: _emptyStatus(library),
+                  nullStatus: groupSelected
+                      ? ui.NullStatus(
+                          label: context.l10n.emptyGroup,
+                          illustration: flapp.AppIllustration.data,
+                        )
+                      : _emptyStatus(library),
                   searchStatus: ui.NullStatus(
                     label: context.l10n.noSearchResults,
                     illustration: flapp.AppIllustration.search,
                   ),
                   child: games.isEmpty
                       ? const SizedBox.expand()
-                      : _content(games, topPadding: flapp.pageContentTopInset),
+                      : Builder(
+                          builder: (context) => _content(
+                            games,
+                            topPadding: header == null
+                                ? flapp.pageContentTopInset
+                                : context.contentTopPadding,
+                          ),
+                        ),
                 ),
               ),
               if (_dragging)

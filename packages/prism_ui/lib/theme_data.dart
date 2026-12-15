@@ -107,6 +107,13 @@ ColorScheme _defaultScheme(Brightness brightness) =>
   TargetPlatform.linux => (family: 'Roboto', fallback: _linuxFallback),
 };
 
+typedef ModalBarrierBuilder =
+    Widget Function(
+      BuildContext context,
+      Animation<double> animation,
+      Widget barrier,
+    );
+
 class ThemeData {
   factory ThemeData({
     ColorScheme? colorScheme,
@@ -118,6 +125,7 @@ class ThemeData {
     TapTargetSize? tapTargetSize,
     Color? scaffoldBackgroundColor,
     ColorScheme? elevatedColorScheme,
+    ModalBarrierBuilder? modalBarrierBuilder,
   }) {
     final scheme =
         colorScheme ?? _defaultScheme(brightness ?? Brightness.light);
@@ -142,6 +150,7 @@ class ThemeData {
       scaffoldBackgroundColor:
           scaffoldBackgroundColor ?? SurfaceLevel.page.colorOf(scheme),
       elevatedColorScheme: elevatedColorScheme,
+      modalBarrierBuilder: modalBarrierBuilder,
     );
   }
 
@@ -154,6 +163,7 @@ class ThemeData {
     required this.tapTargetSize,
     required this.scaffoldBackgroundColor,
     required this.elevatedColorScheme,
+    required this.modalBarrierBuilder,
   });
 
   static final _fallbacks = <TargetPlatform, ThemeData>{};
@@ -168,6 +178,9 @@ class ThemeData {
 
   /// What sheets present with, where it differs: `.agents/surfaces.md`.
   final ColorScheme? elevatedColorScheme;
+
+  /// Application styling around the existing modal barrier and its motion.
+  final ModalBarrierBuilder? modalBarrierBuilder;
 
   Brightness get brightness => colorScheme.brightness;
 
@@ -213,6 +226,7 @@ class ThemeData {
     TapTargetSize? tapTargetSize,
     Color? scaffoldBackgroundColor,
     ColorScheme? elevatedColorScheme,
+    ModalBarrierBuilder? modalBarrierBuilder,
   }) {
     final scheme = colorScheme ?? this.colorScheme;
     return ThemeData(
@@ -226,6 +240,7 @@ class ThemeData {
           scaffoldBackgroundColor ??
           (colorScheme == null ? this.scaffoldBackgroundColor : null),
       elevatedColorScheme: elevatedColorScheme ?? this.elevatedColorScheme,
+      modalBarrierBuilder: modalBarrierBuilder ?? this.modalBarrierBuilder,
     );
   }
 }
@@ -264,3 +279,12 @@ class _InheritedTheme extends InheritedTheme {
   @override
   bool updateShouldNotify(_InheritedTheme oldWidget) => data != oldWidget.data;
 }
+
+Widget modalBarrierBackdrop({
+  required Animation<double> animation,
+  required Widget child,
+}) => Builder(
+  builder: (context) =>
+      Theme.of(context).modalBarrierBuilder?.call(context, animation, child) ??
+      child,
+);

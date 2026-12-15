@@ -69,6 +69,7 @@ class _FormState extends State<_Form> {
   Widget build(BuildContext context) => flapp.FormPage(
     key: const ValueKey('root-form'),
     title: 'Root form',
+    sectioned: false,
     onSave: () => Navigator.of(context).pop('${_name.text}:$_choice'),
     children: [
       flapp.FormRow(
@@ -125,6 +126,73 @@ void main() {
     await tester.tap(find.text('Open form'));
     await tester.pumpAndSettle();
   }
+
+  testWidgets('compact form content starts below its floating toolbar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final sectioned in [true, false]) {
+      await tester.pumpWidget(
+        TestApp(
+          theme: ui.ThemeData(),
+          home: TestPage(
+            child: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => ui.showFormSheet<void>(
+                  context: context,
+                  builder: (_) => flapp.FormPage(
+                    title: 'Compact form',
+                    sectioned: sectioned,
+                    showActions: false,
+                    onSave: () {},
+                    children: [
+                      if (sectioned)
+                        ui.generateSection(
+                          title: 'First section',
+                          items: const [flapp.FormRow(title: 'First value')],
+                        )
+                      else
+                        const Padding(
+                          padding: EdgeInsets.all(12),
+                          child: SelectableText(
+                            'First Lua line\naddappid(440)',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                child: const Text('Open form'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Open form'));
+      await tester.pumpAndSettle();
+      final toolbar = tester.getRect(find.byType(ui.SheetToolBar));
+      expect(
+        tester.getSize(find.byType(ui.AppBar)).height,
+        ui.sheetToolbarHeight,
+      );
+      final first = sectioned
+          ? find.text('First section')
+          : find.byType(SelectableText);
+      expect(tester.getTopLeft(first).dy, greaterThanOrEqualTo(toolbar.bottom));
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable).first)
+            .position
+            .pixels,
+        0,
+      );
+      expect(tester.takeException(), isNull);
+      Navigator.of(tester.element(find.byType(flapp.FormPage))).pop();
+      await tester.pumpAndSettle();
+    }
+  });
 
   testWidgets('child selection retains the form and returns its final result', (
     tester,

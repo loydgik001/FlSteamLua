@@ -92,6 +92,8 @@ Options include string-valued `headers`, `responseType` (`text`, `json`, `base64
 
 Responses contain `status`, `ok`, `url`, `headers`, `contentType` and `text`. JSON mode also supplies parsed `data`. Base64 mode supplies binary data in `base64` and an empty `text`.
 
+The built-in SteamManifestCache (SAI) source uses the service's HTTP API and sends the configured GitHub token to `smd.1024dream.net`. This connection does not encrypt data in transit. Configure a dedicated token without repository access for this source.
+
 ## Download results
 
 Return a single file object or `{artifacts: [...]}`. File fields are `filename`, nonempty `content`, `encoding` (`text` by default, or `base64`), and optional `contentType` and `capability`. Names must be basenames without directories or reserved device names. Supported extensions are `.lua`, `.bin`, `.manifest`, `.zip`, `.7z` and `.rar`. Each decoded file is limited to 128 MiB.
@@ -118,16 +120,24 @@ A top-level `session: {...}` returned by any entrypoint replaces this source's s
 Implement both `authorization` and `authorize` to use the shared authorization form:
 
 1. When `ctx.input.refresh === false`, `authorization(ctx)` reads local state only and returns `{authorized, expiresAt?}` without network requests. This path restores status at startup.
-2. An explicit refresh returns an HTTPS `link`, optional `description` and ISO `publishedAt`. Set `inputType: "apiKey"` for a key field; otherwise the form accepts a verification code.
+2. An explicit refresh returns an HTTPS `link`, optional `description` and ISO `publishedAt`. Set `inputType: "apiKey"` for a masked key field or `inputType: "cookie"` for a masked Cookie field; both show a website link without a QR code. The default form accepts a verification code.
 3. `authorize(ctx)` reads `ctx.input.code`, verifies it with the service and returns `{authorized, expiresAt?, session?}`. Use the server's actual ISO expiry time instead of starting a new lifetime when a value is entered locally.
 
 Browser callback authorization may include `browser: {port, origin, callbackPath, probes}` in the refresh result. The host listens on IPv4 loopback and accepts one JSON POST from the exact HTTPS origin. `authorize` reads `ctx.input.callback` and must verify credentials with its service before reporting authorization. Completion, cancellation or timeout closes the receiver.
 
 Store passwords and tokens in encrypted sessions or password parameters. Do not embed them in scripts, logs or published examples.
 
+### LuaTools login Cookie
+
+Open the LuaTools source configuration and choose authorization. Sign in with Discord at [lua.tools](https://lua.tools), open the browser's **Network** developer tools, and check an AppID on the website. Copy the complete **Cookie** request-header value into the masked Cookie field, including all `sb-db-auth-token` chunks such as `.0` and `.1`.
+
+LuaTools verifies the Cookie through `/api/manifest/check?appid=440` and stores it in an encrypted source session. Connection testing uses this authenticated endpoint without downloading content; the public supporter-status response does not verify login. Provider and optional game-name settings remain separate, and the default provider is **Luie**. Server cookie rotation updates the saved session. An HTTP 401 clears it and requires authorization again; permission and quota errors preserve it. Startup status restoration remains offline.
+
+Check which providers are available for the AppID on the website, then choose one in the source configuration. Finding a game's card does not guarantee that the selected provider has a downloadable file. Providers may return either UTF-8 Lua text or an archive; LuaTools handles both and downloads from the provider you selected.
+
 ## Crypto helpers and runtime limits
 
-`ctx.crypto` offers asynchronous `randomHex`, `sha256`, `hmacSha256`, `verifyEd25519`, `encryptChaCha20Poly1305` and `decryptChaCha20Poly1305`.
+`ctx.crypto` offers asynchronous `randomHex`, `sha256`, `hmacSha256`, `verifyEd25519`, `encryptChaCha20Poly1305`, `decryptChaCha20Poly1305` and `decryptAesCbc`.
 
 | API | Arguments and result |
 | --- | --- |
@@ -137,5 +147,6 @@ Store passwords and tokens in encrypted sessions or password parameters. Do not 
 | `verifyEd25519({publicKeyHex, message, signatureBase64})` | UTF-8 message; returns a boolean |
 | `encryptChaCha20Poly1305({keyHex, nonceHex, dataBase64, aadBase64})` | 32-byte key, 12-byte nonce; returns base64 ciphertext with an appended 16-byte tag |
 | `decryptChaCha20Poly1305(...)` | Same fields; `dataBase64` contains ciphertext and tag; returns base64 plaintext |
+| `decryptAesCbc({keyHex, ivHex, dataBase64})` | 16-, 24- or 32-byte key, 16-byte IV and positive whole-block ciphertext, with PKCS7 padding, returns base64 plaintext |
 
 The default outer invocation timeout is five minutes, the QuickJS execution limit is 5000 ms, and the heap limit is 256 MiB. Use asynchronous host requests. Avoid synchronous busy-waits, large computation loops and binary dumps in logs.

@@ -76,6 +76,7 @@ class _KernelTomlChannelPageState extends State<KernelTomlChannelPage> {
           return await widget.tasks.run(
             texts.fetchSteamSignatures,
             (task) => widget.service.fetchTomlFiles(context: task, info: info),
+            activity: TaskActivity.download,
           );
         } finally {
           if (mounted) setState(() => _busy = false);

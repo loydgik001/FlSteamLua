@@ -72,6 +72,10 @@ class _KernelSetupPanelState extends State<KernelSetupPanel> {
         return;
       }
       if (!mounted) return;
+      final installing =
+          step == null ||
+          step == KernelSetupStep.kernelInstall ||
+          step == KernelSetupStep.cloudInstall;
       await widget.tasks.run(step == null ? texts.setupAll : _title(step), (
         task,
       ) async {
@@ -81,7 +85,7 @@ class _KernelSetupPanelState extends State<KernelSetupPanel> {
         } else {
           await widget.service.runStep(step, context: task);
         }
-      });
+      }, activity: installing ? TaskActivity.update : null);
       if (mounted) appui.showAppSuccess(context, texts.operationCompleted);
     } on TaskCancelled {
       if (mounted) appui.showAppFeedback(context, texts.operationCancelled);

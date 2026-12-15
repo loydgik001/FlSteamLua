@@ -85,6 +85,63 @@
   "achievementNoTime": "未记录时间",
   "achievementDateFormat": "YYYY-MM-DD",
   "achievementTimeFormat": "HH:mm:ss",
+  "customGroups": "分组",
+  "createGroup": "新建分组",
+  "groupName": "分组名称",
+  "groupNameTaken": "这个分组名称已被使用。",
+  "addToGroup": "加入分组",
+  "removeFromGroup": "移出分组",
+  "renameGroup": "重命名分组",
+  "deleteGroup": "删除分组",
+  "deleteGroupConfirm": "删除分组“{name}”？",
+  "@deleteGroupConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "likedGroup": "喜欢",
+  "emptyGroup": "分组为空",
+  "logFilterCount": "{label} {count}",
+  "@logFilterCount": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "liveActivities": "实况活动",
+  "taskPanelStyle": "任务中心样式",
+  "modalBackdrop": "弹层遮罩",
+  "modalBackdropBlurDescription": "打开任务中心、实况卡片和弹窗时，模糊后方内容。",
+  "stackedCards": "堆叠卡片",
+  "taskSidebar": "侧边栏",
+  "expandedActivityCount": "左上角展开数量",
+  "liveActivityPosition": "第 {position} 张，共 {count} 张",
+  "@liveActivityPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "activityProgress": "{value}%",
+  "@activityProgress": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "steamActive": "Steam 正在运行",
+  "steamInactive": "Steam 未运行",
   "captionStatusChecking": "正在检查组件",
   "captionStatusReadFailed": "组件状态读取失败",
   "captionKernelDetails": "内核：{status}",
@@ -3356,6 +3413,8 @@
   "sourceVerificationUnavailable": "无法加载验证链接",
   "sourceApiKey": "API 密钥",
   "sourceApiKeyHint": "输入或粘贴 API 密钥",
+  "sourceCookieLabel": "Cookie",
+  "sourceCookieHint": "输入或粘贴网站请求的完整 Cookie",
   "sourceOpenAuthorizationWebsite": "打开授权网站",
   "sourceBrowserAuthorize": "在浏览器中授权",
   "sourceBrowserAuthorizationHint": "在浏览器中登录并授权此内容源。完成后返回此处，应用会自动接收授权结果。",

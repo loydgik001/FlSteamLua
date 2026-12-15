@@ -1794,12 +1794,9 @@ Future<void> _reopenGenerationFromTaskPanel(
   final calls = _infoGenerator.calls;
   final taskCount = _tasks.tasks.length;
   unawaited(
-    ui.showModalSideSheet<void>(
-      context: _ofType<GoldbergGameSettingsPage>(),
-      builder: (_) => TaskPanel(tasks: _tasks),
-    ),
+    showTaskPanel(context: _ofType<GoldbergGameSettingsPage>(), tasks: _tasks),
   );
-  await _settle();
+  await _settle(450);
   final panel = _ofType<TaskPanel>();
   final card = _elements(panel)
       .map((element) => element.widget)

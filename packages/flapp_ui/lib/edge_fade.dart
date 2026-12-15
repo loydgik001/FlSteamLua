@@ -4,10 +4,12 @@ enum FadeEdgeSide { top, bottom, both, right }
 
 /// Fades the edge of its child into the underlying surface.
 class FadeEdge extends StatelessWidget {
+  static const double defaultExtent = 24;
+
   const FadeEdge({
     super.key,
     required this.child,
-    this.extent = 24,
+    this.extent = defaultExtent,
     this.side = FadeEdgeSide.top,
   });
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/collection_groups.dart';
 import 'package:fl_steam_lua/core/resource_coordinator.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,6 +26,35 @@ void main() {
   });
 
   File getSettings() => File(p.join(paths.defaultRoot, 'settings.json'));
+
+  test('group edits merge by scope and survive a reload', () async {
+    final other = SettingsStore(paths);
+    addTearDown(other.dispose);
+    const library = GroupScope.library;
+    const sources = GroupScope.contentSources;
+    await store.updateGroups(library, (groups) => groups.create('Co-op'));
+    await Future.wait([
+      store.updateGroups(
+        library,
+        (groups) => groups.setMember('Co-op', '10', true),
+      ),
+      other.updateGroups(
+        library,
+        (groups) => groups.setMember('Co-op', '20', true),
+      ),
+      store.updateGroups(sources, (groups) => groups.create('Co-op')),
+    ]);
+    await other.updateGroups(
+      library,
+      (groups) => groups.rename('Co-op', 'Party'),
+    );
+    await store.load();
+    expect(store.groups(library).names, ['Party']);
+    expect(store.groups(library).contains('Party', '10'), isTrue);
+    expect(store.groups(library).contains('Party', '20'), isTrue);
+    expect(store.groups(sources).names, ['Co-op']);
+    expect(store.groups(sources).contains('Co-op', '10'), isFalse);
+  });
 
   test('two stores sharing a file preserve independent updates', () async {
     final second = SettingsStore(paths);

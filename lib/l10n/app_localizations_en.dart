@@ -230,6 +230,84 @@ class AppLocalizationsEn extends AppLocalizations {
   String get achievementTimeFormat => 'HH:mm:ss';
 
   @override
+  String get customGroups => 'Groups';
+
+  @override
+  String get createGroup => 'New group';
+
+  @override
+  String get groupName => 'Group name';
+
+  @override
+  String get groupNameTaken => 'This group name is already in use.';
+
+  @override
+  String get addToGroup => 'Add to group';
+
+  @override
+  String get removeFromGroup => 'Remove from group';
+
+  @override
+  String get renameGroup => 'Rename group';
+
+  @override
+  String get deleteGroup => 'Delete group';
+
+  @override
+  String deleteGroupConfirm(String name) {
+    return 'Delete the group “$name”?';
+  }
+
+  @override
+  String get likedGroup => 'Favorites';
+
+  @override
+  String get emptyGroup => 'This group is empty';
+
+  @override
+  String logFilterCount(String label, int count) {
+    return '$label $count';
+  }
+
+  @override
+  String get liveActivities => 'Live Activities';
+
+  @override
+  String get taskPanelStyle => 'Task center style';
+
+  @override
+  String get modalBackdrop => 'Modal backdrop';
+
+  @override
+  String get modalBackdropBlurDescription =>
+      'Blur the content behind the task center, Live Activities and dialogs.';
+
+  @override
+  String get stackedCards => 'Stacked cards';
+
+  @override
+  String get taskSidebar => 'Sidebar';
+
+  @override
+  String get expandedActivityCount => 'Expanded in the title bar';
+
+  @override
+  String liveActivityPosition(int position, int count) {
+    return '$position of $count';
+  }
+
+  @override
+  String activityProgress(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get steamActive => 'Steam is running';
+
+  @override
+  String get steamInactive => 'Steam is not running';
+
+  @override
   String get captionStatusChecking => 'Checking components';
 
   @override
@@ -7825,6 +7903,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourceApiKeyHint => 'Enter or paste the API key';
+
+  @override
+  String get sourceCookieLabel => 'Cookie';
+
+  @override
+  String get sourceCookieHint =>
+      'Enter or paste the website\'s complete Cookie header';
 
   @override
   String get sourceOpenAuthorizationWebsite => 'Open authorization website';

@@ -11,6 +11,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:fl_steam_lua/app/app_services.dart';
 import 'package:fl_steam_lua/app/library_page.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/collection_groups.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
@@ -22,6 +23,7 @@ import 'package:fl_steam_lua/features/network/network_cover_image.dart';
 import 'package:fl_steam_lua/features/patching/cw_authorization.dart';
 import 'package:fl_steam_lua/features/patching/ticket_authorization.dart';
 import 'package:fl_steam_lua/features/patching/ticket_page.dart';
+import 'package:fl_steam_lua/app/presentation/group_tabs.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -504,6 +506,34 @@ void main() {
     },
   );
 
+  testWidgets('favorites remain available across both library tabs', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await services.library.setFavorite(10, true);
+      await services.library.scan();
+    });
+    await mount(tester);
+    expect(find.text('Favorites'), findsOneWidget);
+    await tester.tap(find.text('Favorites'));
+    await settle(tester);
+    expect(visibleIds(tester), {10});
+
+    await selectScope(tester, 'Steam games');
+    expect(find.text('Favorites'), findsOneWidget);
+    expect(visibleIds(tester), {20, 30});
+    await tester.tap(find.text('Favorites'));
+    await settle(tester);
+    expect(visibleIds(tester), isEmpty);
+
+    await tester.runAsync(() => services.library.setFavorite(10, false));
+    await settle(tester);
+    expect(find.byType(GroupTabs), findsNothing);
+    expect(visibleIds(tester), {20, 30});
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('library cards keep full IDs and actions visible across widths', (
     tester,
   ) async {
@@ -686,6 +716,111 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final scope in [0, 1]) {
+    testWidgets(
+      'batch groups update selected game memberships in library scope $scope',
+      (tester) async {
+        await tester.runAsync(
+          () => services.settings.updateGroups(GroupScope.library, (groups) {
+            groups.create('Co-op');
+            groups.create('Other');
+            groups.setMember('Co-op', '20', true);
+            groups.setMember('Other', '10', true);
+          }),
+        );
+        await mount(tester, initialTab: scope);
+        final labels = tester.element(find.byType(LibraryPage)).l10n;
+        await tester.tap(find.byKey(const ValueKey('library-more-menu')));
+        await settle(tester);
+        tester
+            .widget<ui.PopupMenu>(find.byType(ui.PopupMenu))
+            .items
+            .singleWhere((item) => item.label == labels.select)
+            .onPressed!();
+        await tester.pump();
+        Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
+        await settle(tester);
+
+        Future<List<ui.PopupMenuItem>> openGroups() async {
+          await tester.tap(find.byKey(const ValueKey('library-batch-groups')));
+          await settle(tester);
+          return tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu)).items;
+        }
+
+        void closeGroups() =>
+            Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
+        var menu = await openGroups();
+        expect(menu.map((item) => item.label), [labels.createGroup]);
+        closeGroups();
+        await settle(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('library-batch-select-all')),
+        );
+        await settle(tester);
+        menu = await openGroups();
+        final add = menu
+            .singleWhere((item) => item.label == labels.addToGroup)
+            .subItems
+            .singleWhere((item) => item.label == 'Co-op');
+        expect(add.checked, isFalse);
+        await tester.runAsync(() async {
+          add.onPressed!();
+          await services.settings.flush();
+        });
+        closeGroups();
+        await settle(tester);
+        final ids = scope == 0 ? ['10', '20'] : ['20', '30'];
+        expect(
+          ids.every(
+            (id) => services.settings
+                .groups(GroupScope.library)
+                .contains('Co-op', id),
+          ),
+          isTrue,
+        );
+        expect(
+          services.settings.groups(GroupScope.library).contains('Other', '10'),
+          isTrue,
+        );
+        expect(find.text('Selected 2 / 2'), findsOneWidget);
+        menu = await openGroups();
+        expect(
+          menu
+              .singleWhere((item) => item.label == labels.addToGroup)
+              .subItems
+              .singleWhere((item) => item.label == 'Co-op')
+              .checked,
+          isTrue,
+        );
+        final remove = menu
+            .singleWhere((item) => item.label == labels.removeFromGroup)
+            .subItems
+            .singleWhere((item) => item.label == 'Co-op');
+        await tester.runAsync(() async {
+          remove.onPressed!();
+          await services.settings.flush();
+        });
+        closeGroups();
+        await settle(tester);
+        expect(
+          ids.any(
+            (id) => services.settings
+                .groups(GroupScope.library)
+                .contains('Co-op', id),
+          ),
+          isFalse,
+        );
+        expect(visibleIds(tester), scope == 0 ? {10, 20} : {20, 30});
+        expect(services.settings.groups(GroupScope.library).names, [
+          'Co-op',
+          'Other',
+        ]);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('batch mode keeps appbar search and filters visible results', (
     tester,
   ) async {
@@ -792,6 +927,23 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('unfavoriting the last game restores the full library', (
+    tester,
+  ) async {
+    await tester.runAsync(() => services.library.setFavorite(10, true));
+    await mount(tester);
+    final labels = tester.element(find.byType(LibraryPage)).l10n;
+    expect(visibleIds(tester), {10, 20});
+    await tester.tap(find.text(labels.likedGroup));
+    await settle(tester);
+    expect(visibleIds(tester), {10});
+    await tester.runAsync(() => services.library.setFavorite(10, false));
+    await settle(tester);
+    expect(find.text(labels.likedGroup), findsNothing);
+    expect(visibleIds(tester), {10, 20});
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('game actions are grouped under functional second-level menus', (
     tester,

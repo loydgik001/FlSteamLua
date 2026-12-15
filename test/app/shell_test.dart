@@ -397,6 +397,7 @@ void main() {
       final steamDirectory = await Directory('${root.path}/Steam').create();
       await fixture.settings.set('quickStartDismissed', true);
       await fixture.settings.set('steamPath', steamDirectory.path);
+      await fixture.settings.set('taskPanelStyle', 'sidebar');
       for (final id in [101, 202, 303]) {
         final cache = File(fixture.paths.file('cache/steam-appinfo/$id.json'));
         await cache.parent.create(recursive: true);
@@ -846,6 +847,9 @@ void main() {
   testWidgets('task entry opens the shared side sheet framework', (
     tester,
   ) async {
+    await tester.runAsync(
+      () => services.settings.set('taskPanelStyle', 'sidebar'),
+    );
     await mount(tester);
     final tasks = _tooltip('任务').hitTestable();
     expect(tasks, findsOneWidget);

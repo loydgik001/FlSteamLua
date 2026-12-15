@@ -152,6 +152,7 @@ class _CustomStatusSheetState extends State<CustomStatusSheet> {
           service.isLoggedOn && service.currentAccountName != null;
       return flapp.FormPage(
         title: texts.customStatusTitle,
+        sectioned: !service.isPlayingBlocked,
         error: _error,
         saving: _busy,
         canSave: !_busy && connected && !service.isPlayingBlocked,

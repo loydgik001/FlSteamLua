@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 
 import 'app_release.dart';
 import 'app_paths.dart';
+import 'collection_groups.dart';
 import 'release_repository.dart';
 import 'resource_coordinator.dart';
 
@@ -13,6 +14,7 @@ class SettingsStore extends ChangeNotifier {
   SettingsStore(this.paths);
   final AppPaths paths;
   Map<String, dynamic> _values = {};
+  final _groups = <GroupScope, CollectionGroups>{};
   Future<void> _writes = Future.value();
 
   @override
@@ -39,6 +41,12 @@ class SettingsStore extends ChangeNotifier {
   String get colorStyle => get<String>('themeColorStyle', 'vivid');
   bool get sidebarFloating => get<bool>('sidebarFloating', false);
   bool get sidebarBlur => get<bool>('sidebarBlur', false);
+  bool get modalBackdropBlur => get<bool>('modalBackdropBlur', true);
+  String get taskPanelStyle =>
+      _values['taskPanelStyle'] == 'sidebar' ? 'sidebar' : 'stacked';
+  static const maxExpandedActivities = 8;
+  int get expandedActivityCount =>
+      get<int>('expandedActivityCount', 3).clamp(0, maxExpandedActivities);
   String get tabAnimation => get<String>('tabAnimation', 'fade');
   String get liquidGlass => get<String>('liquidGlass', 'ultra');
   String? get fontFamily {
@@ -84,6 +92,7 @@ class SettingsStore extends ChangeNotifier {
         throw const FormatException('Invalid storage base path');
       }
       _values = decoded;
+      _groups.clear();
     }
     notifyListeners();
   }
@@ -93,6 +102,20 @@ class SettingsStore extends ChangeNotifier {
   // Only the next launch consumes this value. Navigation updates its own UI.
   Future<void> saveLastTab(String tab) =>
       _writeValue('lastTab', (_) => tab, notify: false);
+
+  CollectionGroups groups(GroupScope scope) => _groups.putIfAbsent(
+    scope,
+    () => CollectionGroups.fromJson(_values[scope.key]),
+  );
+
+  Future<void> updateGroups(
+    GroupScope scope,
+    void Function(CollectionGroups groups) update,
+  ) => _writeValue(scope.key, (current) {
+    final groups = CollectionGroups.fromJson(current[scope.key]);
+    update(groups);
+    return groups.toJson();
+  });
 
   Future<void> toggleDashboardPanel(String id) =>
       _writeValue('hiddenDashboardPanels', (current) {
@@ -126,6 +149,7 @@ class SettingsStore extends ChangeNotifier {
         );
         await temp.rename(_file.path);
         _values = updated;
+        _groups.clear();
         if (notify) notifyListeners();
       },
     );

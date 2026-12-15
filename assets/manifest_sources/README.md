@@ -46,6 +46,37 @@ async function test(ctx) {
 
 QuickJS runs in a separate Dart isolate with a bounded JS heap and execution limit. Scripts receive no filesystem bridge. Source password fields are stored with current-user Windows DPAPI rather than in the public source settings JSON.
 
+## LuaTools
+
+LuaTools uses the website's login Cookie, including all `sb-db-auth-token`
+chunks, for its authenticated requests. Open this source's configuration and
+choose authorization:
+
+1. Sign in with Discord at [lua.tools](https://lua.tools).
+2. Open the browser's developer tools, select **Network**, and check an AppID
+   on the website to generate a manifest-source request.
+3. Copy the complete **Cookie** request-header value and paste it into the
+   source's masked Cookie field. Include every chunk when the login cookie has
+   names such as `sb-db-auth-token.0` and `sb-db-auth-token.1`.
+
+The app verifies the Cookie through `/api/manifest/check?appid=440` and stores
+it in this source's encrypted session. Connection testing uses the same
+authenticated check without downloading content. The public supporter-status
+endpoint does not establish that a user is signed in. The source retains its
+provider and optional game-name settings, with **Luie** as the default provider.
+
+Check which providers are available for the AppID on the website, then choose
+one in the source configuration. Finding a game's card does not guarantee that
+the selected provider has a downloadable file. Providers may return either
+UTF-8 Lua text or an archive; LuaTools handles both and downloads from the
+provider you selected.
+
+When the service rotates its login cookies, the source updates its saved
+session. An HTTP 401 clears the session and requires authorization again;
+permission or download-quota errors preserve it. Startup status restoration
+does not make network requests. Keep the Cookie out of public source settings,
+scripts and logs.
+
 ## Tingyu Cloud (liushuile)
 
 The built-in **听雨的蛙云清单** source downloads Lua by AppID from
@@ -90,9 +121,10 @@ source-specific messages belong to the script.
 - When `ctx.input.refresh` is true, `authorization(ctx)` also returns an HTTPS
   `link` for the QR code, optional ISO `publishedAt`, and optional localized
   `description`. Refresh may update the session.
-- Returning `inputType: "apiKey"` selects the shared masked key input and
-  website link instead of the QR-code form. `authorize(ctx)` still receives the
-  entered value as `ctx.input.code`. The default input type remains `code`.
+- Returning `inputType: "apiKey"` selects the shared masked key input;
+  `inputType: "cookie"` selects a masked Cookie input. Both use a website link
+  instead of the QR-code form. `authorize(ctx)` still receives the entered
+  value as `ctx.input.code`. The default input type remains `code`.
 - `authorize(ctx)` receives `ctx.input.code` and returns
   `{authorized, expiresAt?, session?}`. `expiresAt` is an ISO date-time string.
   Use the server's expiry. Errors use `{error, errorKind, statusCode?}` and
@@ -141,6 +173,7 @@ not forwarded to local application or game operations.
 | `verifyEd25519` | `{publicKeyHex, message, signatureBase64}` | Boolean |
 | `encryptChaCha20Poly1305` | `{keyHex, nonceHex, dataBase64, aadBase64}` | Base64 ciphertext and appended 16-byte tag |
 | `decryptChaCha20Poly1305` | Same fields, with ciphertext and tag in `dataBase64` | Base64 plaintext |
+| `decryptAesCbc` | `{keyHex, ivHex, dataBase64}`, 16-, 24- or 32-byte key, 16-byte IV, complete ciphertext blocks and PKCS7 padding | Base64 plaintext |
 
 Hash input encoding is `utf8`, `hex`, or `base64`. Ed25519 messages are UTF-8.
 ChaCha20-Poly1305 uses a 32-byte key and a 12-byte nonce. Scripts can use

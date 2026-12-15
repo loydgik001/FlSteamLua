@@ -217,6 +217,83 @@ class AppLocalizationsZh extends AppLocalizations {
   String get achievementTimeFormat => 'HH:mm:ss';
 
   @override
+  String get customGroups => '分组';
+
+  @override
+  String get createGroup => '新建分组';
+
+  @override
+  String get groupName => '分组名称';
+
+  @override
+  String get groupNameTaken => '这个分组名称已被使用。';
+
+  @override
+  String get addToGroup => '加入分组';
+
+  @override
+  String get removeFromGroup => '移出分组';
+
+  @override
+  String get renameGroup => '重命名分组';
+
+  @override
+  String get deleteGroup => '删除分组';
+
+  @override
+  String deleteGroupConfirm(String name) {
+    return '删除分组“$name”？';
+  }
+
+  @override
+  String get likedGroup => '喜欢';
+
+  @override
+  String get emptyGroup => '分组为空';
+
+  @override
+  String logFilterCount(String label, int count) {
+    return '$label $count';
+  }
+
+  @override
+  String get liveActivities => '实况活动';
+
+  @override
+  String get taskPanelStyle => '任务中心样式';
+
+  @override
+  String get modalBackdrop => '弹层遮罩';
+
+  @override
+  String get modalBackdropBlurDescription => '打开任务中心、实况卡片和弹窗时，模糊后方内容。';
+
+  @override
+  String get stackedCards => '堆叠卡片';
+
+  @override
+  String get taskSidebar => '侧边栏';
+
+  @override
+  String get expandedActivityCount => '左上角展开数量';
+
+  @override
+  String liveActivityPosition(int position, int count) {
+    return '第 $position 张，共 $count 张';
+  }
+
+  @override
+  String activityProgress(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get steamActive => 'Steam 正在运行';
+
+  @override
+  String get steamInactive => 'Steam 未运行';
+
+  @override
   String get captionStatusChecking => '正在检查组件';
 
   @override
@@ -7513,6 +7590,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get sourceApiKeyHint => '输入或粘贴 API 密钥';
+
+  @override
+  String get sourceCookieLabel => 'Cookie';
+
+  @override
+  String get sourceCookieHint => '输入或粘贴网站请求的完整 Cookie';
 
   @override
   String get sourceOpenAuthorizationWebsite => '打开授权网站';

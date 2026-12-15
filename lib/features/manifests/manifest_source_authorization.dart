@@ -103,7 +103,7 @@ class _ScriptSourceAuthorization extends ContentSourceAuthorization {
       );
     }
     final inputType = output['inputType'] ?? 'code';
-    if (inputType != 'code' && inputType != 'apiKey') {
+    if (inputType != 'code' && inputType != 'apiKey' && inputType != 'cookie') {
       throw const ManifestSourceException(
         'invalid_response',
         'Invalid source authorization input type',

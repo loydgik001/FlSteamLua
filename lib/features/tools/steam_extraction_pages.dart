@@ -677,7 +677,7 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
                     emphasized: true,
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: ui.segmentedControlOverhangY),
                 IgnorePointer(
                   ignoring: _busy,
                   child: ui.SegmentedControl<bool>(
@@ -690,7 +690,7 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
                     onChanged: (value) => setState(() => _exportCw = value),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: ui.segmentedControlOverhangY),
                 Text(
                   texts.ticketExtractionFormatDescription,
                   style: ui.AppTextStyle.caption1

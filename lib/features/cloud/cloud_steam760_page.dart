@@ -653,13 +653,15 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 18),
-          flapp.StorageUsageBar(
-            key: const ValueKey('cloud760-quota-bar'),
-            segments: [
-              if (used > 0) (color: scheme.primary, bytes: used),
-              if (available > 0)
-                (color: scheme.surfaceContainerHighest, bytes: available),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: ui.ProportionBar(
+              key: const ValueKey('cloud760-quota-bar'),
+              segments: [
+                (color: scheme.primary, value: used),
+                (color: scheme.surfaceContainerHighest, value: available),
+              ],
+            ),
           ),
           const SizedBox(height: 14),
           Row(

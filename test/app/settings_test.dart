@@ -602,6 +602,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'task center style and activity count persist through theme controls',
+    (tester) async {
+      await renderTheme(tester);
+      final style = find.byKey(const ValueKey('task-panel-style'));
+      await reveal(tester, style);
+      expect(services.settings.taskPanelStyle, 'stacked');
+      expect(services.settings.expandedActivityCount, 3);
+      expect(
+        tester.widget<flapp.PreviewChoiceGroup<String>>(style).value,
+        'stacked',
+      );
+
+      final sidebar = find.byKey(const ValueKey('task-panel-style-sidebar'));
+      await reveal(tester, sidebar);
+      await tester.runAsync(() async {
+        tester.widget<ui.DecorationListItem>(sidebar).onPressed!();
+        await services.settingsController.flush();
+      });
+      await tester.pumpAndSettle();
+      expect(services.settings.taskPanelStyle, 'sidebar');
+      expect(
+        tester.widget<flapp.PreviewChoiceGroup<String>>(style).value,
+        'sidebar',
+      );
+
+      final blur = find.byKey(const ValueKey('modal-backdrop-blur'));
+      await reveal(tester, blur);
+      final toggle = find.descendant(
+        of: blur,
+        matching: find.byType(ui.Switch),
+      );
+      expect(services.settings.modalBackdropBlur, isTrue);
+      await tester.runAsync(() async {
+        tester.widget<ui.Switch>(toggle).onChanged!(false);
+        await services.settingsController.flush();
+      });
+      await tester.pumpAndSettle();
+      expect(tester.widget<ui.Switch>(toggle).value, isFalse);
+
+      final count = find.byKey(const ValueKey('expanded-activity-count'));
+      await reveal(tester, count);
+      await tester.runAsync(() async {
+        tester.widget<ui.Slider>(count).onChangeEnd!(4);
+        await services.settingsController.flush();
+      });
+      await tester.pumpAndSettle();
+      expect(tester.widget<ui.Slider>(count).value, 4);
+      final saved = SettingsStore(services.paths);
+      addTearDown(saved.dispose);
+      await tester.runAsync(saved.load);
+      expect(saved.taskPanelStyle, 'sidebar');
+      expect(saved.expandedActivityCount, 4);
+      expect(saved.modalBackdropBlur, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('theme glass choices persist and remember their selection', (
     tester,
   ) async {

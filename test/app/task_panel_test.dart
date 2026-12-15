@@ -1,4 +1,5 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
+import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -10,6 +11,7 @@ import 'package:fl_steam_lua/features/patching/goldberg_game_info_service.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_generation_session.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_generation_sheet.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/rendering.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +19,393 @@ import 'package:flutter_test/flutter_test.dart';
 import '../helpers/prism_test_app.dart';
 
 void main() {
+  for (final sidebar in [false, true]) {
+    testWidgets(
+      'task layout sidebar=$sidebar cancels and opens completed output',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(760, 560);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final tasks = TaskCenter();
+        addTearDown(tasks.dispose);
+        final running = tasks.begin('Active transfer', actionId: 'transfer-1');
+        running.reportProgress('Receiving files', .25);
+        final output = tasks.begin('Ready download');
+        output.setOutputPath(r'C:\Downloads\ready.zip');
+        tasks.complete(output);
+        TaskProgress? opened;
+        TaskProgress? cancelled;
+        await tester.pumpWidget(
+          TestApp(
+            textScale: 1.5,
+            theme: appui.buildAppTheme(modalBackdropBlur: true),
+            home: Builder(
+              builder: (context) => TestPage(
+                child: TextButton(
+                  onPressed: () => showTaskPanel(
+                    context: context,
+                    tasks: tasks,
+                    sidebar: sidebar,
+                    onTaskPressed: (task) => opened = task,
+                    onCancelTask: (task) => cancelled = task,
+                  ),
+                  child: const Text('open tasks'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open tasks'));
+        await tester.pumpAndSettle();
+        expect(
+          find.byType(ui.SideSheet),
+          sidebar ? findsOneWidget : findsNothing,
+        );
+        expect(find.byType(flapp.ModalBackdrop), findsOneWidget);
+        final cancel = find.descendant(
+          of: find.byKey(ValueKey(running.task.id)),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is ui.IconButton && widget.tooltip == 'Cancel',
+          ),
+        );
+        await tester.tap(cancel);
+        await tester.pumpAndSettle();
+        expect(cancelled, same(running.task));
+        expect(running.isCancelled, isTrue);
+        expect(tasks.runningCount, 1);
+        expect(tester.widget<ui.IconButton>(cancel).onPressed, isNull);
+        await tester.tap(find.text('Ready download'));
+        await tester.pumpAndSettle();
+        expect(opened, same(output.task));
+        expect(find.byType(TaskPanel), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'the last expanded task survives insertion and clears with completed tasks',
+    (tester) async {
+      final tasks = TaskCenter();
+      addTearDown(tasks.dispose);
+      final oldest = tasks.begin('Oldest transfer', actionId: 'oldest');
+      final logs = List.generate(30, (index) => 'Transferred file $index');
+      for (final log in logs) {
+        oldest.log(log);
+      }
+      tasks.complete(oldest);
+      for (var index = 0; index < 15; index++) {
+        tasks.complete(tasks.begin('Transfer $index', actionId: '$index'));
+      }
+      await tester.pumpWidget(
+        TestApp(
+          home: Builder(
+            builder: (context) => TestPage(
+              child: TextButton(
+                onPressed: () => showTaskPanel(context: context, tasks: tasks),
+                child: const Text('open tasks'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open tasks'));
+      await tester.pumpAndSettle();
+      final list = find.descendant(
+        of: find.byType(TaskPanel),
+        matching: find.byType(Scrollable),
+      );
+      final position = tester.state<ScrollableState>(list.first).position;
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final originalExtent = position.maxScrollExtent;
+      final card = find.byKey(ValueKey(oldest.task.id));
+      await tester.tap(
+        find.descendant(of: card, matching: find.text('Show logs')),
+      );
+      await tester.pumpAndSettle();
+      expect(position.maxScrollExtent, greaterThan(originalExtent));
+      position.jumpTo(position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      final logText = find.text(logs.join('\n'));
+      expect(logText, findsOneWidget);
+      expect(
+        tester.getBottomRight(logText).dy,
+        lessThanOrEqualTo(tester.getBottomRight(list.first).dy),
+      );
+      final latest = tasks.begin('Latest transfer');
+      latest.reportProgress('Receiving files', .5);
+      await tester.pumpAndSettle();
+      expect(logText, findsOneWidget);
+      tasks.clearCompleted();
+      await tester.pumpAndSettle();
+      expect(card, findsNothing);
+      expect(find.text('Latest transfer'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'stacked tasks swipe away completed records in either direction',
+    (tester) async {
+      final tasks = TaskCenter();
+      addTearDown(tasks.dispose);
+      final finished = [
+        tasks.begin('Success'),
+        tasks.begin('Failure'),
+        tasks.begin('Cancelled'),
+      ];
+      tasks.complete(finished[0]);
+      tasks.fail(finished[1], StateError('Interrupted'));
+      tasks.cancelManual(finished[2]);
+      final running = tasks.begin('Active download')
+        ..reportProgress('Downloading', .25);
+      await tester.pumpWidget(
+        TestApp(
+          home: Builder(
+            builder: (context) => TestPage(
+              child: TextButton(
+                onPressed: () => showTaskPanel(context: context, tasks: tasks),
+                child: const Text('open tasks'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open tasks'));
+      await tester.pumpAndSettle();
+      for (final (index, task) in finished.indexed) {
+        await tester.drag(
+          find.byKey(ValueKey(task.task.id)),
+          Offset(index.isEven ? 320 : -320, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(tasks.tasks, isNot(contains(task.task)));
+        expect(tasks.tasks, contains(running.task));
+      }
+      expect(tasks.runningCount, 1);
+      expect(running.isCancelled, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'running tasks rebound after a swipe and cancel only from their card',
+    (tester) async {
+      final tasks = TaskCenter();
+      addTearDown(tasks.dispose);
+      final running = tasks.begin('Active download')
+        ..reportProgress('Downloading', .25);
+      var cancellations = 0;
+      await tester.pumpWidget(
+        TestApp(
+          home: Builder(
+            builder: (context) => TestPage(
+              child: TextButton(
+                onPressed: () => showTaskPanel(
+                  context: context,
+                  tasks: tasks,
+                  onCancelTask: (_) => cancellations++,
+                ),
+                child: const Text('open tasks'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open tasks'));
+      await tester.pumpAndSettle();
+      final item = find.byKey(ValueKey(running.task.id));
+      final card = find
+          .descendant(of: item, matching: find.byType(ui.Card))
+          .first;
+      final before = tester.getRect(card);
+      for (final distance in [220.0, -220.0]) {
+        final gesture = await tester.startGesture(tester.getCenter(card));
+        await gesture.moveBy(const Offset(24, 0));
+        await tester.pump();
+        await gesture.moveBy(Offset(distance, 0));
+        await tester.pump();
+        expect(tester.getRect(card).left, isNot(before.left));
+        await gesture.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 240));
+        expect((tester.getRect(card).left - before.left).sign, -distance.sign);
+        expect(tester.getRect(card).width, lessThan(before.width));
+        await tester.pumpAndSettle();
+        expect(tester.getRect(card), before);
+        expect(tasks.tasks, contains(running.task));
+        expect(running.isCancelled, isFalse);
+        expect(cancellations, 0);
+      }
+      final cancel = find.descendant(
+        of: item,
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ui.IconButton && widget.tooltip == 'Cancel',
+        ),
+      );
+      await tester.tap(cancel);
+      await tester.pumpAndSettle();
+      expect(running.isCancelled, isTrue);
+      expect(cancellations, 1);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  for (final taskCount in [0, 20]) {
+    testWidgets(
+      'desktop backdrop closes a stacked task center with $taskCount tasks',
+      (tester) async {
+        final tasks = TaskCenter();
+        addTearDown(tasks.dispose);
+        for (var index = 0; index < taskCount; index++) {
+          tasks.complete(tasks.begin('Task $index'));
+        }
+        await tester.pumpWidget(
+          TestApp(
+            theme: appui
+                .buildAppTheme(modalBackdropBlur: true)
+                .copyWith(platform: TargetPlatform.windows),
+            home: Builder(
+              builder: (context) => TestPage(
+                child: TextButton(
+                  onPressed: () =>
+                      showTaskPanel(context: context, tasks: tasks),
+                  child: const Text('open tasks'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open tasks'));
+        await tester.pumpAndSettle();
+        await tester.tapAt(
+          const Offset(80, 240),
+          kind: PointerDeviceKind.mouse,
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(TaskPanel), findsNothing);
+        expect(tasks.tasks, hasLength(taskCount));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('the modal blur setting updates an open task center', (
+    tester,
+  ) async {
+    final tasks = TaskCenter();
+    final blur = ValueNotifier(true);
+    addTearDown(tasks.dispose);
+    addTearDown(blur.dispose);
+    tasks.complete(tasks.begin('Finished download'));
+    await tester.pumpWidget(
+      ValueListenableBuilder<bool>(
+        valueListenable: blur,
+        builder: (context, value, _) => TestApp(
+          theme: appui.buildAppTheme(modalBackdropBlur: value),
+          home: Builder(
+            builder: (context) => TestPage(
+              child: TextButton(
+                onPressed: () => showTaskPanel(context: context, tasks: tasks),
+                child: const Text('open tasks'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open tasks'));
+    await tester.pumpAndSettle();
+    expect(find.byType(flapp.ModalBackdrop), findsOneWidget);
+    blur.value = false;
+    await tester.pumpAndSettle();
+    expect(find.byType(flapp.ModalBackdrop), findsNothing);
+    expect(find.byType(TaskPanel), findsOneWidget);
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskPanel), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the task stack opens the front card and reveals its last task', (
+    tester,
+  ) async {
+    final tasks = TaskCenter();
+    addTearDown(tasks.dispose);
+    for (var i = 0; i < 20; i++) {
+      final task = tasks.begin('Transfer $i', actionId: '$i');
+      tasks.complete(task, message: 'Complete');
+    }
+    TaskProgress? opened;
+    await tester.pumpWidget(
+      TestApp(
+        home: Builder(
+          builder: (context) => TestPage(
+            child: Center(
+              child: TextButton(
+                onPressed: () => showTaskPanel(
+                  context: context,
+                  tasks: tasks,
+                  onTaskPressed: (task) => opened = task,
+                ),
+                child: const Text('open tasks'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    Future<void> open() async {
+      await tester.tap(find.text('open tasks'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ui.SideSheet), findsNothing);
+    }
+
+    await open();
+    final list = find.descendant(
+      of: find.byType(TaskPanel),
+      matching: find.byType(Scrollable),
+    );
+    final viewport = tester.getRect(list);
+    final cards = find.descendant(
+      of: find.byType(TaskPanel),
+      matching: find.byType(ui.Card),
+    );
+    Rect bounds(Finder card) =>
+        Rect.fromPoints(tester.getTopLeft(card), tester.getBottomRight(card));
+    final width = bounds(cards.first).width;
+    var index = 0;
+    while (bounds(cards.at(index)).bottom <= bounds(cards.at(index + 1)).top) {
+      index++;
+    }
+    final front = bounds(cards.at(index));
+    final back = bounds(cards.at(index + 1));
+    expect(back.width, lessThan(front.width));
+    final overlap = front.intersect(back);
+    expect(overlap.height, greaterThan(0));
+    await tester.tapAt(overlap.center);
+    await tester.pumpAndSettle();
+    expect(opened, same(tasks.tasks[index]));
+
+    await open();
+    final position = tester.state<ScrollableState>(list).position;
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    final last = bounds(cards.last);
+    expect(last.bottom, lessThanOrEqualTo(viewport.bottom));
+    expect(last.width, closeTo(width, .01));
+    await tester.tap(find.text('Transfer 0'));
+    await tester.pumpAndSettle();
+    expect(opened, same(tasks.tasks.last));
+    await open();
+    await tester.tapAt(const Offset(8, 8));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskPanel), findsNothing);
+  });
+
   for (final interrupted in [TaskStatus.failed, TaskStatus.cancelled]) {
     testWidgets('interrupted $interrupted download retries in the same card', (
       tester,
@@ -149,10 +538,7 @@ void main() {
           home: Builder(
             builder: (context) => TestPage(
               child: TextButton(
-                onPressed: () => ui.showModalSideSheet<void>(
-                  context: context,
-                  builder: (_) => TaskPanel(tasks: tasks),
-                ),
+                onPressed: () => showTaskPanel(context: context, tasks: tasks),
                 child: const Text('open tasks'),
               ),
             ),
@@ -166,7 +552,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         await tester.tap(find.text('Generate fixture'));
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+        await tester.pump(const Duration(milliseconds: 450));
         await tester.pump(const Duration(milliseconds: 400));
       }
 
@@ -247,12 +633,10 @@ void main() {
           builder: (context) => TestPage(
             child: Center(
               child: TextButton(
-                onPressed: () => ui.showModalSideSheet<void>(
+                onPressed: () => showTaskPanel(
                   context: context,
-                  builder: (_) => TaskPanel(
-                    tasks: tasks,
-                    onTaskPressed: (task) => opened = task,
-                  ),
+                  tasks: tasks,
+                  onTaskPressed: (task) => opened = task,
                 ),
                 child: const Text('open tasks'),
               ),
@@ -289,12 +673,10 @@ void main() {
             builder: (context) => TestPage(
               child: Center(
                 child: TextButton(
-                  onPressed: () => ui.showModalSideSheet<void>(
+                  onPressed: () => showTaskPanel(
                     context: context,
-                    builder: (_) => TaskPanel(
-                      tasks: tasks,
-                      onTaskPressed: (task) => opened = task,
-                    ),
+                    tasks: tasks,
+                    onTaskPressed: (task) => opened = task,
                   ),
                   child: const Text('open tasks'),
                 ),

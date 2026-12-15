@@ -258,6 +258,12 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
           const SizedBox(height: 16),
           _sidebarBlurItem(),
           const SizedBox(height: 16),
+          _taskPanelStyleItem(),
+          const SizedBox(height: 16),
+          _modalBackdropItem(),
+          const SizedBox(height: 16),
+          _liveActivitiesItem(),
+          const SizedBox(height: 16),
           _fontFamilyItem(),
           const SizedBox(height: 16),
           _textScaleItem(),
@@ -552,6 +558,114 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
       ),
     ],
   );
+  Widget _liveActivitiesItem() {
+    final count = settings.expandedActivityCount;
+    int? draft;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ui.InfoHeader(
+          info: ui.Info(
+            label: context.l10n.liveActivities,
+            glyph: flapp.AppGlyphs.clock,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: ui.Card(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: StatefulBuilder(
+              builder: (context, update) {
+                final value = draft ?? count.value;
+                return Row(
+                  spacing: 16,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        context.l10n.expandedActivityCount,
+                        style: context.listTitleStyle,
+                      ),
+                    ),
+                    Expanded(
+                      child: ui.Slider(
+                        key: const ValueKey('expanded-activity-count'),
+                        value: value.toDouble(),
+                        label: '$value',
+                        max: SettingsStore.maxExpandedActivities.toDouble(),
+                        divisions: SettingsStore.maxExpandedActivities,
+                        onChanged: (next) => update(() => draft = next.round()),
+                        onChangeEnd: (next) {
+                          update(() => draft = null);
+                          _set(count, next.round());
+                        },
+                      ),
+                    ),
+                    Text('$value', style: context.listValueStyle),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _taskPanelStyleItem() {
+    final colors = _schemeFor(_previewBrightness).colorScheme;
+    return flapp.PreviewChoiceGroup<String>(
+      key: const ValueKey('task-panel-style'),
+      info: ui.Info(
+        label: context.l10n.taskPanelStyle,
+        glyph: flapp.AppGlyphs.layers,
+      ),
+      value: settings.taskPanelStyle.value,
+      keyBuilder: (value) => ValueKey('task-panel-style-$value'),
+      choices: [
+        for (final sidebar in [false, true])
+          flapp.PreviewChoice(
+            value: sidebar ? 'sidebar' : 'stacked',
+            label: sidebar
+                ? context.l10n.taskSidebar
+                : context.l10n.stackedCards,
+            pictogram: flapp.MiniScreenThumb(
+              screen: _TaskPanelPreview(colors: colors, sidebar: sidebar),
+            ),
+          ),
+      ],
+      onChanged: (value) => _set(settings.taskPanelStyle, value),
+    );
+  }
+
+  Widget _modalBackdropItem() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ui.InfoHeader(
+        info: ui.Info(
+          label: context.l10n.modalBackdrop,
+          glyph: flapp.AppGlyphs.blur,
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ui.generateGroup([
+              flapp.ListItem<bool>.toggle(
+                key: const ValueKey('modal-backdrop-blur'),
+                title: Text(context.l10n.backgroundBlur),
+                value: settings.modalBackdropBlur.value,
+                onChanged: (value) => _set(settings.modalBackdropBlur, value),
+              ),
+            ]),
+            ui.ListFooter(text: context.l10n.modalBackdropBlurDescription),
+          ],
+        ),
+      ),
+    ],
+  );
+
   Widget _fontFamilyItem() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -629,9 +743,14 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          padding: const EdgeInsets.fromLTRB(
+            16,
+            ui.segmentedControlOverhangY,
+            16,
+            0,
+          ),
           child: Column(
-            spacing: 8,
+            spacing: ui.segmentedControlOverhangY,
             children: [
               ui.SegmentedControl<bool>(
                 key: const ValueKey('text-scale-mode'),
@@ -777,6 +896,104 @@ class _ThemeSettingsPageState extends State<ThemeSettingsPage> {
 }
 
 typedef _MiniScreen = flapp.MiniScreen;
+
+class _TaskPanelPreview extends StatelessWidget {
+  const _TaskPanelPreview({required this.colors, required this.sidebar});
+
+  final ColorScheme colors;
+  final bool sidebar;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    children: [
+      Positioned.fill(
+        child: _MiniScreen(colorScheme: colors, floatingBar: false),
+      ),
+      Positioned.fill(child: ColoredBox(color: colors.alertScrim)),
+      Positioned(
+        top: sidebar ? 0 : 16,
+        bottom: sidebar ? 0 : 16,
+        right: sidebar ? 0 : 16,
+        width: 260,
+        child: ColoredBox(
+          color: sidebar
+              ? ui.SurfaceLevel.page.colorOf(colors)
+              : ui.Colors.transparent,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Stack(
+              children: [
+                Align(
+                  alignment: Alignment.topRight,
+                  child: ui.Surface(
+                    color: ui.SurfaceLevel.floatingOf(colors).colorOf(colors),
+                    shape: ui.AppShape.full,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 12,
+                        children: [
+                          SizedBox(
+                            width: 64,
+                            height: 10,
+                            child: ColoredBox(
+                              color: colors.onSurface.withValues(alpha: .2),
+                            ),
+                          ),
+                          ui.GlyphIcon(
+                            flapp.AppGlyphs.close,
+                            size: 16,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                for (var index = 2; index >= 0; index--)
+                  Positioned(
+                    top: 60 + index * (sidebar ? 96 : 72),
+                    left: !sidebar && index == 2 ? 8 : 0,
+                    right: !sidebar && index == 2 ? 8 : 0,
+                    child: ui.Surface(
+                      color: ui.SurfaceLevel.floatingOf(colors).colorOf(colors),
+                      shape: ui.AppShape.lg,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 12,
+                          children: [
+                            SizedBox(
+                              width: 96,
+                              height: 10,
+                              child: ColoredBox(
+                                color: colors.onSurface.withValues(alpha: .2),
+                              ),
+                            ),
+                            SizedBox(
+                              width: 160,
+                              height: 8,
+                              child: ColoredBox(
+                                color: colors.onSurface.opacity10,
+                              ),
+                            ),
+                            ui.LinearProgressIndicator(value: .3 + index * .2),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 bool _sameColors(List<int> a, List<int> b) {
   if (a.length != b.length) return false;
   for (var index = 0; index < a.length; index++) {

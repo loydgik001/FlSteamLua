@@ -95,6 +95,18 @@ class SettingsController extends ChangeNotifier {
   AsyncSetting<String> get colorStyle => setting('themeColorStyle', 'vivid');
   AsyncSetting<bool> get sidebarFloating => setting('sidebarFloating', false);
   AsyncSetting<bool> get sidebarBlur => setting('sidebarBlur', false);
+  AsyncSetting<bool> get modalBackdropBlur =>
+      setting('modalBackdropBlur', true);
+  AsyncSetting<String> get taskPanelStyle => setting(
+    'taskPanelStyle',
+    'stacked',
+    read: (store) => store.taskPanelStyle,
+  );
+  AsyncSetting<int> get expandedActivityCount => setting(
+    'expandedActivityCount',
+    3,
+    read: (store) => store.expandedActivityCount,
+  );
   AsyncSetting<String> get tabAnimation => setting('tabAnimation', 'fade');
   AsyncSetting<String> get liquidGlass => setting(
     'liquidGlass',

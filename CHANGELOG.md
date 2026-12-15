@@ -3,6 +3,48 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.40] - 2026-12-16
+
+### 中文
+
+#### 新增
+
+- 游戏库和内容源支持自定义分组，可新建、重命名、删除分组及管理成员。游戏库提供“喜欢”分组入口，并支持将多选游戏批量加入或移出分组。
+- 标题栏加入“实况活动”，集中显示 Steam、内核、云插件状态及下载、更新、传输和备份进度。点击胶囊可展开卡片、切换查看活动并取消任务；主题设置可调整展开数量。
+- 内置 SteamManifestCache（SAI）内容源，配置 GitHub Personal Access Token 后可获取游戏配置 Lua、Depot 密钥和清单版本。
+
+#### 改进
+
+- 任务中心新增悬浮堆叠卡片样式，已结束任务可横向滑走，进行中任务保持可见；主题设置支持在堆叠卡片和侧边栏之间切换。
+- LuaTools 改用网站登录 Cookie 授权，支持按所选清单来源下载 Lua 文本或压缩包，并更新轮换后的登录会话；默认来源调整为 Luie。
+- 更新液态玻璃折射、背景采样和镜片动效，分段控件支持拖动切换及弹性反馈。弹窗、侧栏、任务中心和实况卡片共享可调整的背景模糊效果。
+- 日志级别筛选显示记录数量，窄窗口使用菜单选择；仪表盘采用波浪任务进度条，数据管理采用比例条呈现容量分布。
+
+#### 升级说明
+
+- 原 LuaTools Bearer Token 授权需要使用网站登录 Cookie 重新授权。
+- SAI 来源使用服务的 HTTP 接口，将配置的 GitHub Token 提交给 `smd.1024dream.net`；请仅配置无仓库访问权限的专用令牌。
+
+### English
+
+#### Added
+
+- Added custom groups to Library and Content Sources, with creation, renaming, deletion and membership management. Library provides a Favorites group and supports adding or removing selected games in batches.
+- Added Live Activities to the title bar, bringing together Steam, core and cloud-plugin status with download, update, transfer and backup progress. Open the capsule to browse activity cards and cancel tasks; theme settings control how many activities remain expanded.
+- Added the built-in SteamManifestCache (SAI) source. Configure a GitHub Personal Access Token to obtain game-configuration Lua, depot keys and manifest IDs.
+
+#### Improved
+
+- Added floating stacked cards to the task center. Finished tasks can be swiped away while running tasks remain visible. Theme settings offer a choice between stacked cards and a sidebar.
+- LuaTools now uses the website's login Cookie for authorization, downloads Lua text or archives from the selected provider, and updates rotated login sessions. Luie is now the default provider.
+- Updated liquid-glass refraction, backdrop sampling and lens motion. Segmented controls support dragging and elastic feedback. Dialogs, side sheets, the task center and Live Activity cards share configurable backdrop blur.
+- Log-level filters now show record counts and use a menu in narrow windows. Dashboard tasks use wavy progress bars, and Data Management uses a proportion bar for storage usage.
+
+#### Upgrade note
+
+- Existing LuaTools Bearer Token users need to authorize again with the website's login Cookie.
+- The SAI source uses the service's HTTP API and sends the configured GitHub token to `smd.1024dream.net`. Use a dedicated token without repository access.
+
 ## [0.1.39] - 2026-12-12
 
 ### 中文

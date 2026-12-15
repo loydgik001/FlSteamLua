@@ -665,6 +665,7 @@ class LanTransferService extends ChangeNotifier {
         localizationsFor(settings.language).lanTransferTask(session.gameName),
         appId: session.appId,
         actionId: session.id,
+        activity: TaskActivity.transfer,
       );
       _sessionTasks[session.id] = context;
     }
@@ -716,6 +717,7 @@ class LanTransferService extends ChangeNotifier {
         texts.lanTransferTask(batch.gameName),
         appId: batch.appId,
         actionId: key,
+        activity: TaskActivity.transfer,
       );
       _sessionTasks[key] = context;
     }

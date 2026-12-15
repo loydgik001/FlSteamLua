@@ -105,7 +105,9 @@ class PrismScaffold extends StatelessWidget {
           final overlap = barFloats
               ? barInset
               : isCompact
-              ? sheetAppBarHeight
+              ? bar.preferredSize.height +
+                    sheetAppBarHeight -
+                    sheetToolbarHeight
               : 0.0;
           // A wrapper toggled with the header would remount the body.
           final content = Column(
@@ -694,7 +696,10 @@ class AppBar extends StatelessWidget {
                   clipBehavior: clipBehavior,
                   child: CustomSingleChildLayout(
                     delegate: _ToolbarLayout(
-                      toolbarHeight ?? pageToolbarHeight,
+                      toolbarHeight ??
+                          (context.isInCompactSheet
+                              ? sheetToolbarHeight
+                              : pageToolbarHeight),
                     ),
                     child: IconTheme.merge(
                       data: IconThemeData(

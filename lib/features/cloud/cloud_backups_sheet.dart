@@ -228,14 +228,16 @@ class _BackupDetailSheetState extends State<_BackupDetailSheet> {
 
   Future<void> _run(
     String title,
-    Future<void> Function(TaskContext?) action,
-  ) async {
+    Future<void> Function(TaskContext?) action, {
+    TaskActivity? activity,
+  }) async {
     setState(() => _busy = true);
     await runCloudOperation(
       context,
       widget.service,
       title: title,
       action: action,
+      activity: activity,
       tasks: widget.tasks,
       appId: _backup.appId,
     );
@@ -273,6 +275,7 @@ class _BackupDetailSheetState extends State<_BackupDetailSheet> {
       await _run(
         context.l10n.restoreSaves,
         (task) => widget.service.restore(_backup, context: task),
+        activity: TaskActivity.backup,
       );
     } catch (error) {
       if (mounted) appui.showAppError(context, error);

@@ -136,7 +136,10 @@ class _KernelManifestSettingsPageState
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.only(
+                  top: ui.segmentedControlOverhangY,
+                  bottom: 12,
+                ),
                 child: ui.SegmentedControl<KernelManifestMode>(
                   segments: [
                     (

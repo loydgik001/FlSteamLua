@@ -280,7 +280,8 @@ Future<void> main() async {
     await _settle();
     _search(_searchTerm);
     await _settle();
-    (_keyed('log-level-error').widget as ui.Card).onPressed!();
+    (_keyed('log-level-tabs').widget as ui.SegmentedControl<LogLevel?>)
+        .onChanged(LogLevel.error);
     await _settle();
     final expected = logs.entries.where(
       (entry) =>
@@ -296,7 +297,8 @@ Future<void> main() async {
     );
     _checkLayout('filtered', compact: false);
     await _capture('02-logs-search-filter-1566');
-    (_keyed('log-level-error').widget as ui.Card).onPressed!();
+    (_keyed('log-level-tabs').widget as ui.SegmentedControl<LogLevel?>)
+        .onChanged(null);
     _search('');
     await _settle();
     _require(

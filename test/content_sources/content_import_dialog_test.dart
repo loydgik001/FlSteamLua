@@ -620,6 +620,12 @@ void main() {
         onResult: (_) => completed = true,
       );
 
+      final header = tester.getRect(find.byType(ui.SheetToolBar));
+      expect(
+        tester.getTopLeft(find.text('Game').first).dy,
+        greaterThanOrEqualTo(header.bottom),
+      );
+
       await tester.tap(find.widgetWithText(TextButton, 'Preview content'));
       await tester.pumpAndSettle();
       expect(
@@ -753,6 +759,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('content-import-lua-raw')));
       await tester.pumpAndSettle();
       expect(find.textContaining('addappid(440, 1'), findsOneWidget);
+      expect(
+        tester.getTopLeft(find.byType(SelectableText)).dy,
+        greaterThanOrEqualTo(
+          tester.getBottomRight(find.byType(ui.SheetToolBar)).dy,
+        ),
+      );
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
 

@@ -449,9 +449,15 @@ class _VersionDetailState extends State<_VersionDetail> {
     Future<void> Function(TaskContext) action, {
     String? success,
     bool retryable = false,
+    TaskActivity? activity,
   }) async {
     try {
-      await widget.tasks.run(title, action, retryable: retryable);
+      await widget.tasks.run(
+        title,
+        action,
+        retryable: retryable,
+        activity: activity,
+      );
       if (mounted) {
         appui.showAppSuccess(context, success ?? context.l10n.completed2);
       }
@@ -471,6 +477,7 @@ class _VersionDetailState extends State<_VersionDetail> {
       context.l10n.steamVersionDownload,
       (task) => service.download(version, context: task),
       retryable: true,
+      activity: TaskActivity.download,
       success: context.l10n.steamVersionDownloadedVerified,
     );
   }
@@ -486,9 +493,14 @@ class _VersionDetailState extends State<_VersionDetail> {
         version: _version,
       );
       if (accepted != true || !mounted) return;
-      await _run(context.l10n.steamVersionInstall, (task) async {
-        await service.install(_version, context: task);
-      }, success: context.l10n.steamVersionInstalled);
+      await _run(
+        context.l10n.steamVersionInstall,
+        (task) async {
+          await service.install(_version, context: task);
+        },
+        success: context.l10n.steamVersionInstalled,
+        activity: TaskActivity.update,
+      );
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
     }

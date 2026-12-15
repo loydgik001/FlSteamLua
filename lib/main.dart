@@ -174,11 +174,13 @@ class _FlSteamLuaAppState extends ConsumerState<FlSteamLuaApp>
           title: 'FlSteamLua',
           debugShowCheckedModeBanner: false,
           theme: appui.buildAppTheme(
+            modalBackdropBlur: appearance.modalBackdropBlur.value,
             seedColor: seed,
             colorStyle: colorStyle,
             fontFamily: fontFamily.isEmpty ? null : fontFamily,
           ),
           darkTheme: appui.buildAppTheme(
+            modalBackdropBlur: appearance.modalBackdropBlur.value,
             brightness: Brightness.dark,
             seedColor: seed,
             colorStyle: colorStyle,

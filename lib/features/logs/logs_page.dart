@@ -35,6 +35,7 @@ class _LogsPageState extends State<LogsPage> {
     isFollowing: () => _following,
   );
   List<LogEntry> _snapshot = const [];
+  final _levelCounts = <LogLevel, int>{};
   String _query = '';
   bool _following = true;
   bool _sorted = false;
@@ -49,7 +50,7 @@ class _LogsPageState extends State<LogsPage> {
   @override
   void initState() {
     super.initState();
-    _snapshot = widget.service.entries;
+    _setSnapshot(widget.service.entries);
     widget.service.addListener(_changed);
     widget.settings?.addListener(_settingsChanged);
     widget.service.start();
@@ -68,6 +69,15 @@ class _LogsPageState extends State<LogsPage> {
     if (mounted) setState(() {});
   }
 
+  void _setSnapshot(List<LogEntry> entries) {
+    if (identical(entries, _snapshot)) return;
+    _snapshot = entries;
+    _levelCounts.clear();
+    for (final entry in entries) {
+      _levelCounts[entry.level] = (_levelCounts[entry.level] ?? 0) + 1;
+    }
+  }
+
   void _changed() {
     if (!mounted) return;
     final issues = widget.service.issues;
@@ -79,7 +89,7 @@ class _LogsPageState extends State<LogsPage> {
     final entriesChanged = snapshot != null && !identical(snapshot, _snapshot);
     if (entriesChanged || issueChanged) {
       setState(() {
-        if (entriesChanged) _snapshot = snapshot;
+        if (entriesChanged) _setSnapshot(snapshot);
       });
     }
     if (fingerprint.isNotEmpty && fingerprint != _lastIssue) {
@@ -104,7 +114,7 @@ class _LogsPageState extends State<LogsPage> {
         _tableGeneration++;
       }
       _following = value;
-      if (_following) _snapshot = widget.service.entries;
+      if (_following) _setSnapshot(widget.service.entries);
     });
     if (_following) _jumpToEnd();
   }
@@ -132,6 +142,12 @@ class _LogsPageState extends State<LogsPage> {
 
   void _toggle<T>(Set<T> values, T value) => setState(() {
     if (!values.add(value)) values.remove(value);
+    _filterRevision++;
+  });
+
+  void _selectLevel(LogLevel? level) => setState(() {
+    _levels.clear();
+    if (level != null) _levels.add(level);
     _filterRevision++;
   });
 
@@ -394,95 +410,104 @@ class _LogsPageState extends State<LogsPage> {
       ? '—'
       : time;
 
-  ({int sources, int levels}) _filterCounts(double width) {
-    final style =
-        ButtonTheme.of(context).filled?.textStyle ??
-        AppTextStyle.subheadline.of(context);
-    double buttonWidth(String label) {
-      final painter = TextPainter(
-        text: TextSpan(text: label, style: style),
-        textDirection: Directionality.of(context),
-        textScaler: MediaQuery.textScalerOf(context),
-      )..layout();
-      final width = painter.width.ceilToDouble() + 28;
-      painter.dispose();
-      return width;
-    }
+  static const _levelOrder = [
+    LogLevel.error,
+    LogLevel.warning,
+    LogLevel.info,
+    LogLevel.debug,
+    LogLevel.trace,
+    LogLevel.unknown,
+  ];
 
-    var used = 0.0;
-    var sources = 0;
-    var levels = 0;
-    for (final source in LogSource.values) {
-      final next =
-          used + (sources == 0 ? 0 : 8) + buttonWidth(_sourceName(source));
-      if (next > width) break;
-      used = next;
-      sources++;
-    }
-    if (sources == LogSource.values.length) {
-      for (final level in LogLevel.values) {
-        final next =
-            used + (levels == 0 ? 17 : 8) + buttonWidth(_levelName(level));
-        if (next > width) break;
-        used = next;
-        levels++;
-      }
-    }
-    return (sources: sources, levels: levels);
-  }
-
-  Widget _filterButton({
-    required String id,
-    required String label,
-    required bool selected,
-    required VoidCallback onPressed,
-  }) => SizedBox(
-    height: ui.TonalButtonSize.section.button,
-    child: ui.Card(
-      key: ValueKey(id),
-      isSelected: selected,
-      fillsSelection: true,
-      shape: ui.AppShape.full,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      onPressed: onPressed,
-      child: Text(label),
+  Widget _filterMenu() => ui.PopupAnchor(
+    targetBuilder: (open) => flapp.DashboardIconButton(
+      key: const ValueKey('log-filter-overflow'),
+      glyph: flapp.AppGlyphs.filter,
+      tooltip: context.l10n.logsFilter,
+      selected: _sources.isNotEmpty || _levels.length > 1,
+      onPressed: open,
+    ),
+    popupBuilder: (_) => ui.PopupMenu(
+      items: [
+        for (final source in LogSource.values)
+          ui.PopupMenuItem(
+            label: _sourceName(source),
+            checked: _sources.contains(source),
+            section: source == LogSource.values.first
+                ? ui.PopupMenuSection(title: context.l10n.logsSource)
+                : null,
+            onPressed: () => _toggle(_sources, source),
+          ),
+        for (final level in _levelOrder)
+          ui.PopupMenuItem(
+            label: _levelName(level),
+            detail: '${_levelCounts[level] ?? 0}',
+            checked: _levels.contains(level),
+            section: level == _levelOrder.first
+                ? ui.PopupMenuSection(title: context.l10n.logsLevel)
+                : null,
+            onPressed: () => _toggle(_levels, level),
+          ),
+      ],
     ),
   );
 
-  Widget _filterOverflow({required int sources, required int levels}) =>
-      ui.PopupAnchor(
-        targetBuilder: (open) => flapp.DashboardIconButton(
-          key: const ValueKey('log-filter-overflow'),
-          glyph: flapp.AppGlyphs.more,
-          tooltip: context.l10n.logsFilter,
-          selected:
-              LogSource.values.skip(sources).any(_sources.contains) ||
-              LogLevel.values.skip(levels).any(_levels.contains),
-          onPressed: open,
-        ),
-        popupBuilder: (_) => ui.PopupMenu(
-          items: [
-            for (final source in LogSource.values.skip(sources))
-              ui.PopupMenuItem(
-                label: _sourceName(source),
-                checked: _sources.contains(source),
-                section: source.index == sources
-                    ? ui.PopupMenuSection(title: context.l10n.logsSource)
-                    : null,
-                onPressed: () => _toggle(_sources, source),
-              ),
-            for (final level in LogLevel.values.skip(levels))
-              ui.PopupMenuItem(
-                label: _levelName(level),
-                checked: _levels.contains(level),
-                section: level.index == levels
-                    ? ui.PopupMenuSection(title: context.l10n.logsLevel)
-                    : null,
-                onPressed: () => _toggle(_levels, level),
-              ),
+  Widget _levelSelector(double available) {
+    final texts = context.l10n;
+    final tabs = <LogLevel?>[
+      null,
+      for (final level in _levelOrder)
+        if (level != LogLevel.trace && level != LogLevel.unknown ||
+            _levelCounts.containsKey(level) ||
+            _levels.contains(level))
+          level,
+    ];
+    String name(LogLevel? level) =>
+        level == null ? texts.all : _levelName(level);
+    int count(LogLevel? level) =>
+        level == null ? _snapshot.length : _levelCounts[level] ?? 0;
+    final selected = _levels.singleOrNull;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    final tabWidth = 104 * scale;
+    if (_levels.length <= 1 && available >= tabs.length * tabWidth) {
+      return SizedBox(
+        width: tabs.length * tabWidth,
+        child: ui.SegmentedControl<LogLevel?>(
+          key: const ValueKey('log-level-tabs'),
+          segments: [
+            for (final level in tabs)
+              (level, texts.logFilterCount(name(level), count(level))),
           ],
+          value: selected,
+          onChanged: _selectLevel,
         ),
       );
+    }
+    return ui.PopupAnchor(
+      placement: ui.PopupPlacement.overAnchorStart,
+      targetBuilder: (open) => ui.TonalButton(
+        key: const ValueKey('log-level-picker'),
+        label: _levels.length > 1
+            ? texts.logFilterCount(texts.logsLevel, _levels.length)
+            : texts.logFilterCount(name(selected), count(selected)),
+        glyph: flapp.AppGlyphs.picker,
+        onPressed: open,
+      ),
+      popupBuilder: (_) => ui.PopupMenu(
+        items: [
+          for (final level in tabs)
+            ui.PopupMenuItem(
+              label: name(level),
+              detail: '${count(level)}',
+              checked: level == null
+                  ? _levels.isEmpty
+                  : _levels.contains(level),
+              onPressed: () => _selectLevel(level),
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -491,10 +516,6 @@ class _LogsPageState extends State<LogsPage> {
         _sources.isNotEmpty || _levels.isNotEmpty || _query.isNotEmpty;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final counts = _filterCounts(constraints.maxWidth - 32);
-        final hasOverflow =
-            counts.sources < LogSource.values.length ||
-            counts.levels < LogLevel.values.length;
         return flapp.AppScaffold(
           title: context.l10n.logsTitle,
           searchState: flapp.AppBarSearchState(onSearch: _search),
@@ -509,8 +530,7 @@ class _LogsPageState extends State<LogsPage> {
                 selected: _following,
                 onPressed: () => _follow(!_following),
               ),
-              if (hasOverflow)
-                _filterOverflow(sources: counts.sources, levels: counts.levels),
+              _filterMenu(),
             ],
             [
               if (widget.settings case final settings?)
@@ -540,7 +560,7 @@ class _LogsPageState extends State<LogsPage> {
                 onPressed: () {
                   widget.service.clearView();
                   setState(() {
-                    _snapshot = widget.service.entries;
+                    _setSnapshot(widget.service.entries);
                     _sorted = false;
                     _following = true;
                     _tableGeneration++;
@@ -554,43 +574,18 @@ class _LogsPageState extends State<LogsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (counts.sources > 0 || counts.levels > 0)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Row(
-                      key: const ValueKey('log-filter-row'),
-                      spacing: 8,
-                      children: [
-                        for (final source in LogSource.values.take(
-                          counts.sources,
-                        ))
-                          _filterButton(
-                            id: 'log-source-${source.name}',
-                            label: _sourceName(source),
-                            selected: _sources.contains(source),
-                            onPressed: () => _toggle(_sources, source),
-                          ),
-                        if (counts.sources > 0 && counts.levels > 0)
-                          SizedBox(
-                            key: const ValueKey('log-filter-divider'),
-                            width: 1,
-                            height: 20,
-                            child: ColoredBox(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .outlineVariant,
-                            ),
-                          ),
-                        for (final level in LogLevel.values.take(counts.levels))
-                          _filterButton(
-                            id: 'log-level-${level.name}',
-                            label: _levelName(level),
-                            selected: _levels.contains(level),
-                            onPressed: () => _toggle(_levels, level),
-                          ),
-                      ],
-                    ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    16,
+                    ui.segmentedControlOverhangY,
+                    16,
+                    12,
                   ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: _levelSelector(constraints.maxWidth - 32),
+                  ),
+                ),
                 Expanded(
                   child: ui.NullStatusSwitcher(
                     isLoading: widget.service.loading && _snapshot.isEmpty,

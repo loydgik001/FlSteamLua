@@ -11,24 +11,27 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../core/settings_store.dart';
 import '../core/steam_client_status.dart';
+import '../core/task_center.dart';
 import '../features/cloud/cloud_models.dart';
 import '../features/kernel/kernel_models.dart';
 import '../features/preferences/settings_controller.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
-import 'package:fl_steam_lua/app/presentation/steam_logo.dart';
 
 import 'app_services.dart';
 import 'kernel_setup_sheet.dart';
+import 'live_activities.dart';
 
 class AppWindowHeader extends StatefulWidget {
   const AppWindowHeader({
     super.key,
     required this.services,
     required this.onOpenPage,
+    this.onCancelTask,
   });
   final AppServices services;
   final ValueChanged<Widget> onOpenPage;
+  final ValueChanged<TaskProgress>? onCancelTask;
 
   @override
   State<AppWindowHeader> createState() => _AppWindowHeaderState();
@@ -38,6 +41,7 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
   bool _kernelReading = false, _cloudReading = false;
   bool _kernelReadFailed = false, _cloudReadFailed = false;
   late (String, String) _location;
+  late int _expandedCount;
   int _generation = 0;
 
   (String, String) get _currentLocation =>
@@ -47,6 +51,7 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
   void initState() {
     super.initState();
     _location = _currentLocation;
+    _expandedCount = widget.services.settings.expandedActivityCount;
     _kernelReadFailed = widget.services.startupErrors.any(
       (error) => error.startsWith('Kernel:'),
     );
@@ -59,6 +64,8 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
   }
 
   void _settingsChanged() {
+    final count = widget.services.settings.expandedActivityCount;
+    if (_expandedCount != count) setState(() => _expandedCount = count);
     if (_location == _currentLocation) return;
     _location = _currentLocation;
     setState(() {
@@ -117,6 +124,9 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
       kernelReadFailed: _kernelReadFailed,
       cloudReadFailed: _cloudReadFailed,
       steamStatus: widget.services.steamStatus,
+      expandedCount: _expandedCount,
+      tasks: widget.services.tasks,
+      onCancelTask: widget.onCancelTask,
       onSetup: () => showKernelSetupSheet(
         context,
         services: widget.services,
@@ -204,6 +214,9 @@ class KernelPluginStatusIndicator extends StatelessWidget {
     this.cloudReadFailed = false,
     this.steamStatus,
     this.onSetup,
+    this.expandedCount = 3,
+    this.tasks,
+    this.onCancelTask,
   });
 
   final KernelInstallation kernel;
@@ -211,6 +224,9 @@ class KernelPluginStatusIndicator extends StatelessWidget {
   final bool kernelReading, cloudReading, kernelReadFailed, cloudReadFailed;
   final SteamClientStatus? steamStatus;
   final VoidCallback? onSetup;
+  final int expandedCount;
+  final TaskCenter? tasks;
+  final ValueChanged<TaskProgress>? onCancelTask;
 
   @override
   Widget build(BuildContext context) {
@@ -251,126 +267,92 @@ class KernelPluginStatusIndicator extends StatelessWidget {
         : !cloud.enabled
         ? colors.warning
         : colors.success;
-    final kernelDetails = texts.captionKernelDetails(
-      kernelReading
-          ? texts.captionStatusChecking
-          : kernelReadFailed
-          ? texts.captionStatusReadFailed
-          : '${kernel.version == null ? '' : '${kernel.version} · '}$kernelState',
+    final kernelDescription = kernelReading
+        ? texts.captionStatusChecking
+        : kernelReadFailed
+        ? texts.captionStatusReadFailed
+        : '${kernel.version == null ? '' : '${kernel.version} · '}$kernelState';
+    final cloudDescription = cloudReading
+        ? texts.captionStatusChecking
+        : cloudReadFailed
+        ? texts.captionStatusReadFailed
+        : pluginState;
+    final kernelActivity = ComponentActivity(
+      id: 'kernel',
+      title: texts.kernel,
+      description: kernelDescription,
+      tooltip: texts.captionKernelDetails(kernelDescription),
+      glyph: flapp.AppGlyphs.memory,
+      color: kernelColor,
+      actionLabel: texts.setupTitle,
+      onAction: onSetup,
     );
-    final cloudDetails = texts.captionCloudDetails(
-      cloudReading
-          ? texts.captionStatusChecking
-          : cloudReadFailed
-          ? texts.captionStatusReadFailed
-          : pluginState,
+    final cloudActivity = ComponentActivity(
+      id: 'cloud',
+      title: texts.cloudRedirectPlugin,
+      description: cloudDescription,
+      tooltip: texts.captionCloudDetails(cloudDescription),
+      glyph: flapp.AppGlyphs.cloudSync,
+      color: cloudColor,
+      actionLabel: texts.setupTitle,
+      onAction: onSetup,
     );
-    return Padding(
-      key: const ValueKey('caption-component-status'),
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 10,
-        children: [
-          Tooltip(
-            message: kernelDetails,
-            child: ui.PressRegion(
-              key: const ValueKey('caption-kernel-status'),
-              shape: ui.AppShape.circle,
-              overlay: ui.PressRegion.hoverOverlay,
-              onTap: onSetup,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: ui.GlyphIcon(
-                  flapp.AppGlyphs.memory,
-                  key: const ValueKey('caption-kernel-status-icon'),
-                  size: 16,
-                  color: kernelColor,
-                ),
-              ),
-            ),
-          ),
-          Tooltip(
-            message: cloudDetails,
-            child: ui.PressRegion(
-              key: const ValueKey('caption-cloud-status'),
-              shape: ui.AppShape.circle,
-              overlay: ui.PressRegion.hoverOverlay,
-              onTap: onSetup,
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: ui.GlyphIcon(
-                  flapp.AppGlyphs.cloudSync,
-                  key: const ValueKey('caption-cloud-status-icon'),
-                  size: 16,
-                  color: cloudColor,
-                ),
-              ),
-            ),
-          ),
-          if (steamStatus case final status?)
-            SteamClientStatusButton(status: status),
+    return ListenableBuilder(
+      listenable: Listenable.merge([steamStatus]),
+      builder: (context, _) => LiveActivityBar(
+        components: [
+          kernelActivity,
+          cloudActivity,
+          if (steamStatus case final status?) _steamActivity(context, status),
         ],
+        expandedCount: expandedCount,
+        tasks: tasks,
+        onCancelTask: onCancelTask,
       ),
     );
   }
-}
 
-class SteamClientStatusButton extends StatelessWidget {
-  const SteamClientStatusButton({super.key, required this.status});
-
-  final SteamClientStatus status;
-
-  Future<void> _activate(BuildContext context) async {
-    try {
-      await status.activate();
-    } catch (error) {
-      if (context.mounted) appui.showAppError(context, error);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: status,
-    builder: (context, _) {
-      final texts = context.l10n;
-      final colors = Theme.of(context).colorScheme;
-      final color = status.running == null
-          ? colors.onSurfaceVariant
+  ComponentActivity _steamActivity(
+    BuildContext context,
+    SteamClientStatus status,
+  ) {
+    final texts = context.l10n;
+    final colors = context.colorScheme;
+    final description = status.busy
+        ? texts.captionSteamBusy
+        : status.error != null
+        ? texts.captionSteamStatusFailed
+        : switch (status.running) {
+            null => texts.captionStatusChecking,
+            true => texts.steamActive,
+            false => texts.steamInactive,
+          };
+    return ComponentActivity(
+      id: 'steam',
+      title: texts.steamClient,
+      description: description,
+      tooltip: status.busy || status.error != null || status.running == null
+          ? description
           : status.running!
-          ? colors.success
-          : colors.error;
-      final tooltip = [
-        if (status.busy)
-          texts.captionSteamBusy
-        else if (status.error != null)
-          texts.captionSteamStatusFailed
-        else if (status.running == null)
-          texts.captionStatusChecking
-        else if (status.running!)
-          texts.captionSteamRunning
-        else
-          texts.captionSteamStopped,
-      ].join('\n');
-      return SizedBox(
-        width: 26,
-        height: 26,
-        child: IconButton(
-          key: const ValueKey('caption-steam-status'),
-          tooltip: tooltip,
-          style: const ButtonStyle(
-            padding: EdgeInsets.all(4),
-            minimumSize: Size.square(26),
-            fixedSize: Size.square(26),
-            tapTargetSize: TapTargetSize.shrinkWrap,
-          ),
-          onPressed: status.busy ? null : () => _activate(context),
-          icon: SteamLogo(
-            key: const ValueKey('caption-steam-status-icon'),
-            color: color,
-          ),
-        ),
-      );
-    },
-  );
+          ? texts.captionSteamRunning
+          : texts.captionSteamStopped,
+      color: switch (status.running) {
+        null => colors.onSurfaceVariant,
+        true => colors.success,
+        false => colors.error,
+      },
+      actionLabel: status.running == true
+          ? texts.restartSteam
+          : texts.startSteam,
+      onAction: status.busy
+          ? null
+          : () async {
+              try {
+                await status.activate();
+              } catch (error) {
+                if (context.mounted) appui.showAppError(context, error);
+              }
+            },
+    );
+  }
 }

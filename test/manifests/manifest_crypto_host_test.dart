@@ -51,6 +51,57 @@ void main() {
     );
   });
 
+  const aesIv = '101112131415161718191a1b1c1d1e1f';
+  String aesKey(int length) => List.generate(
+    length,
+    (index) => index.toRadixString(16).padLeft(2, '0'),
+  ).join();
+
+  test(
+    'AES-CBC decrypts independent PKCS7 vectors and empty plaintext',
+    () async {
+      for (final (length, ciphertext, emptyCiphertext) in [
+        (16, 'SXiKpzg4Jg7xHVWEjDcx2w==', 'CpQLtUFu8EXxw5RYxlPqWg=='),
+        (24, 'Lf0ywNzXo4JBacsKbnt9sA==', 'AGC//kaDS7jaXPmmH/Igrg=='),
+        (32, '74zqUgNoVCmBw3ht5NjYUw==', 'Wm4EVwj7cZbwLlU9AsOmkg=='),
+      ]) {
+        final argument = {'keyHex': aesKey(length), 'ivHex': aesIv};
+        expect(
+          await host.invoke('decryptAesCbc', {
+            ...argument,
+            'dataBase64': ciphertext,
+          }),
+          base64.encode(utf8.encode('SAI decoder')),
+        );
+        expect(
+          await host.invoke('decryptAesCbc', {
+            ...argument,
+            'dataBase64': emptyCiphertext,
+          }),
+          '',
+        );
+      }
+    },
+  );
+
+  test('AES-CBC rejects damaged padding without echoing ciphertext', () async {
+    const ciphertext = 'SXiKpzg4Jg7xHVWEjDcx2w==';
+    await expectLater(
+      host.invoke('decryptAesCbc', {
+        'keyHex': aesKey(16),
+        'ivHex': '101112131415161718191a1b1c1d1e1e',
+        'dataBase64': ciphertext,
+      }),
+      throwsA(
+        isA<StateError>().having(
+          (error) => error.toString(),
+          'redacted error',
+          isNot(contains(ciphertext)),
+        ),
+      ),
+    );
+  });
+
   // RFC 8032 section 7.1, Ed25519 test 1 (empty message).
   const publicKey =
       'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
@@ -166,6 +217,23 @@ void main() {
       ('encryptChaCha20Poly1305', {...aeadArguments(''), 'keyHex': '00'}),
       ('encryptChaCha20Poly1305', {...aeadArguments(''), 'nonceHex': '00'}),
       ('decryptChaCha20Poly1305', aeadArguments(base64.encode([1]))),
+      ('decryptAesCbc', {'keyHex': '00', 'ivHex': aesIv, 'dataBase64': ''}),
+      (
+        'decryptAesCbc',
+        {'keyHex': aesKey(16), 'ivHex': '00', 'dataBase64': ''},
+      ),
+      (
+        'decryptAesCbc',
+        {'keyHex': aesKey(16), 'ivHex': aesIv, 'dataBase64': ''},
+      ),
+      (
+        'decryptAesCbc',
+        {
+          'keyHex': aesKey(16),
+          'ivHex': aesIv,
+          'dataBase64': base64.encode([1]),
+        },
+      ),
       ('unsupported-operation', <String, Object?>{}),
     ];
     for (final (operation, argument) in cases) {

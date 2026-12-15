@@ -127,6 +127,7 @@ class _OfflinePatchReleasesSheetState extends State<OfflinePatchReleasesSheet> {
           tool: widget.tool,
           task: task,
         ),
+        activity: TaskActivity.update,
       );
       await widget.onInstalled?.call();
       final installed = await widget.service.inspect(tool: widget.tool);

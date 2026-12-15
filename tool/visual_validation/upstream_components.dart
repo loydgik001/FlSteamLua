@@ -81,7 +81,6 @@ class _ScreenState extends State<_Screen> with SingleTickerProviderStateMixin {
           key: const ValueKey('sized-segments'),
           segments: const [(0, '全部'), (1, '当前已安装'), (2, '收藏')],
           value: segment,
-          size: ui.TonalButtonSize.section,
           onChanged: (value) => setState(() => segment = value),
         ),
       ),
@@ -92,8 +91,6 @@ class _ScreenState extends State<_Screen> with SingleTickerProviderStateMixin {
           key: const ValueKey('rtl-segments'),
           segments: const [(0, 'قصير'), (1, 'عنوان أطول')],
           value: segment == 0 ? 0 : 1,
-          size: ui.TonalButtonSize.compact,
-          stretches: true,
           onChanged: (value) => setState(() => segment = value),
         ),
       ),
@@ -370,8 +367,8 @@ Future<void> main() async {
     final contentBounds = _rect(_keyed('sized-segments'));
     _require(_menuBuilds == 0, 'context-menu-built-only-on-open');
     _require(
-      _rect(_keyed('rtl-segments')).height == 32,
-      'compact-stretched-RTL-height',
+      _rect(_keyed('rtl-segments')).height == ui.viewSwitcherHeight,
+      'RTL-segmented-control-height',
     );
     _checkRepositoryLayout('wide');
     await _capture('01-controls-wide');

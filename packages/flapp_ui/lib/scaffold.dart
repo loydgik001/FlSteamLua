@@ -7,6 +7,7 @@ import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import 'icons.dart';
+import 'edge_fade.dart';
 import 'search_state.dart';
 import 'toolbar_search.dart';
 
@@ -158,7 +159,12 @@ class AppScaffold extends StatelessWidget {
           ),
         ),
       ),
-      body: body,
+      body: bottom == null
+          ? body
+          : prism.TopInsetScope(
+              inset: FadeEdge.defaultExtent,
+              child: FadeEdge(child: body),
+            ),
       headerBuilder: bottom == null ? null : (_) => bottom,
       backgroundColor: backgroundColor,
     );

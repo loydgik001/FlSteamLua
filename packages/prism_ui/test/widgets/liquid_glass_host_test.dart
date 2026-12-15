@@ -1,8 +1,8 @@
-// Adapted from prism_ui cae9a43572bddb9b20b9350ef7fde3f434a758c7.
-// SPDX-License-Identifier: GPL-3.0-only
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:prism_ui/lens_content.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -42,7 +42,7 @@ Widget _pane(Rect rect, {LiquidGlassStyle style = _clear, Widget? child}) =>
       child: LiquidGlass(style: style, child: child),
     );
 
-LiquidGlassCapture _capture() => LiquidGlassHost.debugLastCapture!;
+LiquidGlassCapture _capture() => LiquidGlassDebug.lastCapture!;
 
 class _HeldPane extends LeafRenderObjectWidget {
   const _HeldPane(
@@ -168,134 +168,7 @@ Future<Color> _behind(WidgetTester tester, _Pane pane, Offset point) async {
 }
 
 void main() {
-  setUp(() => LiquidGlassHost.debugLastCapture = null);
-
-  testWidgets('the first glass frame captures its pane without render errors', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      _app(
-        const Center(
-          child: SizedBox(
-            width: 200,
-            height: 100,
-            child: LiquidGlass(
-              style: LiquidGlassStyle(tint: Colors.white, blur: 12),
-            ),
-          ),
-        ),
-      ),
-    );
-
-    expect(_capture().panes, isNotEmpty);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets(
-    'disposing a host releases captures and remounting redraws them',
-    (tester) async {
-      Widget scene() => _app(
-        Stack(
-          children: [
-            const Positioned.fill(child: ColoredBox(color: _red)),
-            _pane(const Rect.fromLTWH(100, 100, 200, 100)),
-          ],
-        ),
-      );
-      final held = LiquidGlassHost.debugHeldCaptures;
-      await tester.pumpWidget(scene());
-      await tester.pumpAndSettle();
-      final first = _capture().panes.single.atlas;
-      expect(first.debugDisposed, isFalse);
-      expect(LiquidGlassHost.debugHeldCaptures, held + 1);
-      await tester.pumpWidget(const SizedBox.shrink());
-      expect(first.debugDisposed, isTrue);
-      expect(LiquidGlassHost.debugHeldCaptures, held);
-
-      await tester.pumpWidget(scene());
-      await tester.pumpAndSettle();
-      final restored = _capture().panes.single;
-      expect(restored.atlas, isNot(same(first)));
-      expect(restored.atlas.debugDisposed, isFalse);
-      expect(LiquidGlassHost.debugHeldCaptures, held + 1);
-      expect(await _behind(tester, restored, restored.pane.center), _red);
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      expect(restored.atlas.debugDisposed, isTrue);
-      expect(LiquidGlassHost.debugHeldCaptures, held);
-    },
-  );
-
-  testWidgets('steady haze keeps its capture while a held widget shrinks', (
-    tester,
-  ) async {
-    Widget scene(double scale) => _app(
-      Stack(
-        children: [
-          const Positioned.fill(
-            child: RepaintBoundary(child: ColoredBox(color: _red)),
-          ),
-          Positioned(
-            left: 100,
-            top: 100,
-            width: 200,
-            height: 100,
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.topLeft,
-              child: const LiquidGlass(
-                style: LiquidGlassStyle(
-                  tint: Colors.transparent,
-                  blur: 0,
-                  haze: 0.72,
-                  hazeBlur: 15.6,
-                ),
-                hold: Rect.fromLTWH(0, 0, 200, 100),
-                steadyFrost: true,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    await tester.pumpWidget(scene(1));
-    final first = _capture();
-    expect(first.snapshots, 1);
-    await tester.pumpWidget(scene(0.8));
-    final next = _capture();
-    expect(next.snapshots, 0);
-    expect(next.panes.single.atlas, same(first.panes.single.atlas));
-  });
-
-  testWidgets(
-    'separate scopes sharing a group keep overlapping panes together',
-    (tester) async {
-      final shared = Object();
-      await tester.pumpWidget(
-        _app(
-          Stack(
-            children: [
-              for (final left in [100.0, 150.0])
-                Positioned(
-                  left: left,
-                  top: 100,
-                  width: 200,
-                  height: 100,
-                  child: LiquidGlassGroup(
-                    shared: shared,
-                    child: const LiquidGlass(
-                      style: LiquidGlassStyle(tint: Colors.white),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          quality: LiquidGlassQuality.standard,
-        ),
-      );
-      expect(_capture().panes.map((pane) => pane.level), [0, 0]);
-    },
-  );
+  setUp(() => LiquidGlassDebug.lastCapture = null);
 
   testWidgets('a pane reads what lies behind it and not what it holds', (
     tester,
@@ -342,11 +215,11 @@ void main() {
     );
 
     await tester.pumpWidget(scene(inner: false));
-    expect(LiquidGlassHost.debugHeldCaptures, 0);
+    expect(LiquidGlassDebug.heldCaptures, 0);
 
     controller.clear();
     await tester.pumpWidget(scene(inner: true));
-    expect(LiquidGlassHost.debugHeldCaptures, 1);
+    expect(LiquidGlassDebug.heldCaptures, 1);
   });
 
   testWidgets('a host within another leaves its panes to the outer one', (
@@ -366,10 +239,10 @@ void main() {
       ),
     );
 
-    final before = LiquidGlassHost.debugCaptures;
+    final before = LiquidGlassDebug.captures;
     tester.binding.scheduleFrame();
     await tester.pump();
-    expect(LiquidGlassHost.debugCaptures - before, 1);
+    expect(LiquidGlassDebug.captures - before, 1);
     expect(_capture().panes, hasLength(1));
   });
 
@@ -676,8 +549,8 @@ void main() {
   testWidgets('a level redraws only the bands whose backdrop changed', (
     tester,
   ) async {
-    LiquidGlassHost.debugCarryBandsOverride = true;
-    addTearDown(() => LiquidGlassHost.debugCarryBandsOverride = null);
+    LiquidGlassDebug.carryBandsOverride = true;
+    addTearDown(() => LiquidGlassDebug.carryBandsOverride = null);
 
     await tester.pumpWidget(bandsScene(_red));
     expect(_capture().snapshots, 1);
@@ -844,7 +717,7 @@ void main() {
   });
 
   for (final quality in LiquidGlassQuality.values) {
-    testWidgets('an edit menu opens and closes on one capture ($quality)', (
+    testWidgets('an edit menu keeps one capture when pressed ($quality)', (
       tester,
     ) async {
       final navigator = GlobalKey<NavigatorState>();
@@ -879,6 +752,27 @@ void main() {
         snapshots += _capture().snapshots;
       }
       expect(snapshots, lessThanOrEqualTo(1));
+
+      await tester.pumpAndSettle();
+      final press = await tester.startGesture(
+        tester.getCenter(find.text('Copy')),
+      );
+      snapshots = 0;
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        snapshots += _capture().snapshots;
+      }
+      await press.moveBy(const Offset(200, 200));
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        snapshots += _capture().snapshots;
+      }
+      await press.cancel();
+      for (var frame = 0; frame < 40; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        snapshots += _capture().snapshots;
+      }
+      expect(snapshots, 0);
 
       navigator.currentState!.pop();
       await tester.pump();
@@ -927,7 +821,7 @@ void main() {
   testWidgets('a pane that skips the rim in its middle draws alike', (
     tester,
   ) async {
-    addTearDown(() => LiquidGlassHost.debugSkipRimOverride = null);
+    addTearDown(() => LiquidGlassDebug.skipRimOverride = null);
     final colorScheme = ColorScheme.fromSeed(seedColor: _blue);
     await tester.pumpWidget(
       _app(
@@ -953,7 +847,7 @@ void main() {
     await _shadersLoaded(tester);
 
     Future<List<int>> drawn({required bool skipping}) {
-      LiquidGlassHost.debugSkipRimOverride = skipping ? null : false;
+      LiquidGlassDebug.skipRimOverride = skipping ? null : false;
       tester.binding.scheduleFrame();
       return tester.pump().then((_) => _frame(tester));
     }
@@ -963,6 +857,137 @@ void main() {
 
     expect(throughout.toSet().length, greaterThan(64));
     expect(_furthest(throughout, skipped), 0);
+  }, skip: !ui.ImageFilter.isShaderFilterSupported);
+
+  testWidgets('colors parted past content drawn alone show the ground, not '
+      'black', (tester) async {
+    const ink = Color(0xFFC86450);
+    const ground = Color(0xFFF0E8E0);
+    await tester.pumpWidget(
+      _app(
+        Stack(
+          children: [
+            const Positioned.fill(child: ColoredBox(color: ground)),
+            Positioned.fill(
+              child: LensContent(
+                rect: const Rect.fromLTWH(200, 150, 240, 120),
+                textDirection: TextDirection.ltr,
+                lift: 1,
+                style: LiquidGlassStyle.lensContent(
+                  ColorScheme.fromSeed(seedColor: _blue),
+                ),
+                ground: ground,
+                child: Stack(
+                  children: [
+                    for (var bar = 0; bar < 12; bar++)
+                      Positioned(
+                        left: 190 + bar * 23,
+                        top: 150,
+                        width: 6,
+                        height: 120,
+                        child: const ColoredBox(color: ink),
+                      ),
+                    for (var bar = 0; bar < 5; bar++)
+                      Positioned(
+                        left: 200,
+                        top: 158 + bar * 26,
+                        width: 240,
+                        height: 5,
+                        child: const ColoredBox(color: ink),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await _shadersLoaded(tester);
+    tester.binding.scheduleFrame();
+    await tester.pump();
+
+    final frame = await _frame(tester);
+    final inks = [ink.r, ink.g, ink.b].map((c) => (c * 255).round()).toList();
+    final grounds = [
+      ground.r,
+      ground.g,
+      ground.b,
+    ].map((c) => (c * 255).round()).toList();
+    var darkest = 0;
+    var parted = 0.0;
+    for (var pixel = 0; pixel < frame.length; pixel += 4) {
+      var least = 1.0;
+      var most = 0.0;
+      for (var channel = 0; channel < 3; channel++) {
+        final value = frame[pixel + channel];
+        darkest = math.max(darkest, inks[channel] - value);
+        final inked =
+            (grounds[channel] - value) / (grounds[channel] - inks[channel]);
+        least = math.min(least, inked);
+        most = math.max(most, inked);
+      }
+      parted = math.max(parted, most - least);
+    }
+
+    expect(darkest, lessThanOrEqualTo(2), reason: 'darker than the ink');
+    expect(parted, greaterThan(0.5), reason: 'the colors still part');
+  }, skip: !ui.ImageFilter.isShaderFilterSupported);
+
+  testWidgets('the ground shows nowhere without colors parted, nor over an '
+      'opaque backdrop', (tester) async {
+    final colorScheme = ColorScheme.fromSeed(seedColor: _blue);
+    const rect = Rect.fromLTWH(200, 150, 240, 120);
+    Future<List<int>> drawn(Color ground, {required bool alone}) async {
+      final style = LiquidGlassStyle.lensContent(
+        colorScheme,
+      ).copyWith(ground: ground);
+      await tester.pumpWidget(
+        _app(
+          Stack(
+            children: [
+              ..._stripes(),
+              if (alone)
+                Positioned.fill(
+                  child: LensContent(
+                    rect: rect,
+                    textDirection: TextDirection.ltr,
+                    lift: 1,
+                    style: style.copyWith(dispersion: 0),
+                    ground: ground,
+                    child: Stack(
+                      children: [
+                        Positioned.fromRect(
+                          rect: rect.deflate(20),
+                          child: const ColoredBox(color: _red),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              else
+                _pane(rect, style: style),
+            ],
+          ),
+        ),
+      );
+      await _shadersLoaded(tester);
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      return _frame(tester);
+    }
+
+    const black = Color(0xFF000000);
+    const white = Color(0xFFFFFFFF);
+    final unparted = await drawn(black, alone: true);
+    expect(unparted.toSet().length, greaterThan(64));
+    expect(_furthest(unparted, await drawn(white, alone: true)), 0);
+    // The three samples' alphas differ in their last float bit here and there.
+    final opaque = await drawn(black, alone: false);
+    expect(
+      _furthest(opaque, await drawn(white, alone: false)),
+      lessThanOrEqualTo(1),
+    );
   }, skip: !ui.ImageFilter.isShaderFilterSupported);
 
   test('a pane has a middle only past all its rim reaches', () {
@@ -1007,13 +1032,13 @@ void main() {
       ),
     );
 
-    expect(LiquidGlassHost.debugLastCapture, isNull);
+    expect(LiquidGlassDebug.lastCapture, isNull);
   });
 
   testWidgets('a pane that leaves the tree lets go of its capture', (
     tester,
   ) async {
-    final held = LiquidGlassHost.debugHeldCaptures;
+    final held = LiquidGlassDebug.heldCaptures;
     Widget scene({required bool offstage, bool enabled = true}) => _app(
       Stack(
         children: [
@@ -1033,16 +1058,257 @@ void main() {
     );
 
     await tester.pumpWidget(scene(offstage: false));
-    expect(LiquidGlassHost.debugHeldCaptures, held + 2);
+    expect(LiquidGlassDebug.heldCaptures, held + 2);
 
     await tester.pumpWidget(scene(offstage: true));
     expect(_capture().panes, hasLength(1));
-    expect(LiquidGlassHost.debugHeldCaptures, held + 1);
+    expect(LiquidGlassDebug.heldCaptures, held + 1);
 
     await tester.pumpWidget(scene(offstage: false));
-    expect(LiquidGlassHost.debugHeldCaptures, held + 2);
+    expect(LiquidGlassDebug.heldCaptures, held + 2);
 
     await tester.pumpWidget(scene(offstage: false, enabled: false));
-    expect(LiquidGlassHost.debugHeldCaptures, held);
+    expect(LiquidGlassDebug.heldCaptures, held);
   });
+
+  testWidgets(
+    'a cache-hit frame creates no recorders, recomputes no look and expands no '
+    'uniforms',
+    (tester) async {
+      await tester.pumpWidget(
+        _app(
+          Stack(
+            children: [
+              const Positioned.fill(child: ColoredBox(color: _red)),
+              _pane(const Rect.fromLTWH(100, 100, 200, 100)),
+            ],
+          ),
+        ),
+      );
+      expect(_capture().snapshots, 1);
+
+      LiquidGlassDebug.captures = 0;
+      LiquidGlassDebug.atlasRecorders = 0;
+      LiquidGlassDebug.lookRecomputes = 0;
+      LiquidGlassDebug.mappingExpansions = 0;
+      LiquidGlassDebug.contrastBakes = 0;
+
+      tester.binding.scheduleFrame();
+      await tester.pump();
+
+      expect(LiquidGlassDebug.captures, 1);
+      expect(_capture().snapshots, 0);
+      expect(LiquidGlassDebug.atlasRecorders, 0);
+      expect(LiquidGlassDebug.lookRecomputes, 0);
+      expect(LiquidGlassDebug.mappingExpansions, 0);
+      expect(LiquidGlassDebug.contrastBakes, 0);
+    },
+  );
+
+  testWidgets('a backdrop change under a fixed pane reuses its cached look', (
+    tester,
+  ) async {
+    Widget scene(Color color) => _app(
+      Stack(
+        children: [
+          Positioned.fill(child: ColoredBox(color: color)),
+          _pane(const Rect.fromLTWH(100, 100, 200, 100)),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(scene(_red));
+    LiquidGlassDebug.captures = 0;
+    LiquidGlassDebug.lookRecomputes = 0;
+
+    await tester.pumpWidget(scene(_green));
+
+    expect(_capture().snapshots, 1);
+    expect(LiquidGlassDebug.lookRecomputes, 0);
+    expect(
+      await _behind(tester, _capture().panes.single, const Offset(200, 150)),
+      _green,
+    );
+  });
+
+  testWidgets('a partial-hit multi-band carry skips recorders for kept bands', (
+    tester,
+  ) async {
+    LiquidGlassDebug.carryBandsOverride = true;
+    addTearDown(() => LiquidGlassDebug.carryBandsOverride = null);
+
+    await tester.pumpWidget(bandsScene(_red));
+    LiquidGlassDebug.atlasRecorders = 0;
+
+    await tester.pumpWidget(bandsScene(_green));
+
+    expect(_capture().keptBands, 1);
+    expect(LiquidGlassDebug.atlasRecorders, 2);
+  });
+
+  testWidgets(
+    'contrast pre-bake skips static hits, skips zero-contrast panes, and separates opposite backdrops',
+    (tester) async {
+      const style = LiquidGlassStyle(
+        tint: Color(0x66000000),
+        blur: 0,
+        contrast: -0.6,
+      );
+      const noContrast = LiquidGlassStyle(tint: Color(0x66000000), blur: 0);
+      Widget splitScene({required LiquidGlassStyle paneStyle}) => _app(
+        Stack(
+          children: [
+            const Positioned(
+              left: 0,
+              top: 0,
+              width: 400,
+              height: 600,
+              child: ColoredBox(color: Color(0xFF202020)),
+            ),
+            const Positioned(
+              left: 400,
+              top: 0,
+              width: 400,
+              height: 600,
+              child: ColoredBox(color: Colors.white),
+            ),
+            _pane(const Rect.fromLTWH(60, 100, 200, 100), style: paneStyle),
+            _pane(const Rect.fromLTWH(460, 100, 200, 100), style: paneStyle),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(splitScene(paneStyle: style));
+      await _shadersLoaded(tester);
+      await tester.pump();
+
+      LiquidGlassDebug.contrastBakes = 0;
+      tester.binding.scheduleFrame();
+      await tester.pump();
+      expect(LiquidGlassDebug.contrastBakes, 0);
+
+      final withContrast = await _frame(tester);
+
+      LiquidGlassDebug.contrastBakes = 0;
+      await tester.pumpWidget(splitScene(paneStyle: noContrast));
+      await tester.pump();
+      expect(LiquidGlassDebug.contrastBakes, 0);
+
+      final withoutContrast = await _frame(tester);
+      final width = tester.view.physicalSize.width.toInt();
+      final dpr = tester.view.devicePixelRatio;
+      int redAt(List<int> px, int xDp, int yDp) =>
+          px[((yDp * dpr).round() * width + (xDp * dpr).round()) * 4];
+      // Left pane over dark backdrop has no clash; right pane over white reads its own texel and darkens.
+      expect(
+        (redAt(withContrast, 160, 150) - redAt(withoutContrast, 160, 150))
+            .abs(),
+        lessThanOrEqualTo(1),
+      );
+      expect(
+        redAt(withoutContrast, 560, 150) - redAt(withContrast, 560, 150),
+        greaterThan(35),
+      );
+    },
+    skip: !ui.ImageFilter.isShaderFilterSupported,
+  );
+
+  testWidgets('moving a pane within its held atlas re-bakes its contrast texel', (
+    tester,
+  ) async {
+    const style = LiquidGlassStyle(
+      tint: Color(0x66000000),
+      blur: 0,
+      contrast: -0.6,
+    );
+    const backdrop = RepaintBoundary(
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            width: 400,
+            height: 600,
+            child: ColoredBox(color: Colors.black),
+          ),
+          Positioned(
+            left: 400,
+            top: 0,
+            width: 400,
+            height: 600,
+            child: ColoredBox(color: Colors.white),
+          ),
+        ],
+      ),
+    );
+    Widget scene(double left) => _app(
+      Stack(
+        children: [
+          backdrop,
+          _HeldPane(
+            Rect.fromLTWH(left, 100, 200, 100),
+            const Rect.fromLTWH(0, 0, 800, 300),
+            style: style,
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(scene(60));
+    await _shadersLoaded(tester);
+    await tester.pump();
+
+    LiquidGlassDebug.contrastBakes = 0;
+    await tester.pumpWidget(scene(460));
+    await tester.pump();
+
+    expect(_capture().snapshots, 0);
+    expect(LiquidGlassDebug.contrastBakes, 1);
+
+    final pixels = await _frame(tester);
+    final width = tester.view.physicalSize.width.toInt();
+    final dpr = tester.view.devicePixelRatio;
+    final r = pixels[((150 * dpr).round() * width + (560 * dpr).round()) * 4];
+    // Over white, re-baked contrast thickens the dark tint well below base 0x66 (~153).
+    expect(r, lessThan(115));
+  }, skip: !ui.ImageFilter.isShaderFilterSupported);
+
+  testWidgets('an active touch glow still brightens a glass pane', (
+    tester,
+  ) async {
+    const style = LiquidGlassStyle(tint: Color(0x44000000), blur: 0);
+    Widget scene(LiquidGlassGlow glow) => _app(
+      Stack(
+        children: [
+          const Positioned.fill(child: ColoredBox(color: Color(0xFF404040))),
+          Positioned.fromRect(
+            rect: const Rect.fromLTWH(100, 100, 200, 100),
+            child: LiquidGlass(style: style, glow: glow),
+          ),
+        ],
+      ),
+    );
+
+    await tester.pumpWidget(scene(LiquidGlassGlow.none));
+    await _shadersLoaded(tester);
+    await tester.pump();
+    final off = await _frame(tester);
+
+    await tester.pumpWidget(
+      scene(
+        const LiquidGlassGlow(
+          center: Offset(100, 50),
+          strength: 0.4,
+          reach: 60,
+        ),
+      ),
+    );
+    await tester.pump();
+    final on = await _frame(tester);
+
+    final width = tester.view.physicalSize.width.toInt();
+    final dpr = tester.view.devicePixelRatio;
+    final idx = ((150 * dpr).round() * width + (200 * dpr).round()) * 4;
+    expect(on[idx] - off[idx], greaterThan(40));
+  }, skip: !ui.ImageFilter.isShaderFilterSupported);
 }

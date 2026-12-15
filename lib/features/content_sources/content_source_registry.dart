@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../../core/collection_groups.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 import '../key_cache/key_cache_service.dart';
@@ -52,9 +53,8 @@ class ContentSourceRegistry extends ChangeNotifier {
         lastUpdated: value.lastUpdated,
         configurationComplete:
             value.addressMode == KeySubscriptionAddressMode.script
-            ? RegExp(
-                r'\bfunction\s+download\s*\(',
-              ).hasMatch(value.dynamicScript)
+            ? RegExp(r'\bfunction\s+download\s*\(')
+                  .hasMatch(value.dynamicScript)
             : value.depotKeysUrl.isNotEmpty && value.tokenKeysUrl.isNotEmpty,
         lastTestSucceeded: _tests['subscription:${value.id}']?.success,
         lastTestMessage: _tests['subscription:${value.id}']?.message,
@@ -218,6 +218,11 @@ class ContentSourceRegistry extends ChangeNotifier {
     _tests.remove(id);
     _updated.remove(id);
     notifyListeners();
+    final scope = GroupScope.contentSources;
+    final groups = settings.groups(scope);
+    if (groups.names.any((name) => groups.contains(name, id))) {
+      await settings.updateGroups(scope, (groups) => groups.removeItem(id));
+    }
   }
 
   Future<ContentSourcePayload> fetch(

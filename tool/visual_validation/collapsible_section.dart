@@ -440,13 +440,8 @@ Widget _app() => TestApp(
 Future<void> _taskScenario(String prefix, {bool fullSequence = false}) async {
   _fixture.value = _Fixture.empty;
   await _settle(150);
-  unawaited(
-    ui.showModalSideSheet<void>(
-      context: _hostKey.currentContext!,
-      builder: (_) => TaskPanel(tasks: _tasks),
-    ),
-  );
-  await _settle();
+  unawaited(showTaskPanel(context: _hostKey.currentContext!, tasks: _tasks));
+  await _settle(450);
   Element section() => _ofType<flapp.CollapsibleSection>();
   Element card() => _ancestor<ui.Card>(section());
   Element footer() => _ancestor<ui.Card>(_text(_followingTask));

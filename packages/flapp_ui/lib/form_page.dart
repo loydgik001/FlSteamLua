@@ -35,6 +35,7 @@ class FormPage extends StatelessWidget {
     this.onCancel,
     this.onBack,
     this.showActions = true,
+    this.sectioned = true,
   });
 
   final String title;
@@ -46,6 +47,9 @@ class FormPage extends StatelessWidget {
   final VoidCallback? onCancel;
   final VoidCallback? onBack;
   final bool showActions;
+
+  /// The first content section supplies its own leading gap.
+  final bool sectioned;
   final String? saveLabel;
   final List<Widget> children;
 
@@ -99,7 +103,9 @@ class FormPage extends StatelessWidget {
           padding: Scrollbar.pageContentPadding(
             context,
             horizontal: context.listInsets.margin,
-            top: context.sectionsTopPadding,
+            top: sectioned && error == null
+                ? context.sectionsTopPadding
+                : context.contentTopPadding,
             bottom: 20 + context.bottomInset,
           ),
           children: [

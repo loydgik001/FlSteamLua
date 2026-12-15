@@ -6,8 +6,10 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 import 'dart:io';
 
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/collection_groups.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
+import 'package:fl_steam_lua/features/content_sources/content_source_authorization_form.dart';
 import 'package:fl_steam_lua/features/content_sources/content_source_registry.dart';
 import 'package:fl_steam_lua/features/content_sources/content_sources_page.dart';
 import 'package:fl_steam_lua/features/content_sources/script_source_editor_page.dart';
@@ -34,7 +36,13 @@ class _FixtureRunner implements ManifestScriptRunner {
     TaskContext? task,
   }) async {
     if (function == 'authorization') {
-      return <String, dynamic>{'authorized': false};
+      return <String, dynamic>{
+        'authorized': false,
+        if ((environment['input'] as Map?)?['refresh'] == true) ...{
+          'link': 'https://lua.tools',
+          'inputType': 'cookie',
+        },
+      };
     }
     throw UnsupportedError('Unexpected script invocation: $function');
   }
@@ -85,11 +93,16 @@ class _ScriptRegistry extends _Registry {
     required super.manifests,
     required super.keyCache,
     required super.settings,
+    this.sourceId,
   });
+
+  final String? sourceId;
 
   @override
   List<ContentSourceDefinition> get sources {
-    final definition = manifests.sources.first;
+    final definition = sourceId == null
+        ? manifests.sources.first
+        : manifests.sources.singleWhere((source) => source.id == sourceId);
     return [
       ContentSourceDefinition(
         id: 'script:${definition.id}',
@@ -292,6 +305,66 @@ void main() {
     },
   );
 
+  testWidgets('source context menu adds and removes group membership', (
+    tester,
+  ) async {
+    await mount(tester);
+    final labels = tester.element(find.byType(ContentSourcesPage)).l10n;
+    final card = find.byKey(
+      const ValueKey('content-source-subscription:first'),
+    );
+    List<ui.PopupMenuItem> groupItems() {
+      final region = find.ancestor(
+        of: card,
+        matching: find.byType(ui.ContextMenuRegion),
+      );
+      final menu = tester.widget<ui.ContextMenuRegion>(region);
+      return menu.menuBuilder!(tester.element(region))
+          .where((item) => item.label == labels.addToGroup)
+          .toList();
+    }
+
+    expect(groupItems(), isEmpty);
+    await tester.runAsync(
+      () => settings.updateGroups(
+        GroupScope.contentSources,
+        (groups) => groups.create('Local test'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Manifest Two'), findsOneWidget);
+    Future<void> toggle() async {
+      await tester.runAsync(() async {
+        groupItems().single.subItems.single.onPressed!();
+        await settings.flush();
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await toggle();
+    await tester.tap(find.text('Local test'));
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    expect(find.text('Manifest Two'), findsNothing);
+    expect(groupItems().single.subItems.single.checked, isTrue);
+    await toggle();
+    expect(card, findsNothing);
+    expect(find.text(labels.emptyGroup), findsOneWidget);
+    await tester.runAsync(
+      () => settings.updateGroups(
+        GroupScope.contentSources,
+        (groups) => groups.delete('Local test'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(card, findsOneWidget);
+    expect(find.text('Manifest Two'), findsOneWidget);
+    expect(find.text('Local test'), findsNothing);
+    expect(groupItems(), isEmpty);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('script card click opens source configuration', (tester) async {
     await tester.runAsync(manifests.initialize);
     final definition = manifests.sources.first;
@@ -314,6 +387,77 @@ void main() {
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'LuaTools keeps provider settings while opening Cookie authorization',
+    (tester) async {
+      await tester.runAsync(manifests.initialize);
+      final scriptRegistry = _ScriptRegistry(
+        manifests: manifests,
+        keyCache: keys,
+        settings: settings,
+        sourceId: 'luatools',
+      );
+      addTearDown(scriptRegistry.dispose);
+      await mount(tester, registryOverride: scriptRegistry);
+      await tester.tap(
+        find.byKey(const ValueKey('content-source-script:luatools')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ScriptSourceEditor), findsOneWidget);
+      final provider = find.byType(flapp.FormRowSelect<String>);
+      expect(
+        tester.widget<flapp.FormRowSelect<String>>(provider).value,
+        'Luie',
+      );
+      tester.widget<flapp.FormRowSelect<String>>(provider).onChanged!('Ryuu');
+      await tester.pump();
+      final gameName = find.descendant(
+        of: find.byType(ScriptSourceEditor),
+        matching: find.byType(ui.TextFormField),
+      );
+      await tester.enterText(gameName, 'Fixture Game');
+      await tester.tap(
+        find.byKey(const ValueKey('script-source-authorization')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ContentSourceAuthorizationForm), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('source-verification-qr')),
+        findsNothing,
+      );
+      expect(find.text('Open authorization website'), findsOneWidget);
+      final cookie = find.descendant(
+        of: find.byKey(const ValueKey('source-authorization-cookie')),
+        matching: find.byType(ui.TextFormField),
+      );
+      await tester.enterText(cookie, 'sb-db-auth-token=fixture-cookie');
+      final cookieField = find.descendant(
+        of: cookie,
+        matching: find.byType(ui.TextField),
+      );
+      expect(tester.widget<ui.TextField>(cookieField).obscureText, isTrue);
+      Navigator.of(tester.element(find.byType(ContentSourceAuthorizationForm)))
+          .pop();
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ContentSourceAuthorizationForm), findsNothing);
+      expect(
+        tester.widget<flapp.FormRowSelect<String>>(provider).value,
+        'Ryuu',
+      );
+      expect(
+        tester.widget<ui.TextFormField>(gameName).controller!.text,
+        'Fixture Game',
+      );
+      expect(manifests.authorizationFor('luatools')!.authorized, isFalse);
+      Navigator.of(tester.element(find.byType(ScriptSourceEditor))).pop();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets(
     'script editor keeps save at the trailing edge and tools in overflow',

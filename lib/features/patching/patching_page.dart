@@ -403,10 +403,11 @@ class _PatchPageState extends State<_PatchPage> {
     String label,
     Future<void> Function(TaskContext task) action, {
     int? appId,
+    TaskActivity? activity,
   }) async {
     setState(() => _busy = true);
     try {
-      await widget.tasks.run(label, action, appId: appId);
+      await widget.tasks.run(label, action, appId: appId, activity: activity);
     } catch (error) {
       if (mounted) {
         if (error is PatchRecoveryRequiredException && _target != null) {
@@ -438,16 +439,26 @@ class _PatchPageState extends State<_PatchPage> {
 
   Future<void> _downloadPatch(GamePatchOption option) async {
     final game = _game!;
-    await _run(context.l10n.downloadPatch, (task) async {
-      await widget.library.downloadPatch(game.appId, option, context: task);
-    }, appId: game.appId);
+    await _run(
+      context.l10n.downloadPatch,
+      (task) async {
+        await widget.library.downloadPatch(game.appId, option, context: task);
+      },
+      appId: game.appId,
+      activity: TaskActivity.download,
+    );
   }
 
   Future<void> _downloadScript(GamePatchConfigurationScript script) async {
     final game = _game!;
-    await _run(context.l10n.downloadPatch, (task) async {
-      await widget.library.downloadScript(game.appId, script, context: task);
-    }, appId: game.appId);
+    await _run(
+      context.l10n.downloadPatch,
+      (task) async {
+        await widget.library.downloadScript(game.appId, script, context: task);
+      },
+      appId: game.appId,
+      activity: TaskActivity.download,
+    );
   }
 
   Future<void> _downloadOnlineFix(
@@ -456,15 +467,20 @@ class _PatchPageState extends State<_PatchPage> {
     String referer,
   ) async {
     final appId = _game?.appId;
-    await _run(context.l10n.downloadOnlineFix, (task) async {
-      await widget.library.downloadOnlineFix(
-        detail,
-        file,
-        referer,
-        appId: appId,
-        context: task,
-      );
-    }, appId: appId);
+    await _run(
+      context.l10n.downloadOnlineFix,
+      (task) async {
+        await widget.library.downloadOnlineFix(
+          detail,
+          file,
+          referer,
+          appId: appId,
+          context: task,
+        );
+      },
+      appId: appId,
+      activity: TaskActivity.download,
+    );
   }
 
   Future<void> _installOnlineFix(
@@ -482,15 +498,20 @@ class _PatchPageState extends State<_PatchPage> {
           );
     if (game == null || !mounted) return;
     GamePatchDownloadRecord? received;
-    await _run(context.l10n.downloadOnlineFix, (task) async {
-      received = await widget.library.downloadOnlineFix(
-        detail,
-        file,
-        referer,
-        appId: game.appId,
-        context: task,
-      );
-    }, appId: game.appId);
+    await _run(
+      context.l10n.downloadOnlineFix,
+      (task) async {
+        received = await widget.library.downloadOnlineFix(
+          detail,
+          file,
+          referer,
+          appId: game.appId,
+          context: task,
+        );
+      },
+      appId: game.appId,
+      activity: TaskActivity.download,
+    );
     if (received != null && mounted) {
       await _install(received!, quick: true, installGame: game);
     }
@@ -1006,7 +1027,10 @@ class _PatchPageState extends State<_PatchPage> {
             : Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: ui.segmentedControlOverhangY,
+                    ),
                     child: ui.SegmentedControl<PatchAcquisitionSource>(
                       segments: [
                         (PatchAcquisitionSource.catalog, texts.launchPatches),

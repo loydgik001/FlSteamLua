@@ -79,16 +79,15 @@ class _DashboardPageState extends State<DashboardPage> {
     if (widget.onShowTasks case final open?) {
       open();
     } else {
-      ui.showModalSideSheet<void>(
+      showTaskPanel(
         context: context,
-        builder: (_) => TaskPanel(
-          tasks: services.tasks,
-          onCancelTask: (task) => showAction(context, () async {
-            if (task.actionId case final actionId?) {
-              await services.lanTransfer.cancelTask(actionId);
-            }
-          }),
-        ),
+        sidebar: services.settings.taskPanelStyle == 'sidebar',
+        tasks: services.tasks,
+        onCancelTask: (task) => showAction(context, () async {
+          if (task.actionId case final actionId?) {
+            await services.lanTransfer.cancelTask(actionId);
+          }
+        }),
       );
     }
   }
@@ -1291,10 +1290,15 @@ class _DashboardContent {
             style: flapp.DashboardText.rowTitle(context),
           ),
           if (task != null) ...[
-            ui.LinearProgressIndicator(
-              key: const ValueKey('dashboard-task-progress'),
-              value: task.progress,
-            ),
+            if (task.progress case final progress?)
+              flapp.WavyProgressIndicator(
+                key: const ValueKey('dashboard-task-progress'),
+                value: progress,
+              )
+            else
+              const ui.LinearProgressIndicator(
+                key: ValueKey('dashboard-task-progress'),
+              ),
             Text(
               task.cancellationRequested
                   ? context.l10n.cancelling2

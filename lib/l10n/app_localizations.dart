@@ -492,6 +492,144 @@ abstract class AppLocalizations {
   /// **'HH:mm:ss'**
   String get achievementTimeFormat;
 
+  /// No description provided for @customGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get customGroups;
+
+  /// No description provided for @createGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'New group'**
+  String get createGroup;
+
+  /// No description provided for @groupName.
+  ///
+  /// In en, this message translates to:
+  /// **'Group name'**
+  String get groupName;
+
+  /// No description provided for @groupNameTaken.
+  ///
+  /// In en, this message translates to:
+  /// **'This group name is already in use.'**
+  String get groupNameTaken;
+
+  /// No description provided for @addToGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to group'**
+  String get addToGroup;
+
+  /// No description provided for @removeFromGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from group'**
+  String get removeFromGroup;
+
+  /// No description provided for @renameGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename group'**
+  String get renameGroup;
+
+  /// No description provided for @deleteGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete group'**
+  String get deleteGroup;
+
+  /// No description provided for @deleteGroupConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the group “{name}”?'**
+  String deleteGroupConfirm(String name);
+
+  /// No description provided for @likedGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get likedGroup;
+
+  /// No description provided for @emptyGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'This group is empty'**
+  String get emptyGroup;
+
+  /// No description provided for @logFilterCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{label} {count}'**
+  String logFilterCount(String label, int count);
+
+  /// No description provided for @liveActivities.
+  ///
+  /// In en, this message translates to:
+  /// **'Live Activities'**
+  String get liveActivities;
+
+  /// No description provided for @taskPanelStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Task center style'**
+  String get taskPanelStyle;
+
+  /// No description provided for @modalBackdrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Modal backdrop'**
+  String get modalBackdrop;
+
+  /// No description provided for @modalBackdropBlurDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Blur the content behind the task center, Live Activities and dialogs.'**
+  String get modalBackdropBlurDescription;
+
+  /// No description provided for @stackedCards.
+  ///
+  /// In en, this message translates to:
+  /// **'Stacked cards'**
+  String get stackedCards;
+
+  /// No description provided for @taskSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get taskSidebar;
+
+  /// No description provided for @expandedActivityCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Expanded in the title bar'**
+  String get expandedActivityCount;
+
+  /// No description provided for @liveActivityPosition.
+  ///
+  /// In en, this message translates to:
+  /// **'{position} of {count}'**
+  String liveActivityPosition(int position, int count);
+
+  /// No description provided for @activityProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String activityProgress(int value);
+
+  /// No description provided for @steamActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam is running'**
+  String get steamActive;
+
+  /// No description provided for @steamInactive.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam is not running'**
+  String get steamInactive;
+
   /// No description provided for @captionStatusChecking.
   ///
   /// In en, this message translates to:
@@ -13932,6 +14070,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Enter or paste the API key'**
   String get sourceApiKeyHint;
+
+  /// No description provided for @sourceCookieLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cookie'**
+  String get sourceCookieLabel;
+
+  /// No description provided for @sourceCookieHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter or paste the website\'s complete Cookie header'**
+  String get sourceCookieHint;
 
   /// No description provided for @sourceOpenAuthorizationWebsite.
   ///

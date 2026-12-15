@@ -1839,6 +1839,7 @@ class _AddDeviceSheetState extends State<_AddDeviceSheet> {
   @override
   Widget build(BuildContext context) => flapp.FormPage(
     title: context.l10n.lanAddDevice,
+    sectioned: false,
     onSave: _save,
     saving: _saving,
     error: _error,

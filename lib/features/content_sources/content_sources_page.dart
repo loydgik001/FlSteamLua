@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 
+import '../../app/presentation/collection_groups.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 
@@ -23,6 +24,7 @@ import '../editor/editor_development_guide.dart';
 import '../manifests/manifest_source_service.dart';
 import '../manifests/manifest_script_parser.dart';
 import 'content_source_registry.dart';
+import 'content_source_authorization.dart';
 import 'content_source_authorization_form.dart';
 import 'script_source_editor_page.dart';
 
@@ -57,7 +59,13 @@ class ContentSourcesPage extends StatefulWidget {
   State<ContentSourcesPage> createState() => _ContentSourcesPageState();
 }
 
-class _ContentSourcesPageState extends State<ContentSourcesPage> {
+class _ContentSourcesPageState extends State<ContentSourcesPage>
+    with GroupedPage<ContentSourcesPage> {
+  @override
+  GroupScope get groupScope => GroupScope.contentSources;
+  @override
+  SettingsStore get groupSettings => widget.registry.settings;
+
   String _filter = 'all';
   String _density = 'standard';
   String _search = '';
@@ -97,7 +105,14 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
     final authorization = source == null
         ? null
         : widget.registry.authorizationFor(source.id);
-    if (authorization != null) {
+    final script = source != null && source.kind == ContentSourceKind.script
+        ? widget.registry.manifests.sources
+              .where((definition) => definition.id == _scriptId(source))
+              .firstOrNull
+        : null;
+    if (authorization != null &&
+        (script == null ||
+            script.parameters.every((parameter) => parameter.isAppId))) {
       await ui.showFormSheet<void>(
         context: context,
         builder: (_) => ContentSourceAuthorizationForm(
@@ -137,9 +152,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
       }
     } else if (source.kind == ContentSourceKind.script) {
       final id = source.id.substring('script:'.length);
-      final definition = widget.registry.manifests.sources
-          .where((definition) => definition.id == id)
-          .firstOrNull;
+      final definition = script;
       if (definition == null) {
         if (mounted) {
           appui.showAppError(
@@ -154,6 +167,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
         builder: (_) => ScriptSourceEditor(
           service: widget.registry.manifests,
           source: definition,
+          authorization: authorization,
         ),
       );
       await _run(() => widget.registry.initialize());
@@ -257,6 +271,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
   }
 
   List<ui.PopupMenuItem> _actions(ContentSourceDefinition source) => [
+    ?membershipItem(source.id),
     if (source.kind == ContentSourceKind.script) ...[
       ui.PopupMenuItem(
         glyph: flapp.AppGlyphs.code,
@@ -347,6 +362,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
     ContentCapability.manifestRequestCodes => context.l10n.manifestRequestCodes,
   };
   bool _matches(ContentSourceDefinition source) {
+    if (!matchesGroup(source.id)) return false;
     final query = _search.trim().toLowerCase();
     final matchesSearch =
         query.isEmpty ||
@@ -410,8 +426,14 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => flapp.AppScaffold(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.registry,
+    builder: (_, _) => _page(),
+  );
+
+  Widget _page() => flapp.AppScaffold(
     title: context.l10n.contentSources,
+    bottom: groupHeader(),
     isLoading: _busy,
     searchState: _searchState,
     trailingAction: ui.PopupAnchor(
@@ -436,6 +458,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
               label: context.l10n.importLocalContent,
               onPressed: widget.onImportLocal,
             ),
+          createGroupItem,
         ],
       ),
     ),
@@ -497,9 +520,8 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
         ),
       ],
     ],
-    body: ListenableBuilder(
-      listenable: widget.registry,
-      builder: (context, _) {
+    body: Builder(
+      builder: (context) {
         final sources = widget.registry.sources.where(_matches).toList();
         final padding = switch (_density) {
           'comfortable' => 18.0,
@@ -516,7 +538,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
           'compact' => 1,
           _ => 2,
         };
-        final topPadding = flapp.pageContentTopInset;
+        final topPadding = context.contentTopPadding;
         final sidePadding = _density == 'compact' ? 16.0 : 20.0;
         return Column(
           children: [
@@ -525,16 +547,20 @@ class _ContentSourcesPageState extends State<ContentSourcesPage> {
                 isEmpty: sources.isEmpty,
                 isSearching: _search.trim().isNotEmpty || _filter != 'all',
                 nullStatus: ui.NullStatus(
-                  label: context.l10n.noContentSources,
+                  label: groupSelected
+                      ? context.l10n.emptyGroup
+                      : context.l10n.noContentSources,
                   illustration: flapp.AppIllustration.data,
-                  action: FilledButton.icon(
-                    onPressed: _busy ? null : _edit,
-                    icon: const ui.GlyphIcon(
-                      flapp.AppGlyphs.addCircle,
-                      size: 18,
-                    ),
-                    label: Text(context.l10n.addContentSource),
-                  ),
+                  action: groupSelected
+                      ? null
+                      : FilledButton.icon(
+                          onPressed: _busy ? null : _edit,
+                          icon: const ui.GlyphIcon(
+                            flapp.AppGlyphs.addCircle,
+                            size: 18,
+                          ),
+                          label: Text(context.l10n.addContentSource),
+                        ),
                 ),
                 searchStatus: ui.NullStatus(
                   label: context.l10n.noSearchResults,
@@ -856,7 +882,10 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
           children: [
             ui.ListHeader(title: context.l10n.addressSourceMode),
             Padding(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: ui.segmentedControlOverhangY,
+              ),
               child: ui.SegmentedControl<KeySubscriptionAddressMode>(
                 value: _mode,
                 segments: [
@@ -1155,9 +1184,11 @@ class ScriptSourceEditor extends StatefulWidget {
     super.key,
     required this.service,
     required this.source,
+    this.authorization,
   });
   final ManifestSourceService service;
   final ManifestSourceDefinition source;
+  final ContentSourceAuthorization? authorization;
   @override
   State<ScriptSourceEditor> createState() => _ScriptSourceEditorState();
 }
@@ -1256,6 +1287,7 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
       'fileType' => [('lua', 'Lua'), ('zip', context.l10n.sourceArchiveOutput)],
       'source' when widget.source.id == 'luatools' => [
         for (final value in [
+          'Luie',
           'Ryuu',
           'Sushi',
           'Skyflare',
@@ -1275,6 +1307,44 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
     error: _error,
     saving: _busy,
     children: [
+      if (widget.authorization case final authorization?)
+        ListenableBuilder(
+          listenable: authorization,
+          builder: (context, _) => ui.generateSection(
+            items: [
+              ui.DecorationListItem(
+                key: const ValueKey('script-source-authorization'),
+                leading: ui.GlyphIcon(
+                  authorization.authorized
+                      ? flapp.AppGlyphs.checkCircle
+                      : flapp.AppGlyphs.key,
+                ),
+                title: Text(
+                  authorization.authorized
+                      ? context.l10n.sourceAuthorized
+                      : context.l10n.sourceAuthorizationRequired,
+                ),
+                subtitle: authorization.expiresAt == null
+                    ? null
+                    : Text(
+                        context.l10n.sourceAuthorizationExpiresAt(
+                          DateFormat('yyyy-MM-dd HH:mm')
+                              .format(authorization.expiresAt!.toLocal()),
+                        ),
+                      ),
+                onPressed: _busy
+                    ? null
+                    : () => ui.showFormSheet<void>(
+                        context: context,
+                        builder: (_) => ContentSourceAuthorizationForm(
+                          name: widget.source.name,
+                          authorization: authorization,
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
       if (widget.source.homepage.isNotEmpty)
         ui.generateSection(
           items: [

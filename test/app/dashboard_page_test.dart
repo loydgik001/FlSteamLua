@@ -680,7 +680,7 @@ void main() {
       await tester.ensureVisible(cancel);
       expect(
         tester
-            .widget<ui.LinearProgressIndicator>(
+            .widget<flapp.WavyProgressIndicator>(
               find.byKey(const ValueKey('dashboard-task-progress')),
             )
             .value,

@@ -70,6 +70,7 @@ class ManifestSourceService extends ChangeNotifier {
       'trionine',
       'steamtoolsapp',
       'maniluahub',
+      'steammanifestcache',
     ]) {
       final script = await _loadAsset('assets/manifest_sources/$name.js');
       final definition = ManifestScriptParser.parse(script, builtIn: true);
@@ -221,9 +222,8 @@ class ManifestSourceService extends ChangeNotifier {
     await paths.directory('data').create(recursive: true);
     final temp = File(paths.file('data/manifest-sources.json.tmp'));
     await temp.writeAsString(
-      const JsonEncoder.withIndent(
-        '  ',
-      ).convert({'version': 2, 'sources': data}),
+      const JsonEncoder.withIndent('  ')
+          .convert({'version': 2, 'sources': data}),
       flush: true,
     );
     await temp.rename(paths.file('data/manifest-sources.json'));
@@ -578,9 +578,8 @@ class ManifestSourceService extends ChangeNotifier {
       throw const FormatException('A source with this ID already exists');
     }
     await scriptDirectory.create(recursive: true);
-    await File(
-      p.join(scriptDirectory.path, '${definition.id}.js'),
-    ).writeAsString(script, flush: true);
+    await File(p.join(scriptDirectory.path, '${definition.id}.js'))
+        .writeAsString(script, flush: true);
     _sources[definition.id] = definition;
     notifyListeners();
   }

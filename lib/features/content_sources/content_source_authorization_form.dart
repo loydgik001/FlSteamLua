@@ -76,12 +76,11 @@ class _ContentSourceAuthorizationFormState
       return;
     }
     if (_code.text.trim().isEmpty) {
-      appui.showAppFeedback(
-        context,
-        verification?.inputType == 'apiKey'
-            ? context.l10n.sourceApiKeyHint
-            : context.l10n.sourceEnterVerificationCode,
-      );
+      appui.showAppFeedback(context, switch (verification?.inputType) {
+        'apiKey' => context.l10n.sourceApiKeyHint,
+        'cookie' => context.l10n.sourceCookieHint,
+        _ => context.l10n.sourceEnterVerificationCode,
+      });
       return;
     }
     setState(() => _authorizing = true);
@@ -182,6 +181,8 @@ class _ContentSourceAuthorizationFormState
     final verification = _verification;
     final browser = verification?.browser != null;
     final apiKey = verification?.inputType == 'apiKey';
+    final cookie = verification?.inputType == 'cookie';
+    final secret = apiKey || cookie;
     final busy = _authorizing || _loading;
     final form = flapp.FormPage(
       title: widget.name,
@@ -196,7 +197,7 @@ class _ContentSourceAuthorizationFormState
       actions: [
         flapp.FormPageAction(
           glyph: flapp.AppGlyphs.refresh,
-          tooltip: browser || apiKey
+          tooltip: browser || secret
               ? texts.refresh
               : texts.sourceRefreshVerification,
           onPressed: busy ? null : _load,
@@ -254,7 +255,7 @@ class _ContentSourceAuthorizationFormState
               ],
             ),
         ] else if (verification != null) ...[
-          if (!apiKey)
+          if (!secret)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Center(
@@ -267,7 +268,9 @@ class _ContentSourceAuthorizationFormState
             ),
           ui.ListFooter(
             text: verification.description.isEmpty
-                ? apiKey
+                ? cookie
+                      ? texts.sourceCookieHint
+                      : apiKey
                       ? texts.sourceApiKeyHint
                       : texts.sourceVerificationHint
                 : verification.description,
@@ -277,7 +280,7 @@ class _ContentSourceAuthorizationFormState
               ui.DecorationListItem(
                 leading: const ui.GlyphIcon(flapp.AppGlyphs.openExternal),
                 title: Text(
-                  apiKey
+                  secret
                       ? texts.sourceOpenAuthorizationWebsite
                       : texts.sourceOpenVerification,
                 ),
@@ -288,14 +291,22 @@ class _ContentSourceAuthorizationFormState
           ui.generateSection(
             items: [
               flapp.FormRow(
-                title: apiKey
+                title: cookie
+                    ? texts.sourceCookieLabel
+                    : apiKey
                     ? texts.sourceApiKey
                     : texts.sourceVerificationCode,
-                trailing: apiKey
+                trailing: secret
                     ? flapp.FormRowSecretTextField(
-                        key: const ValueKey('source-authorization-api-key'),
+                        key: ValueKey(
+                          cookie
+                              ? 'source-authorization-cookie'
+                              : 'source-authorization-api-key',
+                        ),
                         controller: _code,
-                        hintText: texts.sourceApiKeyHint,
+                        hintText: cookie
+                            ? texts.sourceCookieHint
+                            : texts.sourceApiKeyHint,
                         enabled: !busy,
                         onChanged: (_) => setState(() {}),
                         onFieldSubmitted: (_) {

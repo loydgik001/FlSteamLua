@@ -6,7 +6,7 @@ FlSteamLua 的界面、Steam 功能、协议与外部工具使用不同来源。
 
 ## 界面与字体
 
-[FlClash](https://github.com/concord-net/FlClash) 是界面参考，固定在 `deba70d80d2af509171f9c6465de9d14719f0399`；其 Prism UI submodule 固定在 `cae9a43572bddb9b20b9350ef7fde3f434a758c7`。完整 Prism 包位于 `packages/prism_ui`，应用扩展位于 `packages/flapp_ui`。来源映射与必要本地差异集中记录在[组件适配](UPSTREAM_COMPONENTS.md)，依赖职责见 [UI 架构](UI_ARCHITECTURE.md)。
+[FlClash](https://github.com/concord-net/FlClash) 是界面参考。完整 Prism 包以 FlClash v0.9.5 的子模块为基线，分段控件及玻璃渲染同步自 v0.9.6。通用组件位于 `packages/prism_ui`，应用扩展位于 `packages/flapp_ui`。各组件的固定修订和本地差异见[组件适配](UPSTREAM_COMPONENTS.md)，依赖职责见 [UI 架构](UI_ARCHITECTURE.md)。
 
 改编文件保留 GPL-3.0 原始声明。FlClash 的代理、VPN 和后端业务不属于 FlSteamLua。JetBrains Mono 和 Twemoji Mozilla 字体保持原文件，许可位于 `assets/fonts/JetBrainsMono-OFL.txt` 与 `Twemoji-Mozilla-LICENSE.md`，并在应用许可页登记。
 

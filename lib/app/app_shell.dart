@@ -490,6 +490,7 @@ class _AppShellState extends State<AppShell> {
       final result = await services.tasks.run(
         context.l10n.switchKernel,
         (task) => services.kernel.switchTo(package, context: task),
+        activity: TaskActivity.update,
       );
       if (!mounted) return;
       if (!result.success) {
@@ -537,6 +538,7 @@ class _AppShellState extends State<AppShell> {
           services.cloud,
           title: context.l10n.installOrUpdatePlugin,
           tasks: services.tasks,
+          activity: TaskActivity.update,
           action: (task) =>
               services.cloud.installPlugin(context: task, release: release),
           success: context.l10n.cloudConfigurationSavedRestart,
@@ -550,45 +552,43 @@ class _AppShellState extends State<AppShell> {
     if (game != null && mounted) _openTools(game);
   }
 
-  void _showTasks() => ui.showModalSideSheet<void>(
+  void _showTasks() => showTaskPanel(
     context: context,
-    builder: (_) => TaskPanel(
-      tasks: services.tasks,
-      onTaskPressed: (task) {
-        final outputPath = task.outputPath;
-        if (task.status == TaskStatus.succeeded && outputPath != null) {
-          final path = outputPath;
-          unawaited(_openTaskOutput(path));
-          return;
-        }
-        final actionId = task.actionId;
-        if (actionId == null) return;
-        final session = services.lanTransfer.sessionForTask(actionId);
-        if (session == null) return;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _push(
-            LanTransferSessionPage(
-              service: services.lanTransfer,
-              settings: services.settings,
-              session: session,
-            ),
-          );
-        });
-      },
-      onCancelTask: (task) {
-        final actionId = task.actionId;
-        if (actionId != null) {
-          unawaited(
-            showAction(
-              context,
-              () => services.lanTransfer.cancelTask(actionId),
-            ),
-          );
-        }
-      },
-    ),
+    sidebar: services.settings.taskPanelStyle == 'sidebar',
+    tasks: services.tasks,
+    onTaskPressed: (task) {
+      final outputPath = task.outputPath;
+      if (task.status == TaskStatus.succeeded && outputPath != null) {
+        final path = outputPath;
+        unawaited(_openTaskOutput(path));
+        return;
+      }
+      final actionId = task.actionId;
+      if (actionId == null) return;
+      final session = services.lanTransfer.sessionForTask(actionId);
+      if (session == null) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _push(
+          LanTransferSessionPage(
+            service: services.lanTransfer,
+            settings: services.settings,
+            session: session,
+          ),
+        );
+      });
+    },
+    onCancelTask: _cancelTask,
   );
+
+  void _cancelTask(TaskProgress task) {
+    final actionId = task.actionId;
+    if (actionId != null) {
+      unawaited(
+        showAction(context, () => services.lanTransfer.cancelTask(actionId)),
+      );
+    }
+  }
 
   Future<void> _openTaskOutput(String path) async {
     try {
@@ -1102,7 +1102,11 @@ class _AppShellState extends State<AppShell> {
             color: Theme.of(context).scaffoldBackgroundColor,
             child: Column(
               children: [
-                AppWindowHeader(services: services, onOpenPage: _push),
+                AppWindowHeader(
+                  services: services,
+                  onOpenPage: _push,
+                  onCancelTask: _cancelTask,
+                ),
                 Expanded(
                   child: Stack(
                     children: [

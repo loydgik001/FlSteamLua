@@ -175,6 +175,7 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
         return _service.download(entry, task: task);
       },
       appId: widget.game?.appId,
+      activity: TaskActivity.download,
     );
     await _refreshDownloads();
     if (!mounted) return;
@@ -924,7 +925,12 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              ui.segmentedControlOverhangY,
+            ),
             child: ui.SegmentedControl<_TrainerMode>(
               segments: [
                 (_TrainerMode.browse, context.l10n.browse),

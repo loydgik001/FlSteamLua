@@ -184,25 +184,28 @@ class _DataManagementPageState extends State<DataManagementPage> {
     setState(() => _busy = 'move');
     try {
       final storage = services.dataManagement;
-      await services.tasks.run(localeText.moveStorageData(localeText.appData), (
-        task,
-      ) async {
-        task.report(localeText.preparingStorageFolder);
-        await storage.move(
-          movePlan,
-          task: task,
-          onProgress: (progress) => task.reportProgress(
-            progress.relativePath.isEmpty
-                ? localeText.preparingStorageFolder
-                : localeText.storageMigrationProgress(
-                    progress.relativePath,
-                    formatStorageBytes(progress.bytes),
-                    formatStorageBytes(progress.totalBytes),
-                  ),
-            progress.fraction,
-          ),
-        );
-      }, exclusive: true);
+      await services.tasks.run(
+        localeText.moveStorageData(localeText.appData),
+        (task) async {
+          task.report(localeText.preparingStorageFolder);
+          await storage.move(
+            movePlan,
+            task: task,
+            onProgress: (progress) => task.reportProgress(
+              progress.relativePath.isEmpty
+                  ? localeText.preparingStorageFolder
+                  : localeText.storageMigrationProgress(
+                      progress.relativePath,
+                      formatStorageBytes(progress.bytes),
+                      formatStorageBytes(progress.totalBytes),
+                    ),
+              progress.fraction,
+            ),
+          );
+        },
+        exclusive: true,
+        activity: TaskActivity.transfer,
+      );
       if (mounted) {
         appui.showAppSuccess(context, context.l10n.storageFolderUpdated);
         await _refresh();
@@ -395,20 +398,17 @@ class _DataManagementPageState extends State<DataManagementPage> {
           const SizedBox(height: 18),
           SizedBox(
             width: double.infinity,
-            height: 12,
             child: _loading
-                ? const ui.SkeletonPill(width: double.infinity, height: 12)
-                : flapp.StorageUsageBar(
+                ? const ui.SkeletonPill(width: double.infinity, height: 8)
+                : ui.ProportionBar(
                     key: const ValueKey('storage-usage-bar'),
                     segments: [
                       for (final name in categories)
-                        if ((_usage[name]?.bytes ?? 0) > 0)
-                          (
-                            color: _categoryColor(context, name),
-                            bytes: _usage[name]!.bytes,
-                          ),
+                        (
+                          color: _categoryColor(context, name),
+                          value: _usage[name]?.bytes ?? 0,
+                        ),
                     ],
-                    emptyColor: colorScheme.surfaceContainerHighest,
                   ),
           ),
           if (!_loading && total > 0) ...[

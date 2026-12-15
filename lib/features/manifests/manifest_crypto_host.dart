@@ -30,6 +30,34 @@ class ManifestCryptoHost {
           crypto.sha256,
           key,
         ).convert(_data(argument)).toString();
+      case 'decryptAesCbc':
+        final key = _hexBytes(_string(argument, 'keyHex'));
+        if (key.length != 16 && key.length != 24 && key.length != 32) {
+          throw const FormatException(
+            'AES key must contain 16, 24 or 32 bytes',
+          );
+        }
+        final iv = _hexBytes(_string(argument, 'ivHex'), length: 16);
+        final data = _base64Bytes(_string(argument, 'dataBase64'));
+        if (data.isEmpty || data.length % 16 != 0) {
+          throw const FormatException(
+            'AES ciphertext must contain complete 16-byte blocks',
+          );
+        }
+        final algorithm = Cryptography.instance.aesCbc(
+          macAlgorithm: MacAlgorithm.empty,
+          paddingAlgorithm: PaddingAlgorithm.pkcs7,
+          secretKeyLength: key.length,
+        );
+        try {
+          final plain = await algorithm.decrypt(
+            SecretBox(data, nonce: iv, mac: Mac.empty),
+            secretKey: SecretKey(key),
+          );
+          return base64.encode(plain);
+        } on SecretBoxPaddingError {
+          throw StateError('AES ciphertext padding is invalid');
+        }
       case 'verifyEd25519':
         final publicKey = _hexBytes(
           _string(argument, 'publicKeyHex'),

@@ -137,11 +137,17 @@ mixin AlertMotionRouteMixin<T> on PopupRoute<T> {
     if (offstage || barrierColor == null) {
       return barrier;
     }
-    return LiquidGlassVeil(
-      color: _spring.drive(
-        ColorTween(begin: barrierColor.withValues(alpha: 0), end: barrierColor),
+    return modalBarrierBackdrop(
+      animation: _spring,
+      child: LiquidGlassVeil(
+        color: _spring.drive(
+          ColorTween(
+            begin: barrierColor.withValues(alpha: 0),
+            end: barrierColor,
+          ),
+        ),
+        child: barrier,
       ),
-      child: barrier,
     );
   }
 
@@ -338,12 +344,14 @@ class _RenderAlertGlass extends RenderProxyBox {
       _pane.paint(
         context,
         rect,
-        shape: LiquidGlassCorners.circular(AppCorner.alert),
+        shape: LiquidGlassCorners.circular(
+          AppCorner.alert,
+          shadows: _shadows,
+          rim: _rim,
+        ),
         style: _style,
-        shadows: _shadows,
         hold: rect.inflate(_pressGrowth + _pressPull),
         steadyFrost: true,
-        rim: _rim,
       );
       _rim.paintLine(context.canvas, rect, AppCorner.alert);
     }

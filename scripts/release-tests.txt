@@ -1,20 +1,22 @@
-# v0.1.39 scope compared with published v0.1.38.
-# Steam purification, kernel setup, cloud provider availability and release metadata.
-test/steam/steam_purification_files_test.dart
-test/steam/steam_purification_restore_test.dart
-test/steam/steam_purification_service_test.dart
-test/steam/steam_purification_action_test.dart
-test/kernel/kernel_setup_service_test.dart
-test/kernel/kernel_setup_sheet_test.dart
-test/cloud/cloud_plugin_updates_test.dart
-test/cloud/cloud_plugin_recovery_test.dart
-test/cloud/cloud_settings_test.dart
-test/cloud/cloud_steam760_service_test.dart
-test/cloud/cloud_resource_coordination_test.dart
-test/cloud/cloud_page_test.dart
-test/cloud/cloud_plugin_page_test.dart
-test/cloud/cloud_storage_form_test.dart
-test/cloud/cloud_remote_ui_regression_test.dart
+# v0.1.40 scope compared with published v0.1.39.
+# Collection groups, live activities, task cards, source authorization and glass controls.
+test/core/settings_store_test.dart
+test/app/library_page_test.dart
+test/content_sources/content_sources_page_test.dart
+test/content_sources/content_import_dialog_test.dart
+test/app/live_activities_test.dart
+test/app/task_panel_test.dart
+test/app/settings_test.dart
+test/app/shell_test.dart
+test/logs/logs_page_test.dart
+test/lan_transfer/lan_transfer_service_test.dart
+test/manifests/luatools_script_test.dart
+test/manifests/steammanifestcache_script_test.dart
+test/manifests/manifest_crypto_host_test.dart
 test/l10n/localization_test.dart
 test/app/release_notes_test.dart
 test/core/app_changelog_test.dart
+packages/flapp_ui/test/widgets/paged_form_sheet_test.dart
+packages/prism_ui/test/widgets/segmented_control_test.dart
+packages/prism_ui/test/widgets/liquid_glass_test.dart
+packages/prism_ui/test/widgets/liquid_glass_host_test.dart
