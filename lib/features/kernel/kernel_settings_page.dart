@@ -19,6 +19,7 @@ import '../../core/release_repository.dart';
 import '../../core/settings_store.dart';
 import '../../core/steam_process_actions.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -369,7 +370,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     final result = await _run(
       localeText.switchKernel,
       (task) => service.switchTo(package, context: task),
-      activity: TaskActivity.update,
+      activity: ProgressTaskActivity.update,
       announce: false,
       requiresStoppedSteam: true,
     );
@@ -442,7 +443,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     await _run(
       localeText.restoreKernelBackup,
       (task) => service.restore(backup.id, context: task),
-      activity: TaskActivity.backup,
+      activity: ProgressTaskActivity.backup,
       requiresStoppedSteam: true,
     );
     if (mounted) setState(() {});
@@ -1039,7 +1040,7 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
       final result = await widget.tasks.run(
         context.l10n.switchKernel,
         (task) => service.switchTo(package, context: task),
-        activity: TaskActivity.update,
+        activity: ProgressTaskActivity.update,
       );
       if (!mounted) return;
       if (result.success) {
@@ -1059,7 +1060,7 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
   Future<void> _download(KernelPackage package) => _run(
     context.l10n.downloadKernel,
     (task) => service.download(package, context: task),
-    activity: TaskActivity.download,
+    activity: ProgressTaskActivity.download,
   );
 
   Future<void> _delete(KernelPackage package) async {

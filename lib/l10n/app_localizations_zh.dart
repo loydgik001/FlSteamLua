@@ -2536,8 +2536,237 @@ class AppLocalizationsZh extends AppLocalizations {
   String get luaExtraction => 'Lua 提取';
 
   @override
+  String get extractionStageWaiting => '等待提取';
+
+  @override
+  String get extractionStageConnecting => '连接 Steam';
+
+  @override
+  String get extractionStageReading => '读取 Steam 数据';
+
+  @override
+  String get extractionStageExtracting => '整理提取内容';
+
+  @override
+  String get extractionStageWriting => '写入文件夹';
+
+  @override
+  String get extractionOutputFolder => '输出文件夹';
+
+  @override
+  String get luaExtractionAppIdsHint => '输入一个或多个 AppID…';
+
+  @override
   String get luaExtractionDescription =>
-      '查询目标 Steam App，获取账号已授权的仓库密钥，生成 Lua 文件并可选下载清单。账号必须真实拥有该游戏。';
+      '使用独立选择的 Steam 账号，单个或批量提取 Lua 和可选清单；进度在任务中查看，文件在提取历史中管理。账号必须拥有这些游戏。';
+
+  @override
+  String get luaExtractionBatchHint =>
+      '支持批量提取，使用空格、逗号或换行分隔多个 AppID。选择本地游戏会将其加入清单。';
+
+  @override
+  String get luaExtractionManagedOutput =>
+      '提取文件由软件统一管理。进度和日志请在任务中查看，完成后从顶栏的提取历史管理文件。';
+
+  @override
+  String get luaExtractionAccountHint =>
+      '默认使用当前账号。提取账号独立连接，可选择本机记住的账号，也可登录其他账号，无需切换 Steam 客户端。';
+
+  @override
+  String luaExtractionDefaultAccount(String accountName) {
+    return '当前 · $accountName';
+  }
+
+  @override
+  String get luaExtractionCredentialsRequired => '请输入账号名和密码。';
+
+  @override
+  String luaExtractionSignInRequired(String accountName) {
+    return '请在提取页面登录账号 $accountName，然后重试任务。';
+  }
+
+  @override
+  String luaExtractionQueued(int count) {
+    return '已加入 $count 个提取任务，可继续提取其他游戏。';
+  }
+
+  @override
+  String luaExtractionWaiting(String appId) {
+    return '等待提取 AppID $appId';
+  }
+
+  @override
+  String luaExtractionUsingAccount(String accountName) {
+    return '连接提取账号 $accountName';
+  }
+
+  @override
+  String luaExtractionQueryingApp(String appId) {
+    return '查询 Steam 游戏 $appId';
+  }
+
+  @override
+  String luaExtractionRequestingKey(String id) {
+    return '获取仓库密钥 $id';
+  }
+
+  @override
+  String luaExtractionDownloadingManifest(String id) {
+    return '下载仓库 $id 的清单';
+  }
+
+  @override
+  String luaExtractionManifestCode(String id) {
+    return '获取仓库 $id 的清单请求码';
+  }
+
+  @override
+  String get luaExtractionContentServer => '选择 Steam 内容服务器';
+
+  @override
+  String luaExtractionCdnAuthorization(String id) {
+    return '获取仓库 $id 的 CDN 授权';
+  }
+
+  @override
+  String luaExtractionDlcWarning(String id, String error) {
+    return 'DLC $id：$error';
+  }
+
+  @override
+  String luaExtractionDepotWarning(String id, String error) {
+    return '仓库 $id：$error';
+  }
+
+  @override
+  String luaExtractionManifestWarning(String id, String error) {
+    return '清单 $id：$error';
+  }
+
+  @override
+  String get luaExtractionNoKeys => '该账号未返回可访问的仓库密钥，请确认账号拥有此游戏。';
+
+  @override
+  String luaExtractionCompletedWithWarnings(
+    String keys,
+    String manifests,
+    int count,
+  ) {
+    return '$keys 个仓库密钥 · $manifests 个清单 · $count 项未完成';
+  }
+
+  @override
+  String get luaExtractionHistory => '提取历史';
+
+  @override
+  String get luaExtractionHistoryEmpty => '暂无提取历史';
+
+  @override
+  String get luaExtractionHistoryEmptyHint =>
+      '提取完成后会显示在这里，可分享 Lua、分享完整 ZIP、重新提取或删除文件。';
+
+  @override
+  String get luaExtractionShareLua => '分享 Lua';
+
+  @override
+  String get luaExtractionShareZip => '分享完整 ZIP';
+
+  @override
+  String get luaExtractionShared => '已分享提取文件';
+
+  @override
+  String get luaExtractionShareUnavailable => '当前系统未提供文件分享，可打开提取目录获取文件。';
+
+  @override
+  String luaExtractionDeleteConfirmation(int count) {
+    return '删除 $count 条提取记录及其保存的文件？';
+  }
+
+  @override
+  String luaExtractionDeleted(int count) {
+    return '已删除 $count 条提取记录';
+  }
+
+  @override
+  String denuvoExtractionTask(String name) {
+    return '提取票据 · $name';
+  }
+
+  @override
+  String denuvoExtractionWaiting(String name) {
+    return '等待提取 $name 的票据';
+  }
+
+  @override
+  String denuvoExtractionReading(String name) {
+    return '从本机 Steam 读取 $name 的票据';
+  }
+
+  @override
+  String get denuvoExtractionSaving => '保存票据和提取记录';
+
+  @override
+  String denuvoExtractionSaved(String name) {
+    return '$name 的票据已保存到提取历史';
+  }
+
+  @override
+  String get denuvoExtractionValidityNotice =>
+      'CW 文件每次导出后有效期为 30 分钟。重新导出不会重新获取 Steam 凭据。';
+
+  @override
+  String get denuvoExtractionQueued => '票据提取已加入任务，可继续提取其他游戏。';
+
+  @override
+  String get denuvoExtractionManagedOutput =>
+      '票据文件由软件统一管理。进度与日志在任务中查看，完成后从顶栏的提取历史管理文件。';
+
+  @override
+  String get denuvoExtractionHistory => '票据提取历史';
+
+  @override
+  String get denuvoExtractionHistoryEmpty => '暂无票据提取历史';
+
+  @override
+  String get denuvoExtractionShared => '已分享票据文件';
+
+  @override
+  String get denuvoExtractionExported => '已导出票据文件';
+
+  @override
+  String denuvoExtractionDeleteConfirmation(int count) {
+    return '删除 $count 条票据提取记录及其保存的文件？';
+  }
+
+  @override
+  String get denuvoCwNotExported => '尚未导出 CW 文件';
+
+  @override
+  String denuvoCwRemaining(String time) {
+    return 'CW 剩余 $time';
+  }
+
+  @override
+  String get denuvoCwRemainingLabel => 'CW 剩余有效期';
+
+  @override
+  String get denuvoShareTxt => '分享 TXT 票据';
+
+  @override
+  String get denuvoShareCw => '分享 CW 票据';
+
+  @override
+  String denuvoExtractionRecordedAt(String time) {
+    return '提取时间 · $time';
+  }
+
+  @override
+  String denuvoCwExportedAt(String time) {
+    return '最近 CW 导出 · $time';
+  }
+
+  @override
+  String get denuvoDeleteExpiredRecords => '删除 CW 已过期的记录';
 
   @override
   String get denuvoTicketExtraction => 'D 加密票据提取';
@@ -2601,7 +2830,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String luaExtractionComplete(String keys, String manifests) {
-    return 'Lua 提取完成 · $keys 个仓库密钥 · $manifests 个清单';
+    return '$keys 个仓库密钥 · $manifests 个清单';
   }
 
   @override
@@ -4118,7 +4347,36 @@ class AppLocalizationsZh extends AppLocalizations {
   String get noSteamAccountsDescription => '请启动并登录 Steam，然后刷新此页面。';
 
   @override
-  String get accountManagerHint => '切换账号会重启 Steam；账号凭据始终由 Steam 管理。';
+  String get searchSteamAccounts => '搜索昵称、账号或 Steam ID';
+
+  @override
+  String get launchSteamOnline => '在线启动 Steam';
+
+  @override
+  String get launchSteamOffline => '离线启动 Steam';
+
+  @override
+  String get openSteamAccountUserdata => '打开 userdata 文件夹';
+
+  @override
+  String get copySteamId64 => '复制 SteamID64';
+
+  @override
+  String get copySteamId3 => '复制 SteamID3（数字）';
+
+  @override
+  String get steamAccountIdCopied => 'Steam 账号 ID 已复制';
+
+  @override
+  String get removeSteamAccount => '移除账号';
+
+  @override
+  String removeSteamAccountConfirm(String name) {
+    return '移除“$name”的已保存账号记录？userdata 文件和游戏存档将保留。';
+  }
+
+  @override
+  String get steamAccountRemoved => '账号已移除';
 
   @override
   String get chooseAFolder => '选择文件夹';
@@ -5960,7 +6218,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ticketExtractionFormatDescription =>
-      'TXT 便于查看；CW 使用 AES-256 加密，适合在 FlSteamLua 与其他兼容工具之间传递，有效期为 30 分钟。';
+      'TXT 便于查看；CW 使用 AES-256 加密，供兼容工具导入。每次导出 CW 文件后有效期为 30 分钟。';
 
   @override
   String get ticketIdentityNotSet => '未设置';

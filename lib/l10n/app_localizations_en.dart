@@ -2616,8 +2616,242 @@ class AppLocalizationsEn extends AppLocalizations {
   String get luaExtraction => 'Lua extraction';
 
   @override
+  String get extractionStageWaiting => 'Waiting to extract';
+
+  @override
+  String get extractionStageConnecting => 'Connecting to Steam';
+
+  @override
+  String get extractionStageReading => 'Reading Steam data';
+
+  @override
+  String get extractionStageExtracting => 'Collecting extracted files';
+
+  @override
+  String get extractionStageWriting => 'Writing to the folder';
+
+  @override
+  String get extractionOutputFolder => 'Output folder';
+
+  @override
+  String get luaExtractionAppIdsHint => 'Enter one or more AppIDs…';
+
+  @override
   String get luaExtractionDescription =>
-      'Query the selected Steam app, fetch its authorized depot keys and write a Lua file plus optional manifests. The account must own the game.';
+      'Extract Lua and optional manifests for one or more games using an independently selected Steam account. Tasks show progress; extraction history manages the files. The account must own the games.';
+
+  @override
+  String get luaExtractionBatchHint =>
+      'Enter one or more AppIDs, separated by spaces, commas or new lines. Picking a local game adds it to the list.';
+
+  @override
+  String get luaExtractionManagedOutput =>
+      'The app manages extraction files. Tasks show live progress and logs; completed files are available from extraction history.';
+
+  @override
+  String get luaExtractionAccountHint =>
+      'The selected account connects independently of the Steam client. Current is the default; you can select a remembered account or sign in to another account.';
+
+  @override
+  String luaExtractionDefaultAccount(String accountName) {
+    return 'Current · $accountName';
+  }
+
+  @override
+  String get luaExtractionCredentialsRequired =>
+      'Enter your account name and password.';
+
+  @override
+  String luaExtractionSignInRequired(String accountName) {
+    return 'Sign in to $accountName from the extraction page, then retry the task.';
+  }
+
+  @override
+  String luaExtractionQueued(int count) {
+    return '$count extraction tasks added. You can continue adding games.';
+  }
+
+  @override
+  String luaExtractionWaiting(String appId) {
+    return 'Waiting to extract AppID $appId';
+  }
+
+  @override
+  String luaExtractionUsingAccount(String accountName) {
+    return 'Connecting extraction account $accountName';
+  }
+
+  @override
+  String luaExtractionQueryingApp(String appId) {
+    return 'Querying Steam app $appId';
+  }
+
+  @override
+  String luaExtractionRequestingKey(String id) {
+    return 'Requesting depot key $id';
+  }
+
+  @override
+  String luaExtractionDownloadingManifest(String id) {
+    return 'Downloading manifest for depot $id';
+  }
+
+  @override
+  String luaExtractionManifestCode(String id) {
+    return 'Requesting manifest code for depot $id';
+  }
+
+  @override
+  String get luaExtractionContentServer => 'Selecting a Steam content server';
+
+  @override
+  String luaExtractionCdnAuthorization(String id) {
+    return 'Requesting CDN authorization for depot $id';
+  }
+
+  @override
+  String luaExtractionDlcWarning(String id, String error) {
+    return 'DLC $id: $error';
+  }
+
+  @override
+  String luaExtractionDepotWarning(String id, String error) {
+    return 'Depot $id: $error';
+  }
+
+  @override
+  String luaExtractionManifestWarning(String id, String error) {
+    return 'Manifest $id: $error';
+  }
+
+  @override
+  String get luaExtractionNoKeys =>
+      'No authorized depot keys were returned. Check that this account owns the game.';
+
+  @override
+  String luaExtractionCompletedWithWarnings(
+    String keys,
+    String manifests,
+    int count,
+  ) {
+    return '$keys depot keys · $manifests manifests · $count items incomplete';
+  }
+
+  @override
+  String get luaExtractionHistory => 'Extraction history';
+
+  @override
+  String get luaExtractionHistoryEmpty => 'No extraction history';
+
+  @override
+  String get luaExtractionHistoryEmptyHint =>
+      'Completed extractions appear here. Share Lua files or the complete ZIP, extract again, or delete files.';
+
+  @override
+  String get luaExtractionShareLua => 'Share Lua';
+
+  @override
+  String get luaExtractionShareZip => 'Share complete ZIP';
+
+  @override
+  String get luaExtractionShared => 'Extraction files shared';
+
+  @override
+  String get luaExtractionShareUnavailable =>
+      'File sharing is unavailable. Open the extraction folder to access the files.';
+
+  @override
+  String luaExtractionDeleteConfirmation(int count) {
+    return 'Delete $count extraction records and their saved files?';
+  }
+
+  @override
+  String luaExtractionDeleted(int count) {
+    return 'Deleted $count extraction records';
+  }
+
+  @override
+  String denuvoExtractionTask(String name) {
+    return 'Extract tickets · $name';
+  }
+
+  @override
+  String denuvoExtractionWaiting(String name) {
+    return 'Waiting to extract tickets for $name';
+  }
+
+  @override
+  String denuvoExtractionReading(String name) {
+    return 'Reading tickets for $name from local Steam';
+  }
+
+  @override
+  String get denuvoExtractionSaving => 'Saving tickets and extraction history';
+
+  @override
+  String denuvoExtractionSaved(String name) {
+    return 'Tickets for $name saved to extraction history';
+  }
+
+  @override
+  String get denuvoExtractionValidityNotice =>
+      'Each CW export starts a new 30-minute file validity window. Exporting again does not fetch new Steam credentials.';
+
+  @override
+  String get denuvoExtractionQueued =>
+      'Ticket extraction added to tasks. You can continue extracting other games.';
+
+  @override
+  String get denuvoExtractionManagedOutput =>
+      'The app manages ticket files. View progress and logs in Tasks, and manage completed files from extraction history in the toolbar.';
+
+  @override
+  String get denuvoExtractionHistory => 'Ticket extraction history';
+
+  @override
+  String get denuvoExtractionHistoryEmpty => 'No ticket extraction history';
+
+  @override
+  String get denuvoExtractionShared => 'Ticket file shared';
+
+  @override
+  String get denuvoExtractionExported => 'Ticket file exported';
+
+  @override
+  String denuvoExtractionDeleteConfirmation(int count) {
+    return 'Delete $count ticket extraction records and their saved files?';
+  }
+
+  @override
+  String get denuvoCwNotExported => 'CW file has not been exported';
+
+  @override
+  String denuvoCwRemaining(String time) {
+    return 'CW expires in $time';
+  }
+
+  @override
+  String get denuvoCwRemainingLabel => 'CW time remaining';
+
+  @override
+  String get denuvoShareTxt => 'Share TXT tickets';
+
+  @override
+  String get denuvoShareCw => 'Share CW tickets';
+
+  @override
+  String denuvoExtractionRecordedAt(String time) {
+    return 'Extracted · $time';
+  }
+
+  @override
+  String denuvoCwExportedAt(String time) {
+    return 'Latest CW export · $time';
+  }
+
+  @override
+  String get denuvoDeleteExpiredRecords =>
+      'Delete records with expired CW files';
 
   @override
   String get denuvoTicketExtraction => 'Denuvo ticket extraction';
@@ -2684,7 +2918,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String luaExtractionComplete(String keys, String manifests) {
-    return 'Lua extraction complete · $keys depot keys · $manifests manifests';
+    return '$keys depot keys · $manifests manifests';
   }
 
   @override
@@ -4249,8 +4483,36 @@ class AppLocalizationsEn extends AppLocalizations {
       'Start Steam and sign in, then refresh this page.';
 
   @override
-  String get accountManagerHint =>
-      'Switching accounts restarts Steam. Account credentials stay inside Steam.';
+  String get searchSteamAccounts => 'Search names, accounts or Steam IDs';
+
+  @override
+  String get launchSteamOnline => 'Launch Steam online';
+
+  @override
+  String get launchSteamOffline => 'Launch Steam offline';
+
+  @override
+  String get openSteamAccountUserdata => 'Open userdata folder';
+
+  @override
+  String get copySteamId64 => 'Copy SteamID64';
+
+  @override
+  String get copySteamId3 => 'Copy SteamID3 (numeric)';
+
+  @override
+  String get steamAccountIdCopied => 'Steam account ID copied';
+
+  @override
+  String get removeSteamAccount => 'Remove account';
+
+  @override
+  String removeSteamAccountConfirm(String name) {
+    return 'Remove the saved account record for “$name”? Userdata files and game saves will be kept.';
+  }
+
+  @override
+  String get steamAccountRemoved => 'Account removed';
 
   @override
   String get chooseAFolder => 'Choose a folder';
@@ -6156,7 +6418,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ticketExtractionFormatDescription =>
-      'TXT is easy to inspect. CW uses AES-256 encryption for transfer to FlSteamLua and compatible tools and is valid for 30 minutes.';
+      'TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Each CW export starts a new 30-minute validity window.';
 
   @override
   String get ticketIdentityNotSet => 'Not set';

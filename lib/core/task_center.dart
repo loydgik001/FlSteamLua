@@ -4,11 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import 'resource_coordinator.dart';
+import 'task_activity.dart';
+
+export 'task_activity.dart';
 
 enum TaskStatus { running, succeeded, failed, cancelled }
-
-/// Only user-visible work that continues independently of its originating page.
-enum TaskActivity { download, update, transfer, backup }
 
 class TaskCancelled implements Exception {
   const TaskCancelled();

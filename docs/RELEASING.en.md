@@ -12,13 +12,24 @@ Changelog entries describe final user-visible differences from the preceding sta
 
 ## Builds and checks
 
-With PowerShell 7, the pinned Flutter SDK, Go, Git, Visual Studio C++ and Inno Setup available, run:
+To build only the Windows application and its adjacent runtime files, use:
+
+```powershell
+./scripts/build-windows.ps1 -Configuration Debug
+./scripts/build-windows.ps1 -Configuration Release
+```
+
+The default configuration is `Release`. Output goes to `build/windows/x64/runner/Debug` or `build/windows/x64/runner/Release`, without requiring Inno Setup. Use `debug-windows.ps1` to start a debugging session with hot reload; see the [debugging guide](DEBUGGING.en.md).
+
+Complete release packages require PowerShell 7, the pinned Flutter SDK, Go, Git, Visual Studio C++ and Inno Setup. Default checks also use Python and Node.js. Once these are available, run:
 
 ```powershell
 ./scripts/build-release.ps1
 ```
 
-`dist` receives a Windows x64 installer EXE, portable ZIP, source ZIP and three SHA-256 sidecars. The script reads pubspec versions, checks and builds native components and the application. Use `-SkipChecks` only after relevant checks have already passed.
+`dist` receives a Windows x64 installer EXE, portable ZIP, source ZIP and three SHA-256 sidecars. The script reads pubspec versions, runs release checks and calls `build-windows.ps1 -Configuration Release` to build the application and runtime files. Use `-SkipChecks` only after relevant checks have already passed. `build-release.ps1` only builds local artifacts; `release-gitee.ps1` below handles commits, pushes and uploads.
+
+Scripts read local `build.env` and discover unconfigured tools automatically. See [environment configuration](DEBUGGING.en.md#environment) for settings and syntax. Command-line overrides for CMake and Inno Setup are `-CMake` and `-InnoCompiler`, respectively.
 
 `scripts/release-tests.txt` selects core behavior and contracts affected since the preceding stable release, including version/changelog checks, rather than accumulating earlier release tests. Application, Prism and Flapp run in their own contexts. Run `scripts/test-flutter.ps1` separately for the manifest, or `-FullTests` for an explicitly required full regression.
 

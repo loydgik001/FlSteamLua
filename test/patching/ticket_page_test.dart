@@ -1,4 +1,5 @@
 import 'package:fl_steam_lua/l10n/localization.dart';
+import 'package:flapp_ui/flapp_ui.dart' as flapp;
 
 import 'dart:io';
 
@@ -10,6 +11,7 @@ import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/achievements/achievement_service.dart';
 import 'package:fl_steam_lua/features/patching/ticket_page.dart';
 import 'package:fl_steam_lua/features/tools/steam_extraction_pages.dart';
+import 'package:fl_steam_lua/features/tools/denuvo_extraction_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -27,12 +29,20 @@ void main() {
     late RecordingLibrary library;
     final tasks = TaskCenter();
     final achievements = AchievementService();
+    late DenuvoExtractionService extractions;
     await tester.runAsync(() async {
       directory = await Directory.systemTemp.createTemp('flsteam-ticket-ui-');
       paths = AppPaths(p.join(directory.path, 'app'));
       await paths.initialize();
       settings = SettingsStore(paths);
       library = RecordingLibrary(paths: paths, settings: settings);
+      extractions = DenuvoExtractionService(
+        paths: paths,
+        settings: settings,
+        tasks: tasks,
+        library: library,
+        extractTickets: achievements.extractTickets,
+      );
     });
     tester.view.physicalSize = const Size(1100, 850);
     tester.view.devicePixelRatio = 1;
@@ -47,11 +57,7 @@ void main() {
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: appLocalizationsDelegates,
           home: DenuvoExtractionPage(
-            paths: paths,
-            library: library,
-            settings: settings,
-            tasks: tasks,
-            achievements: achievements,
+            service: extractions,
             games: const [GameEntry(appId: 480, name: 'Spacewar')],
           ),
         ),
@@ -71,6 +77,15 @@ void main() {
       expect(find.text('Authorization'), findsWidgets);
       expect(find.byKey(const ValueKey('empty-import-ticket')), findsOneWidget);
       expect(find.text('Import ticket file'), findsOneWidget);
+      final empty = tester.getRect(
+        find.byKey(const ValueKey('ticket-empty-content')),
+      );
+      final body = tester.getRect(
+        find.byKey(const ValueKey('ticket-empty-state')),
+      );
+      expect((empty.center.dx - body.center.dx).abs(), lessThan(1));
+      final contentCenter = body.center.dy + flapp.pageContentTopInset / 2;
+      expect((empty.center.dy - contentCenter).abs(), lessThan(1));
       final drop = tester.widget<DropTarget>(find.byType(DropTarget));
       drop.onDragEntered!(
         DropEventDetails(
@@ -91,6 +106,7 @@ void main() {
     } finally {
       await tester.pumpWidget(const SizedBox());
       achievements.dispose();
+      extractions.dispose();
       library.dispose();
       tasks.dispose();
       settings.dispose();

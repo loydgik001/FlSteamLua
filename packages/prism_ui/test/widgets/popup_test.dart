@@ -1,7 +1,8 @@
 import 'dart:typed_data';
 
 import 'package:prism_ui/icons/icons.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind, kPressTimeout;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kPressTimeout, kSecondaryMouseButton;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -80,6 +81,7 @@ void main() {
   Future<PopupOpen> pumpMenu(
     WidgetTester tester,
     List<PopupMenuItem> items, {
+    List<PopupMenuItem> footerItems = const [],
     int? maxVisibleItems,
   }) async {
     late PopupOpen open;
@@ -91,8 +93,11 @@ void main() {
             open = value;
             return const SizedBox(width: 40, height: 40);
           },
-          popupBuilder: (_) =>
-              PopupMenu(items: items, maxVisibleItems: maxVisibleItems),
+          popupBuilder: (_) => PopupMenu(
+            items: items,
+            footerItems: footerItems,
+            maxVisibleItems: maxVisibleItems,
+          ),
         ),
       ),
     );
@@ -1797,6 +1802,91 @@ void main() {
     );
     expect(cut.top, lessThan(menu.bottom));
     expect(cut.bottom, greaterThan(menu.bottom));
+  });
+
+  testWidgets('fixed footer actions remain visible while menu items scroll', (
+    tester,
+  ) async {
+    final picked = <String>[];
+    final open = await pumpMenu(
+      tester,
+      [
+        for (var index = 0; index < 24; index++)
+          PopupMenuItem(
+            label: 'Account $index',
+            subtitle: 'login_$index',
+            onPressed: () => picked.add('account $index'),
+          ),
+      ],
+      footerItems: [
+        PopupMenuItem(label: 'Manage', onPressed: () => picked.add('manage')),
+        PopupMenuItem(label: 'Add', onPressed: () => picked.add('add')),
+      ],
+    );
+    open();
+    await tester.pumpAndSettle();
+    final manage = tester.getRect(find.text('Manage'));
+    final add = tester.getRect(find.text('Add'));
+    final first = tester.getTopLeft(find.text('Account 0'));
+    final scroll = find.descendant(
+      of: find.byType(PopupMenu),
+      matching: find.byType(SingleChildScrollView),
+    );
+    await tester.drag(scroll, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Account 0')).dy, lessThan(first.dy));
+    expect(tester.getRect(find.text('Manage')), manage);
+    expect(tester.getRect(find.text('Add')), add);
+    expect(find.text('Manage').hitTestable(), findsOneWidget);
+    expect(find.text('Add').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Manage'));
+    await tester.pumpAndSettle();
+    expect(picked, ['manage']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a secondary submenu preserves the item primary action', (
+    tester,
+  ) async {
+    final picked = <String>[];
+    final open = await pumpMenu(tester, [
+      PopupMenuItem(
+        label: 'Account',
+        onPressed: () => picked.add('online'),
+        subItemsOnSecondaryTap: true,
+        subItems: [
+          PopupMenuItem(label: 'Online', onPressed: () => picked.add('online')),
+          PopupMenuItem(
+            label: 'Offline',
+            onPressed: () => picked.add('offline'),
+          ),
+        ],
+      ),
+    ]);
+    open();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Account'));
+    await tester.pumpAndSettle();
+    expect(picked, ['online']);
+    expect(find.byType(PopupMenu), findsNothing);
+
+    open();
+    await tester.pumpAndSettle();
+    final secondary = await tester.startGesture(
+      tester.getCenter(find.text('Account')),
+      kind: PointerDeviceKind.mouse,
+      buttons: kSecondaryMouseButton,
+    );
+    await secondary.up();
+    await tester.pumpAndSettle();
+    expect(picked, ['online']);
+    expect(find.text('Online').hitTestable(), findsOneWidget);
+    expect(find.text('Offline').hitTestable(), findsOneWidget);
+    await tester.tap(find.text('Offline'));
+    await tester.pumpAndSettle();
+    expect(picked, ['online', 'offline']);
+    expect(find.byType(PopupMenu), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a long menu caps itself well short of a tall window', (

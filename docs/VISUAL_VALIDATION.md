@@ -19,7 +19,7 @@ Get-ChildItem tool/visual_validation -Filter *.json
 python scripts/validate-windows-ui.py --scenario library
 ```
 
-运行器使用 `.flutter-sdk` 构建场景 Windows Release、复制运行目录并隐藏执行，最后在 `finally` 中尝试恢复 `lib/main.dart` 的正式 Release。与其他 Windows 构建串行运行，避免共享输出覆盖或锁定。
+运行器通过项目环境入口读取 `build.env` 并查找 Flutter，构建场景 Windows Release、复制运行目录并隐藏执行，最后在 `finally` 中尝试恢复 `lib/main.dart` 的正式 Release。与其他 Windows 构建串行运行，避免共享输出覆盖或锁定。
 
 场景使用生产页面与共享组件，隔离配置、数据及网络依赖。类型化回调、ScrollPosition 和 Navigator 驱动状态，`RepaintBoundary.toImage` 捕获真实渲染；不例行注入桌面输入或抢焦点。
 

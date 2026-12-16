@@ -27,9 +27,9 @@ AuthorizationTicket parseAuthorizationTicketFile(String path, List<int> bytes) {
 class CwAuthorizationFile {
   static const magic = 'CWSQ';
   static const formatVersion = '3.0';
+  static const validity = Duration(minutes: 30);
   static const _keySeed =
       'af0a3329787c9e6a6f3a1b69f841fd09a67cdfcade8b182d67a4442357815f60';
-  static const _validity = Duration(minutes: 30);
 
   static AuthorizationTicket parse(Uint8List bytes) {
     if (bytes.length < 48 || (bytes.length - 16) % 16 != 0) {
@@ -127,7 +127,7 @@ class CwAuthorizationFile {
     Uint8List? iv,
   }) {
     final created = _seconds((createdAt ?? DateTime.now()).toUtc());
-    final expires = created.add(_validity);
+    final expires = created.add(validity);
     final json = utf8.encode(
       jsonEncode({
         'format_version': formatVersion,

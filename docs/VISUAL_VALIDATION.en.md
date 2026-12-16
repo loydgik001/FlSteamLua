@@ -19,7 +19,7 @@ Get-ChildItem tool/visual_validation -Filter *.json
 python scripts/validate-windows-ui.py --scenario library
 ```
 
-The runner builds Windows Release using `.flutter-sdk`, copies the runtime and executes hidden, then attempts to restore production `lib/main.dart` Release in `finally`. Run serially with other Windows builds to avoid shared-output replacement or locking.
+The runner uses the project environment entry point to read `build.env` and locate Flutter, builds Windows Release, copies the runtime and executes hidden, then attempts to restore production `lib/main.dart` Release in `finally`. Run serially with other Windows builds to avoid shared-output replacement or locking.
 
 Scenarios use production pages and shared components with isolated configuration, data and network dependencies. Typed callbacks, ScrollPosition and Navigator drive state; `RepaintBoundary.toImage` captures actual rendering without routine desktop input injection or focus changes.
 

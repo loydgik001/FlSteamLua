@@ -55,6 +55,7 @@ typedef LibraryProcessStarter = Future<void> Function(
   String? workingDirectory,
 });
 typedef LibraryUriOpener = Future<bool> Function(Uri uri);
+typedef LibraryAutoLoginWriter = Future<void> Function(String accountName);
 
 typedef _LuaState = ({String path, bool enabled, bool versionPinned});
 typedef _LuaLocation = ({
@@ -116,6 +117,7 @@ class LibraryService extends ChangeNotifier {
     LibraryProcessRunner? processRunner,
     LibraryProcessStarter? processStarter,
     LibraryUriOpener? uriOpener,
+    LibraryAutoLoginWriter? autoLoginWriter,
     ProcessSnapshotReader? processSnapshotReader,
     ObservedProcessStopper? observedProcessStopper,
     DedicatedSteamLauncher? dedicatedLauncher,
@@ -125,6 +127,7 @@ class LibraryService extends ChangeNotifier {
   }) : _run = processRunner ?? _runProcess,
        _startSteamProcess = processStarter ?? _startDetached,
        _open = uriOpener ?? _openUri,
+       _writeAutoLogin = autoLoginWriter ?? _writeAutoLoginUser,
        _readProcesses = processSnapshotReader ?? readRunningProcesses,
        _stopObserved = observedProcessStopper ?? stopObservedProcess,
        _validationDelay = validationDelay ?? Future<void>.delayed,
@@ -143,6 +146,7 @@ class LibraryService extends ChangeNotifier {
   final LibraryProcessRunner _run;
   final LibraryProcessStarter _startSteamProcess;
   final LibraryUriOpener _open;
+  final LibraryAutoLoginWriter _writeAutoLogin;
   final ProcessSnapshotReader _readProcesses;
   final ObservedProcessStopper _stopObserved;
   final Future<void> Function(Duration) _validationDelay;
@@ -550,6 +554,19 @@ class LibraryService extends ChangeNotifier {
   static Future<bool> _openUri(Uri uri) => uri.scheme == 'file'
       ? openFolder(uri.toFilePath(windows: Platform.isWindows))
       : launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  static Future<void> _writeAutoLoginUser(String accountName) async {
+    final key = Registry.openPath(
+      RegistryHive.currentUser,
+      path: r'Software\Valve\Steam',
+      desiredAccessRights: AccessRights.writeOnly,
+    );
+    try {
+      key.createValue(RegistryValue.string('AutoLoginUser', accountName));
+    } finally {
+      key.close();
+    }
+  }
 
   Future<String?> detectSteamPath() async {
     final custom = settings.steamPath.trim();
@@ -1809,6 +1826,43 @@ class LibraryService extends ChangeNotifier {
     _emit();
   }
 
+  Future<void> removeAccount(SteamLocalAccount account) async {
+    final root = await _requireSteam();
+    final file = File(p.join(root, 'config', 'loginusers.vdf'));
+    await operations.run(
+      [ResourceAccess.write(ResourceScope.file(file.path))],
+      () async {
+        final parsed = Kv1.parse(await file.readAsString(encoding: utf8));
+        final users = _mapValue(parsed, 'users') ?? parsed;
+        final saved = users[account.steamId];
+        if (saved is! Map ||
+            _stringValue(saved, 'AccountName') != account.accountName) {
+          throw StateError('The saved Steam account no longer exists');
+        }
+        users.remove(account.steamId);
+        await _atomicWrite(file, utf8.encode(Kv1.stringify(parsed)));
+        await refreshAccounts();
+        await refreshOfflineMode();
+      },
+    );
+  }
+
+  Future<void> openAccountUserdata(SteamLocalAccount account) async {
+    final root = await _requireSteam();
+    final directory = Directory(p.join(root, 'userdata', account.accountId));
+    if (!await directory.exists()) {
+      throw FileSystemException(
+        'The Steam account userdata directory does not exist',
+        directory.path,
+      );
+    }
+    if (!await _open(
+      Uri.directory(directory.path, windows: Platform.isWindows),
+    )) {
+      throw StateError('Cannot open Steam account userdata directory');
+    }
+  }
+
   Future<String?> readSpacewarLanguage() async {
     final file = _spacewarManifestFile();
     if (file == null || !await file.exists()) return null;
@@ -2165,45 +2219,56 @@ class LibraryService extends ChangeNotifier {
     await startSteam();
   }
 
-  Future<void> switchAccount(String accountName) async {
-    final accounts = await listAccounts();
-    if (!accounts.any((account) => account.accountName == accountName)) {
-      throw ArgumentError.value(
-        accountName,
-        'accountName',
-        'Unknown local Steam account',
-      );
-    }
-    if (!Platform.isWindows) {
-      throw UnsupportedError('Steam account switching requires Windows');
-    }
+  Future<void> switchAccount(String accountName, {bool offline = false}) async {
     final root = await _requireSteam();
-    await stopSteam();
     final loginFile = File(p.join(root, 'config', 'loginusers.vdf'));
-    if (await loginFile.exists()) {
-      final parsed = Kv1.parse(await loginFile.readAsString());
-      final users = _mapValue(parsed, 'users');
-      if (users != null) {
+    await operations.run(
+      [
+        ResourceAccess.write(ResourceScope.file(loginFile.path)),
+        ResourceAccess.write(
+          ResourceScope.file(
+            p.join(settings.paths.defaultRoot, 'settings.json'),
+          ),
+        ),
+      ],
+      () async {
+        final accounts = await listAccounts();
+        if (!accounts.any((account) => account.accountName == accountName)) {
+          throw ArgumentError.value(
+            accountName,
+            'accountName',
+            'Unknown local Steam account',
+          );
+        }
+        if (!Platform.isWindows) {
+          throw UnsupportedError('Steam account switching requires Windows');
+        }
+        await stopSteam();
+        final parsed = Kv1.parse(await loginFile.readAsString(encoding: utf8));
+        final users = _mapValue(parsed, 'users') ?? parsed;
+        if (!users.values.whereType<Map<dynamic, dynamic>>().any(
+          (user) => _stringValue(user, 'AccountName') == accountName,
+        )) {
+          throw StateError('The saved Steam account no longer exists');
+        }
         for (final value in users.values) {
           if (value is! Map) continue;
           final selected = _stringValue(value, 'AccountName') == accountName;
           value['MostRecent'] = selected ? '1' : '0';
           value['AutoLogin'] = selected ? '1' : '0';
+          if (selected) {
+            value['WantsOfflineMode'] = offline ? '1' : '0';
+            value['SkipOfflineModeWarning'] = offline ? '1' : '0';
+          }
         }
         await _atomicWrite(loginFile, utf8.encode(Kv1.stringify(parsed)));
-      }
-    }
-    final key = Registry.openPath(
-      RegistryHive.currentUser,
-      path: r'Software\Valve\Steam',
-      desiredAccessRights: AccessRights.writeOnly,
+        await _writeAutoLogin(accountName);
+        _offlineStateFor(_offlineRoot).acceptConfirmed(offline);
+        await settings.set('offlineMode', offline);
+        await refreshAccounts();
+        await startSteam();
+      },
     );
-    try {
-      key.createValue(RegistryValue.string('AutoLoginUser', accountName));
-    } finally {
-      key.close();
-    }
-    await startSteam();
   }
 
   final offlineChanges = ChangeNotifier();

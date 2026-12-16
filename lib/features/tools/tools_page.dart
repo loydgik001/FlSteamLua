@@ -13,7 +13,6 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import '../lan_transfer/lan_transfer_page.dart';
 import '../lan_transfer/lan_transfer_service.dart';
-import '../achievements/achievement_service.dart';
 import '../patching/ticket_page.dart';
 import '../steam_protocol/steam_protocol_service.dart';
 import 'manifest_monitor.dart';
@@ -24,6 +23,9 @@ import '../network/network_preferences.dart';
 import 'online/online_pages.dart';
 import 'online/online_services.dart';
 import 'steam_extraction_pages.dart';
+import 'denuvo_extraction_service.dart';
+import 'lua_extraction_page.dart';
+import 'lua_extraction_service.dart';
 import 'tool_pages.dart';
 import 'tools_service.dart';
 import 'shortcut_icon_service.dart';
@@ -51,7 +53,13 @@ class ToolsController {
        ),
        _manifestClient = NetworkHttpClient(settings: settings),
        trainers = TrainerService(paths: appPaths, settings: settings),
-       onlineFix = OnlineFixService(paths: appPaths) {
+       onlineFix = OnlineFixService(paths: appPaths),
+       extractions = LuaExtractionService(
+         paths: appPaths,
+         settings: settings,
+         tasks: tasks,
+         library: library,
+       ) {
     iconRepair = steam == null
         ? null
         : ShortcutIconService(
@@ -90,6 +98,7 @@ class ToolsController {
   late final ManifestMonitorDownloads manifestDownloads;
   final TrainerService trainers;
   final OnlineFixService onlineFix;
+  final LuaExtractionService extractions;
   late final ManifestMonitor monitor;
 
   Future<void> initialize() => trainers.loadBindings();
@@ -100,6 +109,7 @@ class ToolsController {
   }
 
   void dispose() {
+    extractions.dispose();
     iconRepair?.dispose();
     versions.dispose();
     monitor.dispose();
@@ -137,7 +147,7 @@ class ToolsPage extends StatefulWidget {
     required this.controller,
     this.lanTransfer,
     this.steam,
-    this.achievements,
+    this.denuvoExtractions,
     this.logs,
     this.destinations = const [],
     this.onGameChanged,
@@ -153,7 +163,7 @@ class ToolsPage extends StatefulWidget {
   final ToolsController controller;
   final LanTransferService? lanTransfer;
   final SteamProtocolService? steam;
-  final AchievementService? achievements;
+  final DenuvoExtractionService? denuvoExtractions;
   final LogService? logs;
   final List<ToolDestination> destinations;
   final VoidCallback? onGameChanged;
@@ -268,18 +278,14 @@ class _ToolsPageState extends State<ToolsPage> {
             ),
           ),
         ),
-        if (widget.achievements case final achievements?)
+        if (widget.denuvoExtractions case final extractions?)
           _ToolEntry(
             glyph: flapp.AppGlyphs.export,
             title: context.l10n.denuvoTicketExtraction,
             subtitle: context.l10n.denuvoTicketExtractionDescription,
             onPressed: () => _push(
               DenuvoExtractionPage(
-                library: _controller.service.library,
-                paths: widget.appPaths,
-                settings: widget.settings,
-                tasks: widget.tasks,
-                achievements: achievements,
+                service: extractions,
                 game: game,
                 games: widget.games,
               ),
@@ -298,22 +304,14 @@ class _ToolsPageState extends State<ToolsPage> {
               settings: widget.settings,
             ),
           ),
-        if (widget.steam != null) ...[
-          _ToolEntry(
-            glyph: flapp.AppGlyphs.export,
-            title: context.l10n.luaExtraction,
-            subtitle: context.l10n.luaExtractionDescription,
-            onPressed: () => _push(
-              LuaExtractionPage(
-                paths: widget.appPaths,
-                settings: widget.settings,
-                tasks: widget.tasks,
-                steam: widget.steam!,
-                game: game,
-              ),
-            ),
+        _ToolEntry(
+          glyph: flapp.AppGlyphs.export,
+          title: context.l10n.luaExtraction,
+          subtitle: context.l10n.luaExtractionDescription,
+          onPressed: () => _push(
+            LuaExtractionPage(service: _controller.extractions, game: game),
           ),
-        ],
+        ),
         if (game?.hasLua == true)
           _ToolEntry(
             glyph: flapp.AppGlyphs.pin,

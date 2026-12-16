@@ -15,6 +15,7 @@ import 'package:path/path.dart' as p;
 import '../../core/steam_process_actions.dart';
 import '../../core/release_repository.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 import '../../platform/desktop/folder_launcher.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -251,7 +252,7 @@ class _CloudRedirectPluginPageState extends State<CloudRedirectPluginPage> {
     await _run(
       context.l10n.installOrUpdatePlugin,
       (task) => widget.service.installPlugin(context: task, release: release),
-      activity: TaskActivity.update,
+      activity: ProgressTaskActivity.update,
       requiresStoppedSteam: true,
       backup: status.installed,
     );

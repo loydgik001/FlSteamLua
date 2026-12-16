@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import '../../core/steam_process_actions.dart';
 import '../../core/storage_manager.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -113,7 +114,7 @@ Future<void> showCloudMigrationBackupsSheet(
           service,
           title: context.l10n.restoreBackup,
           tasks: tasks,
-          activity: TaskActivity.backup,
+          activity: ProgressTaskActivity.backup,
           action: (task) async {
             await migration.restore(preview, context: task);
           },
@@ -168,7 +169,7 @@ Future<void> showCloudPluginBackupsSheet(
         service,
         title: context.l10n.restoreBackup,
         tasks: tasks,
-        activity: TaskActivity.backup,
+        activity: ProgressTaskActivity.backup,
         action: (task) => service.restorePluginBackup(
           preview,
           allowLegacyTarget: backup.legacy,

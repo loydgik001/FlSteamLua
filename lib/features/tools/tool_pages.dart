@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/game_entry.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -692,7 +693,7 @@ class _CoverDownloadPageState extends State<CoverDownloadPage> {
         context.l10n.downloadCover,
         (task) => widget.service.downloadCover(widget.game.appId, task: task),
         appId: widget.game.appId,
-        activity: TaskActivity.download,
+        activity: ProgressTaskActivity.download,
       );
       if (!mounted) return;
       setState(() => _savedPath = file.path);

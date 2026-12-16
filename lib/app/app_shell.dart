@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 
 import '../core/game_entry.dart';
 import '../core/task_center.dart';
+import '../features/tasks/progress_task_activity.dart';
 import '../features/achievements/achievements_page.dart';
 import '../features/cloud/cloud_page.dart';
 import '../features/cloud/cloud_redirect_plugin_page.dart';
@@ -39,6 +40,7 @@ import '../features/store/store_page.dart';
 import '../features/store/store_service.dart';
 import '../features/tools/tools_page.dart';
 import '../features/tools/steam_extraction_pages.dart';
+import '../features/tools/lua_extraction_page.dart';
 import '../features/tools/online/online_pages.dart';
 import '../features/content_sources/content_import_dialog.dart';
 import '../features/content_sources/direct_content_entry_dialog.dart';
@@ -435,23 +437,11 @@ class _AppShellState extends State<AppShell> {
     } else if (destination == 'patch_settings') {
       _openPatches(game);
     } else if (destination == 'lua_extraction') {
-      _push(
-        LuaExtractionPage(
-          paths: services.paths,
-          settings: services.settings,
-          tasks: services.tasks,
-          steam: services.steam,
-          game: game,
-        ),
-      );
+      _push(LuaExtractionPage(service: services.tools.extractions, game: game));
     } else if (destination == 'denuvo_extraction') {
       _push(
         DenuvoExtractionPage(
-          library: services.library,
-          paths: services.paths,
-          settings: services.settings,
-          tasks: services.tasks,
-          achievements: services.achievements,
+          service: services.denuvoExtractions,
           game: game,
           games: services.library.games,
         ),
@@ -490,7 +480,7 @@ class _AppShellState extends State<AppShell> {
       final result = await services.tasks.run(
         context.l10n.switchKernel,
         (task) => services.kernel.switchTo(package, context: task),
-        activity: TaskActivity.update,
+        activity: ProgressTaskActivity.update,
       );
       if (!mounted) return;
       if (!result.success) {
@@ -538,7 +528,7 @@ class _AppShellState extends State<AppShell> {
           services.cloud,
           title: context.l10n.installOrUpdatePlugin,
           tasks: services.tasks,
-          activity: TaskActivity.update,
+          activity: ProgressTaskActivity.update,
           action: (task) =>
               services.cloud.installPlugin(context: task, release: release),
           success: context.l10n.cloudConfigurationSavedRestart,
@@ -762,7 +752,7 @@ class _AppShellState extends State<AppShell> {
           onChooseGame: _chooseToolGame,
           lanTransfer: services.lanTransfer,
           steam: services.steam,
-          achievements: services.achievements,
+          denuvoExtractions: services.denuvoExtractions,
           onGameChanged: () => services.library.scan(),
           logs: services.logs,
         ),
@@ -896,7 +886,7 @@ class _AppShellState extends State<AppShell> {
       onChooseGame: _chooseToolGame,
       lanTransfer: services.lanTransfer,
       steam: services.steam,
-      achievements: services.achievements,
+      denuvoExtractions: services.denuvoExtractions,
       logs: services.logs,
       onGameChanged: () => services.library.scan(),
     ),
@@ -1006,16 +996,37 @@ class _AppShellState extends State<AppShell> {
                 size: 20,
               ),
               checked: account.mostRecent,
+              subItemsOnSecondaryTap: true,
+              subItems: [
+                ui.PopupMenuItem(
+                  label: context.l10n.launchSteamOnline,
+                  glyph: flapp.AppGlyphs.wifi,
+                  onPressed: () => showAction(
+                    context,
+                    () => services.library.switchAccount(account.accountName),
+                  ),
+                ),
+                ui.PopupMenuItem(
+                  label: context.l10n.launchSteamOffline,
+                  glyph: flapp.AppGlyphs.wifiOff,
+                  onPressed: () => showAction(
+                    context,
+                    () => services.library.switchAccount(
+                      account.accountName,
+                      offline: true,
+                    ),
+                  ),
+                ),
+              ],
               onPressed: () => showAction(
                 context,
                 () => services.library.switchAccount(account.accountName),
               ),
             ),
+        ],
+        footerItems: [
           ui.PopupMenuItem(
             label: context.l10n.accountManagement,
-            section: services.library.accounts.isEmpty
-                ? null
-                : const ui.PopupMenuSection(),
             onPressed: () =>
                 _push(SteamAccountManagerPage(library: services.library)),
           ),

@@ -1101,7 +1101,247 @@
   "configurationActions": "配置操作",
   "jsonDefinitions": "JSON 定义",
   "luaExtraction": "Lua 提取",
-  "luaExtractionDescription": "查询目标 Steam App，获取账号已授权的仓库密钥，生成 Lua 文件并可选下载清单。账号必须真实拥有该游戏。",
+  "extractionStageWaiting": "等待提取",
+  "extractionStageConnecting": "连接 Steam",
+  "extractionStageReading": "读取 Steam 数据",
+  "extractionStageExtracting": "整理提取内容",
+  "extractionStageWriting": "写入文件夹",
+  "extractionOutputFolder": "输出文件夹",
+  "luaExtractionAppIdsHint": "输入一个或多个 AppID…",
+  "luaExtractionDescription": "使用独立选择的 Steam 账号，单个或批量提取 Lua 和可选清单；进度在任务中查看，文件在提取历史中管理。账号必须拥有这些游戏。",
+  "luaExtractionBatchHint": "支持批量提取，使用空格、逗号或换行分隔多个 AppID。选择本地游戏会将其加入清单。",
+  "luaExtractionManagedOutput": "提取文件由软件统一管理。进度和日志请在任务中查看，完成后从顶栏的提取历史管理文件。",
+  "luaExtractionAccountHint": "默认使用当前账号。提取账号独立连接，可选择本机记住的账号，也可登录其他账号，无需切换 Steam 客户端。",
+  "luaExtractionDefaultAccount": "当前 · {accountName}",
+  "@luaExtractionDefaultAccount": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionCredentialsRequired": "请输入账号名和密码。",
+  "luaExtractionSignInRequired": "请在提取页面登录账号 {accountName}，然后重试任务。",
+  "@luaExtractionSignInRequired": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionQueued": "已加入 {count} 个提取任务，可继续提取其他游戏。",
+  "@luaExtractionQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "luaExtractionWaiting": "等待提取 AppID {appId}",
+  "@luaExtractionWaiting": {
+    "placeholders": {
+      "appId": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionUsingAccount": "连接提取账号 {accountName}",
+  "@luaExtractionUsingAccount": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionQueryingApp": "查询 Steam 游戏 {appId}",
+  "@luaExtractionQueryingApp": {
+    "placeholders": {
+      "appId": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionRequestingKey": "获取仓库密钥 {id}",
+  "@luaExtractionRequestingKey": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionDownloadingManifest": "下载仓库 {id} 的清单",
+  "@luaExtractionDownloadingManifest": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionManifestCode": "获取仓库 {id} 的清单请求码",
+  "@luaExtractionManifestCode": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionContentServer": "选择 Steam 内容服务器",
+  "luaExtractionCdnAuthorization": "获取仓库 {id} 的 CDN 授权",
+  "@luaExtractionCdnAuthorization": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionDlcWarning": "DLC {id}：{error}",
+  "@luaExtractionDlcWarning": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionDepotWarning": "仓库 {id}：{error}",
+  "@luaExtractionDepotWarning": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionManifestWarning": "清单 {id}：{error}",
+  "@luaExtractionManifestWarning": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionNoKeys": "该账号未返回可访问的仓库密钥，请确认账号拥有此游戏。",
+  "luaExtractionCompletedWithWarnings": "{keys} 个仓库密钥 · {manifests} 个清单 · {count} 项未完成",
+  "@luaExtractionCompletedWithWarnings": {
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      },
+      "manifests": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "luaExtractionHistory": "提取历史",
+  "luaExtractionHistoryEmpty": "暂无提取历史",
+  "luaExtractionHistoryEmptyHint": "提取完成后会显示在这里，可分享 Lua、分享完整 ZIP、重新提取或删除文件。",
+  "luaExtractionShareLua": "分享 Lua",
+  "luaExtractionShareZip": "分享完整 ZIP",
+  "luaExtractionShared": "已分享提取文件",
+  "luaExtractionShareUnavailable": "当前系统未提供文件分享，可打开提取目录获取文件。",
+  "luaExtractionDeleteConfirmation": "删除 {count} 条提取记录及其保存的文件？",
+  "@luaExtractionDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "luaExtractionDeleted": "已删除 {count} 条提取记录",
+  "@luaExtractionDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "denuvoExtractionTask": "提取票据 · {name}",
+  "@denuvoExtractionTask": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionWaiting": "等待提取 {name} 的票据",
+  "@denuvoExtractionWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionReading": "从本机 Steam 读取 {name} 的票据",
+  "@denuvoExtractionReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionSaving": "保存票据和提取记录",
+  "denuvoExtractionSaved": "{name} 的票据已保存到提取历史",
+  "@denuvoExtractionSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionValidityNotice": "CW 文件每次导出后有效期为 30 分钟。重新导出不会重新获取 Steam 凭据。",
+  "denuvoExtractionQueued": "票据提取已加入任务，可继续提取其他游戏。",
+  "denuvoExtractionManagedOutput": "票据文件由软件统一管理。进度与日志在任务中查看，完成后从顶栏的提取历史管理文件。",
+  "denuvoExtractionHistory": "票据提取历史",
+  "denuvoExtractionHistoryEmpty": "暂无票据提取历史",
+  "denuvoExtractionShared": "已分享票据文件",
+  "denuvoExtractionExported": "已导出票据文件",
+  "denuvoExtractionDeleteConfirmation": "删除 {count} 条票据提取记录及其保存的文件？",
+  "@denuvoExtractionDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "denuvoCwNotExported": "尚未导出 CW 文件",
+  "denuvoCwRemaining": "CW 剩余 {time}",
+  "@denuvoCwRemaining": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoCwRemainingLabel": "CW 剩余有效期",
+  "denuvoShareTxt": "分享 TXT 票据",
+  "denuvoShareCw": "分享 CW 票据",
+  "denuvoExtractionRecordedAt": "提取时间 · {time}",
+  "@denuvoExtractionRecordedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoCwExportedAt": "最近 CW 导出 · {time}",
+  "@denuvoCwExportedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoDeleteExpiredRecords": "删除 CW 已过期的记录",
   "denuvoTicketExtraction": "D 加密票据提取",
   "denuvoTicketExtractionDescription": "从本机已登录的 Steam 用户提取 AppTicket 和 ETicket。账号必须真实拥有该游戏。",
   "steamLoginRequired": "请先登录 Steam 再提取 Lua 内容。",
@@ -1127,7 +1367,7 @@
     }
   },
   "extractLua": "提取 Lua",
-  "luaExtractionComplete": "Lua 提取完成 · {keys} 个仓库密钥 · {manifests} 个清单",
+  "luaExtractionComplete": "{keys} 个仓库密钥 · {manifests} 个清单",
   "@luaExtractionComplete": {
     "placeholders": {
       "keys": {
@@ -1700,7 +1940,23 @@
   "steamWillOpenItsOwnLogin": "将调起 Steam 自己的登录流程，请在那里登录后返回并刷新账号列表。",
   "noSteamAccounts": "未找到 Steam 账号",
   "noSteamAccountsDescription": "请启动并登录 Steam，然后刷新此页面。",
-  "accountManagerHint": "切换账号会重启 Steam；账号凭据始终由 Steam 管理。",
+  "searchSteamAccounts": "搜索昵称、账号或 Steam ID",
+  "launchSteamOnline": "在线启动 Steam",
+  "launchSteamOffline": "离线启动 Steam",
+  "openSteamAccountUserdata": "打开 userdata 文件夹",
+  "copySteamId64": "复制 SteamID64",
+  "copySteamId3": "复制 SteamID3（数字）",
+  "steamAccountIdCopied": "Steam 账号 ID 已复制",
+  "removeSteamAccount": "移除账号",
+  "removeSteamAccountConfirm": "移除“{name}”的已保存账号记录？userdata 文件和游戏存档将保留。",
+  "@removeSteamAccountConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "steamAccountRemoved": "账号已移除",
   "chooseAFolder": "选择文件夹",
   "chooseTheSteamInstallationFolderContainingSteamExe": "请选择包含 steam.exe 的 Steam 安装目录。",
   "theLuaFolderDoesNotExistChooseAnExistingFolder": "Lua 文件夹不存在，请先选择已有文件夹。",
@@ -2452,7 +2708,7 @@
   "ticketExportFormat": "提取文件格式",
   "ticketFormatTxt": "TXT 明文",
   "ticketFormatCw": "CW 加密",
-  "ticketExtractionFormatDescription": "TXT 便于查看；CW 使用 AES-256 加密，适合在 FlSteamLua 与其他兼容工具之间传递，有效期为 30 分钟。",
+  "ticketExtractionFormatDescription": "TXT 便于查看；CW 使用 AES-256 加密，供兼容工具导入。每次导出 CW 文件后有效期为 30 分钟。",
   "ticketIdentityNotSet": "未设置",
   "ticketAccountUnavailable": "未登录或暂无法读取",
   "applyTicketPreserveIdentity": "应用票据，保留现有身份",

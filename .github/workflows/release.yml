@@ -34,17 +34,17 @@ jobs:
           path: .temp/flutter-sdk
           fetch-depth: 0
 
-      - name: Link project Flutter SDK
+      - name: Prepare project Flutter SDK
         shell: pwsh
         run: |
           $flutterRoot = Join-Path $env:GITHUB_WORKSPACE '.temp/flutter-sdk'
           git -C $flutterRoot config core.longpaths true
-          New-Item -ItemType Junction -Path .flutter-sdk -Target $flutterRoot | Out-Null
+          "FLUTTER_ROOT=$flutterRoot" >> $env:GITHUB_ENV
           $flutterTemp = Join-Path $env:GITHUB_WORKSPACE '.temp/flutter-bootstrap'
           New-Item -ItemType Directory -Path $flutterTemp -Force | Out-Null
           $env:TEMP = $flutterTemp
           $env:TMP = $flutterTemp
-          ./.flutter-sdk/bin/flutter.bat --suppress-analytics precache --windows
+          & (Join-Path $flutterRoot 'bin/flutter.bat') --suppress-analytics precache --windows
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Set up Node.js

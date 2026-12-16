@@ -11,6 +11,7 @@ import '../../core/release_repository.dart';
 import '../../core/resource_coordinator.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 import '../../platform/desktop/startup_registration.dart';
 import '../../platform/desktop/update_service.dart';
 import '../cloud/cloud_service.dart';
@@ -546,7 +547,7 @@ class PreferencesController extends ChangeNotifier {
           paths.directory('downloads/updates'),
           task: task,
         ),
-        activity: TaskActivity.update,
+        activity: ProgressTaskActivity.update,
       );
     } finally {
       service.dispose();

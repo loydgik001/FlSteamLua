@@ -15,6 +15,7 @@ import '../../core/game_entry.dart';
 import '../../core/steam_process_actions.dart';
 import '../../core/storage_manager.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -772,7 +773,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         (_locationTag(context, save), save.path),
       ];
       if (action == 'backup') {
-        activity = TaskActivity.backup;
+        activity = ProgressTaskActivity.backup;
         title = context.l10n.backUpThisGame;
         stop = !save.isRemote;
         operation = (task) async {
@@ -796,7 +797,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
           await service.delete(preview, context: task);
         };
       } else if (action == 'export') {
-        activity = TaskActivity.download;
+        activity = ProgressTaskActivity.download;
         title = save.isRepository
             ? context.l10n.cloudExportRepository
             : context.l10n.export;
@@ -808,7 +809,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         operation = (task) =>
             service.download(save, destination, context: task);
       } else if (action == 'upload') {
-        activity = TaskActivity.transfer;
+        activity = ProgressTaskActivity.transfer;
         title = context.l10n.cloudRepositoryCopy;
         stop = true;
         backup = true;
@@ -817,7 +818,7 @@ class _GameSaveSheetState extends State<_GameSaveSheet> {
         details.add((context.l10n.cloudDestination, target.summary));
         operation = (task) => service.upload(save, context: task);
       } else {
-        activity = TaskActivity.download;
+        activity = ProgressTaskActivity.download;
         title = context.l10n.cloudPull;
         stop = true;
         backup = true;

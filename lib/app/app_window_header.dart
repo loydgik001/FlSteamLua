@@ -21,6 +21,7 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 import 'app_services.dart';
 import 'kernel_setup_sheet.dart';
 import 'live_activities.dart';
+import 'task_activity_registry.dart';
 
 class AppWindowHeader extends StatefulWidget {
   const AppWindowHeader({
@@ -300,6 +301,7 @@ class KernelPluginStatusIndicator extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([steamStatus]),
       builder: (context, _) => LiveActivityBar(
+        registry: applicationTaskActivities,
         components: [
           kernelActivity,
           cloudActivity,

@@ -47,7 +47,7 @@ The lens presentation in `lib/navigation_dock.dart` uses the updated `LensConten
 | --- | --- |
 | `lib/app.dart` | Adds `themeTransitionBuilder` for the application's desktop lifecycle-aware transition while retaining Prism's default. |
 | `lib/collapsible_section.dart` | Optional title counts and label styles for different business groups. |
-| `lib/context_menu.dart`, `lib/popup.dart` | Propagate visible-item limits and update popup positioning dimensions during submenu expansion for long game menus and screen edges. |
+| `lib/context_menu.dart`, `lib/popup.dart` | Propagate visible-item limits and update popup positioning dimensions during submenu expansion for long game menus and screen edges. Optional fixed footer actions and secondary-click submenus let the account shortcut menu retain its primary actions while scrolling the account list independently. |
 | `lib/scroll.dart` | Reserves a stable desktop scrollbar content lane; explicit wrappers own their controller and avoid duplicate automatic bars. |
 | `lib/dialog.dart`, `lib/form_sheet.dart`, `lib/side_sheet.dart` | Shared sheet scrollbar metrics; dialogs preserve content padding and reduced-motion behavior. |
 | `lib/theme_data.dart`, `lib/dialog.dart`, `lib/side_sheet.dart`, `lib/snap_sheet.dart` | A theme backdrop builder composes application blur around the existing barrier for dialogs, forms, side sheets and Live Activity decks. |

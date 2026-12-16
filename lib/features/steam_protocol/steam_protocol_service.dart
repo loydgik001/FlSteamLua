@@ -10,15 +10,18 @@ import '../../core/app_paths.dart';
 import '../../core/resource_coordinator.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
+import '../../l10n/localization.dart';
 import '../../platform/windows/dpapi.dart';
 import '../library/kv1.dart';
 import 'app_info.dart';
 import 'auth/steam_auth_client.dart';
 import 'cm_client.dart';
 import 'manifest/depot_manifest.dart';
+import 'steam_extraction_progress.dart';
 import 'wire/protobuf.dart';
 
 export 'app_info.dart';
+export 'steam_extraction_progress.dart';
 export 'auth/steam_auth_client.dart' show SteamAuthException;
 export 'cm_client.dart' show SteamProtocolException;
 
@@ -31,11 +34,13 @@ class SteamGuardPrompt {
 
 class SteamExtractionResult {
   const SteamExtractionResult({
+    required this.appName,
     required this.luaFile,
     required this.keyCount,
     required this.manifests,
     required this.warnings,
   });
+  final String appName;
   final String luaFile;
   final int keyCount;
   final List<String> manifests;
@@ -78,8 +83,15 @@ class SteamProtocolService extends ChangeNotifier {
     SteamCmClient? anonymousClient,
     String Function(String)? protect,
     String Function(String)? unprotect,
+    this.localSessionFile,
+    this.saveAsDefault = true,
+    List<int> Function(Uint8List, Uint8List)? decryptLocalToken,
   }) : _http = httpClient ?? http.Client(),
        _ownsHttp = httpClient == null,
+       _decryptLocalToken =
+           decryptLocalToken ??
+           ((bytes, entropy) =>
+               WindowsDpapi.unprotectBytes(bytes, entropy: entropy)),
        _protect =
            protect ??
            ((value) => WindowsDpapi.protectString(
@@ -116,6 +128,9 @@ class SteamProtocolService extends ChangeNotifier {
   final SettingsStore settings;
   final http.Client _http;
   final bool _ownsHttp;
+  final File? localSessionFile;
+  final bool saveAsDefault;
+  final List<int> Function(Uint8List, Uint8List) _decryptLocalToken;
   final String Function(String) _protect;
   final String Function(String) _unprotect;
   late final SteamCmClient _account;
@@ -124,6 +139,8 @@ class SteamProtocolService extends ChangeNotifier {
   String? _accountName;
   bool _authenticating = false;
   bool _disposed = false;
+  Future<void>? _closing;
+  final _accountOperations = <Future<void>>{};
   SteamCustomStatus? _customStatus;
 
   bool get isLoggedOn => _account.isLoggedOn;
@@ -140,6 +157,47 @@ class SteamProtocolService extends ChangeNotifier {
   bool get hasSavedSession =>
       settings.get<String>('steamSession', '').isNotEmpty;
 
+  List<String> get savedAccountNames => {
+    ?savedAccountName,
+    ...settings.get<Map<String, dynamic>>('steamAccountSessions', {}).keys,
+  }.toList();
+
+  bool hasSessionFor(String accountName) =>
+      _savedSession(accountName).isNotEmpty;
+
+  String _savedSession(String? accountName) {
+    if (accountName == null ||
+        savedAccountName?.toLowerCase() == accountName.toLowerCase()) {
+      return settings.get<String>('steamSession', '');
+    }
+    final sessions = settings.get<Map<String, dynamic>>(
+      'steamAccountSessions',
+      {},
+    );
+    final entry = sessions.entries
+        .where((entry) => entry.key.toLowerCase() == accountName.toLowerCase())
+        .firstOrNull;
+    if (entry == null) return '';
+    if (entry.value is! String) {
+      throw const FormatException('Invalid saved Steam session');
+    }
+    return entry.value as String;
+  }
+
+  void _checkOpen() {
+    if (_disposed || _closing != null) throw const TaskCancelled();
+  }
+
+  Future<T> _accountOperation<T>(Future<T> Function() action) {
+    _checkOpen();
+    final done = Completer<void>();
+    _accountOperations.add(done.future);
+    return Future<T>.sync(action).whenComplete(() {
+      _accountOperations.remove(done.future);
+      done.complete();
+    });
+  }
+
   void _changed() {
     if (!_account.isLoggedOn || _account.isPlayingBlocked) {
       if (_customStatus != null &&
@@ -150,7 +208,7 @@ class SteamProtocolService extends ChangeNotifier {
       }
       _customStatus = null;
     }
-    if (!_disposed) notifyListeners();
+    if (!_disposed && _closing == null) notifyListeners();
   }
 
   /// Connects only when explicitly requested by the user. The returned account
@@ -216,6 +274,16 @@ class SteamProtocolService extends ChangeNotifier {
     String password, {
     required Future<String?> Function(SteamGuardPrompt) onGuard,
     TaskContext? task,
+  }) => _accountOperation(
+    () =>
+        _loginWithCredentials(username, password, onGuard: onGuard, task: task),
+  );
+
+  Future<void> _loginWithCredentials(
+    String username,
+    String password, {
+    required Future<String?> Function(SteamGuardPrompt) onGuard,
+    TaskContext? task,
   }) async {
     if (_authenticating) {
       throw StateError('Steam authentication is already running');
@@ -233,6 +301,7 @@ class SteamProtocolService extends ChangeNotifier {
         password,
         guardData: _savedGuardData(username),
       );
+      _checkOpen();
       task?.checkCancelled();
       final codeConfirmations = challenge.allowedConfirmations
           .where((c) => c.needsCode)
@@ -250,6 +319,7 @@ class SteamProtocolService extends ChangeNotifier {
         final type = codeConfirmations.first;
         final code = await onGuard(SteamGuardPrompt(type.type, type.message));
         if (code == null) throw const TaskCancelled();
+        _checkOpen();
         await _auth.submitGuard(challenge, code, type.type);
       } else if (!challenge.allowedConfirmations.any((c) => c.type == 1)) {
         throw const SteamProtocolException(
@@ -259,14 +329,20 @@ class SteamProtocolService extends ChangeNotifier {
       task?.report('Waiting for Steam authentication');
       final tokens = await _auth.waitForTokens(
         challenge,
-        isCancelled: () => task?.isCancelled ?? false,
+        isCancelled: () =>
+            _disposed || _closing != null || (task?.isCancelled ?? false),
       );
+      _checkOpen();
       task?.checkCancelled();
       await _account.logOn(
         accountName: tokens.accountName,
         refreshToken: tokens.refreshToken,
         userSteamId: tokens.steamId,
       );
+      if (_disposed || _closing != null) {
+        await _account.close();
+        throw const TaskCancelled();
+      }
       _accountName = tokens.accountName;
       await _saveTokens(tokens);
     } on SteamAuthException catch (error) {
@@ -281,16 +357,23 @@ class SteamProtocolService extends ChangeNotifier {
   }
 
   String? _savedGuardData(String username) {
-    if (savedAccountName?.toLowerCase() != username.toLowerCase()) return null;
-    final encrypted = settings.get<String>('steamSession', '');
+    final encrypted = _savedSession(username);
     if (encrypted.isEmpty) return null;
     final session = jsonDecode(_unprotect(encrypted)) as Map<String, dynamic>;
     return session['guardData'] as String?;
   }
 
-  Future<void> restoreSession() async {
-    if (isLoggedOn) return;
-    final encrypted = settings.get<String>('steamSession', '');
+  Future<void> restoreSession({String? accountName}) =>
+      _accountOperation(() => _restoreSession(accountName));
+
+  Future<void> _restoreSession(String? accountName) async {
+    if (isLoggedOn &&
+        (accountName == null ||
+            currentAccountName?.toLowerCase() == accountName.toLowerCase())) {
+      return;
+    }
+    if (isLoggedOn) await logOff(forget: false);
+    final encrypted = _savedSession(accountName);
     if (encrypted.isEmpty) {
       throw const SteamProtocolException(
         'No saved Steam session; sign in first',
@@ -303,17 +386,25 @@ class SteamProtocolService extends ChangeNotifier {
       throw const FormatException('Invalid saved Steam session');
     }
     final username = session['accountName'] as String;
+    if (accountName != null &&
+        username.toLowerCase() != accountName.toLowerCase()) {
+      throw const FormatException(
+        'Saved Steam session belongs to another account',
+      );
+    }
     var token = session['refreshToken'] as String;
     await _account.logOn(
       accountName: username,
       refreshToken: token,
       userSteamId: jwtSteamId(token),
     );
+    _checkOpen();
     _accountName = username;
     final expiry = _jwtExpiry(token);
     if (expiry != null &&
         expiry.isBefore(DateTime.now().toUtc().add(const Duration(days: 30)))) {
       final renewed = await _auth.renew(_account.steamId, token);
+      _checkOpen();
       token = renewed.refreshToken;
       await _saveTokens(
         SteamAuthTokens(
@@ -327,17 +418,32 @@ class SteamProtocolService extends ChangeNotifier {
     _changed();
   }
 
-  /// Restores the current Steam client login from local.vdf.
+  /// Restores the selected Steam account from local.vdf independently of the client.
   ///
   /// Steam stores refresh-token blobs protected with DPAPI and the account
   /// name as entropy. This never prompts for a password and does not bypass
   /// the account's own Steam login.
-  Future<bool> restoreLocalSession({TaskContext? task}) async {
-    if (isLoggedOn) return true;
-    if (!Platform.isWindows) return false;
+  Future<bool> restoreLocalSession({String? accountName, TaskContext? task}) =>
+      _accountOperation(() => _restoreLocalSession(accountName, task));
+
+  Future<bool> _restoreLocalSession(
+    String? accountName,
+    TaskContext? task,
+  ) async {
+    if (isLoggedOn &&
+        (accountName == null ||
+            currentAccountName?.toLowerCase() == accountName.toLowerCase())) {
+      return true;
+    }
+    if (isLoggedOn) await logOff(forget: false);
+    if (localSessionFile == null && !Platform.isWindows) return false;
     final localAppData = Platform.environment['LOCALAPPDATA'];
-    if (localAppData == null || localAppData.isEmpty) return false;
-    final localFile = File(p.join(localAppData, 'Steam', 'local.vdf'));
+    if (localSessionFile == null &&
+        (localAppData == null || localAppData.isEmpty)) {
+      return false;
+    }
+    final localFile =
+        localSessionFile ?? File(p.join(localAppData!, 'Steam', 'local.vdf'));
     if (!await localFile.exists()) return false;
 
     final Map<String, dynamic> root;
@@ -355,10 +461,14 @@ class SteamProtocolService extends ChangeNotifier {
     ]);
     if (cache == null || cache.isEmpty) return false;
 
-    final accounts = await _localAccountNames();
-    final saved = savedAccountName;
-    if (saved != null && saved.isNotEmpty) accounts.insert(0, saved);
+    final accounts = accountName == null
+        ? await _localAccountNames()
+        : [accountName];
+    if (accounts.isEmpty) {
+      if (savedAccountName case final name?) accounts.add(name);
+    }
     for (final account in accounts.toSet()) {
+      _checkOpen();
       task?.checkCancelled();
       final entropy = Uint8List.fromList(utf8.encode(account));
       for (final raw in cache.values) {
@@ -367,18 +477,21 @@ class SteamProtocolService extends ChangeNotifier {
         if (encrypted == null || encrypted.length < 64) continue;
         List<int> clear;
         try {
-          clear = WindowsDpapi.unprotectBytes(encrypted, entropy: entropy);
+          clear = _decryptLocalToken(encrypted, entropy);
         } catch (_) {
           continue;
         }
         final token = utf8.decode(clear, allowMalformed: true).trim();
         if (!_looksLikeSteamToken(token)) continue;
+        _checkOpen();
         try {
           await _account.logOn(
             accountName: account,
             refreshToken: token,
             userSteamId: jwtSteamId(token),
           );
+          task?.checkCancelled();
+          _checkOpen();
           _accountName = account;
           await _saveTokens(
             SteamAuthTokens(
@@ -390,6 +503,8 @@ class SteamProtocolService extends ChangeNotifier {
           );
           _changed();
           return true;
+        } on TaskCancelled {
+          rethrow;
         } catch (_) {
           continue;
         }
@@ -419,11 +534,18 @@ class SteamProtocolService extends ChangeNotifier {
       final root = Kv1.parse(await file.readAsString());
       final users = _nestedMap(root, ['users']);
       if (users == null) return [];
-      return [
+      final accounts = [
         for (final value in users.values)
           if (value is Map && value['AccountName'] is String)
-            value['AccountName'] as String,
-      ].where((value) => value.isNotEmpty).toList();
+            (
+              name: value['AccountName'] as String,
+              current: value['MostRecent'] == '1',
+            ),
+      ]..sort((a, b) => (b.current ? 1 : 0).compareTo(a.current ? 1 : 0));
+      return accounts
+          .map((account) => account.name)
+          .where((name) => name.isNotEmpty)
+          .toList();
     } catch (_) {
       return [];
     }
@@ -456,25 +578,53 @@ class SteamProtocolService extends ChangeNotifier {
     return parts.length == 3 && parts.first.startsWith('ey');
   }
 
-  Future<void> _saveTokens(SteamAuthTokens tokens) async {
-    final encrypted = _protect(
-      jsonEncode({
-        'accountName': tokens.accountName,
-        'refreshToken': tokens.refreshToken,
-        'guardData': tokens.guardData,
-      }),
-    );
-    await settings.set('steamSession', encrypted);
-    await settings.set('steamAccountName', tokens.accountName);
-  }
+  Future<void> _saveTokens(SteamAuthTokens tokens) =>
+      ResourceCoordinator.shared.run(
+        [
+          ResourceAccess.write(
+            ResourceScope.file(p.join(paths.defaultRoot, 'settings.json')),
+          ),
+        ],
+        () async {
+          final encrypted = _protect(
+            jsonEncode({
+              'accountName': tokens.accountName,
+              'refreshToken': tokens.refreshToken,
+              'guardData': tokens.guardData,
+            }),
+          );
+          final sessions = Map<String, dynamic>.from(
+            settings.get<Map<String, dynamic>>('steamAccountSessions', {}),
+          );
+          sessions.removeWhere(
+            (name, _) => name.toLowerCase() == tokens.accountName.toLowerCase(),
+          );
+          sessions[tokens.accountName] = encrypted;
+          await settings.set('steamAccountSessions', sessions);
+          if (saveAsDefault || savedAccountName == null) {
+            await settings.set('steamSession', encrypted);
+            await settings.set('steamAccountName', tokens.accountName);
+          }
+        },
+      );
 
   Future<void> logOff({bool forget = true}) async {
     await stopCustomStatus();
     await _account.close();
+    final accountName = _accountName ?? savedAccountName;
     _accountName = null;
     if (forget) {
-      await settings.set('steamSession', '');
-      await settings.set('steamAccountName', '');
+      final sessions =
+          Map<String, dynamic>.from(
+            settings.get<Map<String, dynamic>>('steamAccountSessions', {}),
+          )..removeWhere(
+            (name, _) => name.toLowerCase() == accountName?.toLowerCase(),
+          );
+      await settings.set('steamAccountSessions', sessions);
+      if (savedAccountName?.toLowerCase() == accountName?.toLowerCase()) {
+        await settings.set('steamSession', '');
+        await settings.set('steamAccountName', '');
+      }
     }
     _changed();
   }
@@ -719,17 +869,22 @@ class SteamProtocolService extends ChangeNotifier {
     BigInt manifestGid, {
     Uint8List? depotKey,
     required String destination,
+    TaskContext? task,
+    ValueChanged<SteamExtractionPhase>? onPhase,
   }) async {
     if (!isLoggedOn) {
       throw const SteamProtocolException('Sign in to download Steam manifests');
     }
+    final texts = localizationsFor(settings.language);
+    onPhase?.call(SteamExtractionPhase.reading);
+    task?.report(texts.luaExtractionManifestCode('$depotId'));
     final codeReply = await _account.unified(
       'ContentServerDirectory.GetManifestRequestCode#1',
       ProtoWriter()
         ..varint(1, appId)
         ..varint(2, depotId)
-        ..varint(3, manifestGid)
-        ..string(4, 'public'),
+        // Steam's public branch is represented by an absent branch field.
+        ..varint(3, manifestGid),
     );
     final code = ProtoReader(codeReply.body).bigInt(1);
     if (code == BigInt.zero) {
@@ -737,30 +892,44 @@ class SteamProtocolService extends ChangeNotifier {
         'This Steam account cannot access the manifest',
       );
     }
+    task?.checkCancelled();
+    onPhase?.call(SteamExtractionPhase.reading);
+    task?.report(texts.luaExtractionContentServer);
     final serversReply = await _account.unified(
       'ContentServerDirectory.GetServersForSteamPipe#1',
       ProtoWriter()
         ..varint(1, 0)
         ..varint(2, 6),
     );
-    final servers = ProtoReader(serversReply.body)
-        .messages(1)
-        .where(
-          (server) =>
-              server.stringValue(8).isNotEmpty && server.intValue(10) == 0,
-        )
-        .toList();
+    final servers = ProtoReader(serversReply.body).messages(1).where((server) {
+      final allowed = server.fields.where((field) => field.number == 13);
+      return (server.stringValue(1) == 'CDN' ||
+              server.stringValue(1) == 'SteamCache') &&
+          server.stringValue(8).isNotEmpty &&
+          server.intValue(10) == 0 &&
+          (allowed.isEmpty ||
+              allowed.any((field) => field.value == BigInt.from(appId)));
+    }).toList();
     if (servers.isEmpty) {
       throw const SteamProtocolException('Steam returned no content servers');
     }
     final server = servers.first;
-    final host = server.stringValue(9, defaultValue: server.stringValue(8));
-    final uri = Uri.https(
-      host,
-      '/depot/$depotId/manifest/$manifestGid/5/$code',
-    );
+    final host = server.stringValue(8);
+    final virtualHost = server.stringValue(9);
+    final authority = virtualHost.isEmpty ? host : virtualHost;
+    final path = '/depot/$depotId/manifest/$manifestGid/5/$code';
+    final uri = switch (server.stringValue(12)) {
+      'mandatory' || 'optional' => Uri.https(authority, path),
+      _ => Uri.http(authority, path),
+    };
+    if (uri.host.isEmpty || uri.userInfo.isNotEmpty) {
+      throw const FormatException('Steam returned an invalid content server');
+    }
     var response = await _http.get(uri).timeout(const Duration(seconds: 45));
     if (response.statusCode == 403) {
+      task?.checkCancelled();
+      onPhase?.call(SteamExtractionPhase.reading);
+      task?.report(texts.luaExtractionCdnAuthorization('$depotId'));
       final tokenReply = await _account.unified(
         'ContentServerDirectory.GetCDNAuthToken#1',
         ProtoWriter()
@@ -787,6 +956,7 @@ class SteamProtocolService extends ChangeNotifier {
         uri: uri,
       );
     }
+    task?.checkCancelled();
     final manifest = DepotManifest.parse(
       response.bodyBytes,
       depotKey: depotKey,
@@ -796,6 +966,8 @@ class SteamProtocolService extends ChangeNotifier {
         'Downloaded Steam manifest does not match the requested depot/version',
       );
     }
+    onPhase?.call(SteamExtractionPhase.writing);
+    task?.report(texts.extractionStageWriting);
     await Directory(destination).create(recursive: true);
     final file = File(p.join(destination, '${depotId}_$manifestGid.manifest'));
     await file.writeAsBytes(manifest.toBytes(), flush: true);
@@ -806,16 +978,24 @@ class SteamProtocolService extends ChangeNotifier {
     int appId,
     String destination, {
     TaskContext? task,
+    ValueChanged<SteamExtractionPhase>? onPhase,
     bool includeDlc = true,
     bool downloadManifests = true,
     bool pinManifests = false,
     bool copyAchievements = true,
   }) async {
     if (!isLoggedOn) await restoreSession();
+    final texts = localizationsFor(settings.language);
     task?.checkCancelled();
-    task?.report('Querying Steam app $appId');
+    onPhase?.call(SteamExtractionPhase.reading);
+    task?.report(texts.luaExtractionQueryingApp('$appId'));
     final main = await getAppInfo(appId);
     final warnings = <String>[];
+    void warn(String message) {
+      warnings.add(message);
+      task?.log(message);
+    }
+
     final allApps = <SteamAppInfo>[main];
     if (includeDlc) {
       for (final dlcId in main.dlcAppIds) {
@@ -823,13 +1003,14 @@ class SteamProtocolService extends ChangeNotifier {
         try {
           allApps.add(await getAppInfo(dlcId));
         } catch (error) {
-          warnings.add('DLC $dlcId: $error');
+          warn(texts.luaExtractionDlcWarning('$dlcId', '$error'));
         }
       }
     }
     final depots = <int, SteamDepotInfo>{};
     for (final app in allApps) {
       for (final depot in app.depots) {
+        if (!includeDlc && depot.dlcAppId != null) continue;
         depots.putIfAbsent(depot.depotId, () => depot);
       }
     }
@@ -837,22 +1018,24 @@ class SteamProtocolService extends ChangeNotifier {
     var completed = 0;
     for (final depot in depots.values) {
       task?.checkCancelled();
+      onPhase?.call(SteamExtractionPhase.extracting);
       task?.report(
-        'Requesting depot key ${depot.depotId}',
+        texts.luaExtractionRequestingKey('${depot.depotId}'),
         completed / (depots.length + 1),
       );
+      task?.log(texts.luaExtractionRequestingKey('${depot.depotId}'));
       try {
         keys[depot.depotId] = await getDepotKey(depot.depotId, depot.appId);
       } catch (error) {
-        warnings.add('Depot ${depot.depotId}: $error');
+        warn(texts.luaExtractionDepotWarning('${depot.depotId}', '$error'));
       }
       completed++;
     }
     if (keys.isEmpty) {
-      throw const SteamProtocolException(
-        'No authorized depot keys were returned for this account',
-      );
+      throw SteamProtocolException(texts.luaExtractionNoKeys);
     }
+    onPhase?.call(SteamExtractionPhase.writing);
+    task?.report(texts.extractionStageWriting);
     await Directory(destination).create(recursive: true);
     final lua = StringBuffer(
       '-- Generated by FlSteamLua from this Steam account\n\naddappid($appId)\n',
@@ -880,7 +1063,10 @@ class SteamProtocolService extends ChangeNotifier {
           continue;
         }
         task?.checkCancelled();
-        task?.report('Downloading manifest ${depot.depotId}');
+        onPhase?.call(SteamExtractionPhase.extracting);
+        task?.report(
+          texts.luaExtractionDownloadingManifest('${depot.depotId}'),
+        );
         try {
           manifests.add(
             await downloadManifest(
@@ -889,14 +1075,20 @@ class SteamProtocolService extends ChangeNotifier {
               depot.manifestGid!,
               depotKey: keys[depot.depotId],
               destination: destination,
+              task: task,
+              onPhase: onPhase,
             ),
           );
         } catch (error) {
-          warnings.add('Manifest ${depot.depotId}: $error');
+          warn(
+            texts.luaExtractionManifestWarning('${depot.depotId}', '$error'),
+          );
         }
       }
     }
     if (copyAchievements && settings.steamPath.isNotEmpty) {
+      onPhase?.call(SteamExtractionPhase.writing);
+      task?.report(texts.extractionStageWriting);
       final stats = Directory(p.join(settings.steamPath, 'appcache', 'stats'));
       if (await stats.exists()) {
         final matches = <File>[];
@@ -917,6 +1109,7 @@ class SteamProtocolService extends ChangeNotifier {
     }
     task?.setOutputPath(destination);
     return SteamExtractionResult(
+      appName: main.name,
       luaFile: luaFile.path,
       keyCount: keys.length,
       manifests: manifests,
@@ -924,13 +1117,22 @@ class SteamProtocolService extends ChangeNotifier {
     );
   }
 
+  Future<void> close() => _closing ??= _close();
+
+  Future<void> _close() async {
+    _customStatus = null;
+    if (_ownsHttp) _http.close();
+    await Future.wait([_account.close(), _anonymous.close()]);
+    await Future.wait(_accountOperations.toList());
+    // Authentication can finish opening a socket after the first close.
+    await Future.wait([_account.close(), _anonymous.close()]);
+  }
+
   @override
   void dispose() {
     _disposed = true;
     _customStatus = null;
-    unawaited(_account.close());
-    unawaited(_anonymous.close());
-    if (_ownsHttp) _http.close();
+    unawaited(close());
     super.dispose();
   }
 }

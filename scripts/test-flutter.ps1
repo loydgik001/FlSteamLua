@@ -9,12 +9,8 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $testTemp = Join-Path $projectRoot '.temp\flutter-tests'
-$flutterBin = Join-Path $projectRoot '.flutter-sdk\bin'
-$flutterCommand = Join-Path $flutterBin 'flutter.bat'
-$dartCommand = Join-Path $flutterBin 'dart.bat'
-$previousTemp = $env:TEMP
-$previousTmp = $env:TMP
-$previousPath = $env:PATH
+$previousEnvironment = $null
+. (Join-Path $PSScriptRoot 'build-environment.ps1')
 $testScopes = [ordered]@{
     '.' = [Collections.Generic.List[string]]::new()
     'packages/prism_ui' = [Collections.Generic.List[string]]::new()
@@ -54,11 +50,11 @@ if (!$FullTests) {
     }
 }
 
-New-Item -ItemType Directory -Path $testTemp -Force | Out-Null
 try {
-    $env:TEMP = $testTemp
-    $env:TMP = $testTemp
-    $env:PATH = "$flutterBin;$previousPath"
+    $previousEnvironment = Enter-BuildEnvironment -ProjectRoot $projectRoot -TempDirectory $testTemp
+    $toolchain = Get-FlutterToolchain -ProjectRoot $projectRoot
+    $flutterCommand = $toolchain.Flutter
+    $dartCommand = $toolchain.Dart
     foreach ($scope in $testScopes.Keys) {
         if (!$FullTests -and $testScopes[$scope].Count -eq 0) { continue }
         Push-Location -LiteralPath (Join-Path $projectRoot $scope)
@@ -78,7 +74,5 @@ try {
         }
     }
 } finally {
-    $env:TEMP = $previousTemp
-    $env:TMP = $previousTmp
-    $env:PATH = $previousPath
+    if ($previousEnvironment) { Exit-BuildEnvironment -Previous $previousEnvironment }
 }

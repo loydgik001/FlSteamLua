@@ -147,10 +147,9 @@ def main() -> int:
         entry, captures, timeout = load_scenario(args.scenario)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.error(str(error))
-    flutter_bin = ROOT / ".flutter-sdk/bin"
-    flutter = flutter_bin / "flutter.bat"
-    if not flutter.is_file():
-        parser.error("Create .flutter-sdk as a junction to the project's Flutter SDK")
+    powershell = shutil.which("pwsh")
+    if powershell is None:
+        parser.error("PowerShell 7 is required; install pwsh and add it to PATH")
 
     token = uuid.uuid4().hex
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -163,7 +162,6 @@ def main() -> int:
     # Pass environments to children; never mutate the caller's environment.
     build_environment = dict(
         os.environ, TEMP=str(work / "temp"), TMP=str(work / "temp"),
-        PATH=str(flutter_bin) + os.pathsep + os.environ["PATH"],
     )
     runtime_environment = dict(
         build_environment, FLSTEAMLUA_VISUAL_OUTPUT=str(output),
@@ -176,7 +174,8 @@ def main() -> int:
         "output": str(output), "input_injection": False,
         "errors": [], "production_restored": False, "success": False,
     }
-    build_command = [str(flutter), "--suppress-analytics", "build", "windows", "--release", "--target"]
+    build_command = [powershell, "-NoProfile", "-File", str(ROOT / "scripts/build-environment.ps1"),
+                     "flutter", "--suppress-analytics", "build", "windows", "--release", "--target"]
     print(f"Run: {work}", flush=True)
     render_passed = False
     cleanup_failed = False

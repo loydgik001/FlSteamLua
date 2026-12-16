@@ -576,7 +576,10 @@ class _LiveActivityDeckState extends State<LiveActivityDeck>
                   shape: AppShape.all(AppCorner.alert),
                   shadows: shadows,
                 ),
-                child: RepaintBoundary(child: card),
+                child: TickerMode(
+                  enabled: front,
+                  child: RepaintBoundary(child: card),
+                ),
               ),
             ),
           ),

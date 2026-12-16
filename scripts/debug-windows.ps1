@@ -1,3 +1,4 @@
+#Requires -Version 7.0
 [CmdletBinding()]
 param()
 
@@ -6,26 +7,19 @@ Set-StrictMode -Version Latest
 
 $projectRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $debugTemp = Join-Path $projectRoot '.temp\windows-debug'
-$flutterBin = Join-Path $projectRoot '.flutter-sdk\bin'
-$flutterCommand = Join-Path $flutterBin 'flutter.bat'
-$previousTemp = $env:TEMP
-$previousTmp = $env:TMP
-$previousPath = $env:PATH
+$previousEnvironment = $null
+. (Join-Path $PSScriptRoot 'build-environment.ps1')
 $debugExitCode = 0
 
-New-Item -ItemType Directory -Path $debugTemp -Force | Out-Null
 Push-Location -LiteralPath $projectRoot
 try {
-    $env:TEMP = $debugTemp
-    $env:TMP = $debugTemp
-    $env:PATH = "$flutterBin;$previousPath"
+    $previousEnvironment = Enter-BuildEnvironment -ProjectRoot $projectRoot -TempDirectory $debugTemp
+    $flutterCommand = (Get-FlutterToolchain -ProjectRoot $projectRoot).Flutter
     & $flutterCommand --suppress-analytics --print-dtd run -d windows --debug --target lib/main.dart
     $debugExitCode = $LASTEXITCODE
 }
 finally {
-    $env:TEMP = $previousTemp
-    $env:TMP = $previousTmp
-    $env:PATH = $previousPath
+    if ($previousEnvironment) { Exit-BuildEnvironment -Previous $previousEnvironment }
     Pop-Location
 }
 

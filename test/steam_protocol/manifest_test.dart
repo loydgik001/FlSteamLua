@@ -116,6 +116,56 @@ void main() {
     expect(manifest.files.single.fileName, name);
     expect(() => manifest.decryptFilenames([1]), throwsArgumentError);
   });
+
+  test('Steam encrypted filename Base64 wrapped at 72 columns decrypts without exposing the encoded payload', () {
+    final key = Uint8List.fromList(List.generate(32, (index) => index));
+    final name =
+        r'folder\content\very-long-directory-name\another-directory\file.txt';
+    String wrap(String encoded) =>
+        RegExp(r'.{1,72}')
+            .allMatches(encoded)
+            .map((match) => match[0])
+            .join('\r\n');
+    final manifest = DepotManifest(
+      depotId: 123,
+      manifestGid: BigInt.one,
+      filenamesEncrypted: true,
+      files: [
+        DepotManifestFile(
+          fileName: wrap(encryptName(name, key)),
+          size: 0,
+          flags: 0,
+          linkTarget: ' \t${wrap(encryptName(name, key))}\r\n',
+        ),
+      ],
+    );
+    final result = DepotManifest.parse(manifest.toBytes(), depotKey: key);
+    expect(result.filenamesEncrypted, isFalse);
+    expect(result.files.single.fileName, name.replaceAll(r'\', '/'));
+    expect(result.files.single.linkTarget, name.replaceAll(r'\', '/'));
+    final invalid = DepotManifest(
+      depotId: 123,
+      manifestGid: BigInt.one,
+      filenamesEncrypted: true,
+      files: const [
+        DepotManifestFile(
+          fileName: 'private-invalid-payload!',
+          size: 0,
+          flags: 0,
+        ),
+      ],
+    );
+    expect(
+      () => invalid.decryptFilenames(key),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.toString(),
+          'diagnostic',
+          isNot(contains('private-invalid-payload')),
+        ),
+      ),
+    );
+  });
 }
 
 String encryptName(String name, Uint8List key) {

@@ -8,6 +8,7 @@ import 'package:prism_ui/prism_ui.dart';
 import '../../core/steam_process_actions.dart';
 import '../../core/storage_manager.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -275,7 +276,7 @@ class _BackupDetailSheetState extends State<_BackupDetailSheet> {
       await _run(
         context.l10n.restoreSaves,
         (task) => widget.service.restore(_backup, context: task),
-        activity: TaskActivity.backup,
+        activity: ProgressTaskActivity.backup,
       );
     } catch (error) {
       if (mounted) appui.showAppError(context, error);

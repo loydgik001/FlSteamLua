@@ -3,6 +3,44 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.41] - 2026-12-16
+
+### 中文
+
+#### 新增
+
+- Lua 提取支持输入多个 AppID 排队处理，并为每次提取保存历史记录。可选择本机账号或单独登录提取账号，查看密钥、清单和警告，分享 Lua 或包含全部输出文件的 ZIP，重新提取及批量删除记录与对应文件。
+- Denuvo 工单提取增加历史管理，可查看工单并进入授权页面，导出或分享 TXT/CW、重新提取及批量删除。CW 文件显示剩余有效时间，重新导出 CW 时更新文件的有效期。
+- 开发构建增加 `build.env` 本机环境配置和可提交的样例，支持指定工具入口及自动查找；提供独立的 Debug/Release 程序构建脚本和完整发布包脚本，无需在项目内创建 Flutter SDK 链接。
+
+#### 改进
+
+- Steam 账号管理支持搜索、网格与列表视图，以及在线或离线切换账号、打开用户数据目录、复制 SteamID 和移除本机登录记录。提取账号的登录会话独立保存，保留默认账号。
+- Lua 和 Denuvo 提取任务接入任务中心与实况活动，显示排队、连接、读取、提取和写入阶段，关闭提取页面后继续执行，并可从任务中心取消或重试。
+
+#### 修复
+
+- 修复 Lua 提取下载部分 Steam 公共分支清单失败的问题，按服务器能力选择内容地址与协议，并支持解密包含换行或空白的清单文件名。
+- 修复较长任务日志撑出窗口的问题，日志区域限制高度并支持独立滚动。
+
+### English
+
+#### Added
+
+- Lua extraction now accepts multiple AppIDs in a queue and saves a history record for each extraction. Choose a local account or sign in separately for extraction, review keys, manifests and warnings, share the Lua file or a ZIP containing all output files, extract again, and delete records and their files in batches.
+- Added history management to Denuvo ticket extraction, with ticket review and access to authorization, TXT/CW export and sharing, repeat extraction, and batch deletion. CW files show their remaining validity, and exporting CW again renews the file's validity period.
+- Added local build environment configuration through `build.env` and a versioned example, with explicit tool paths and automatic discovery. Separate scripts build the Debug/Release application or a complete release package without requiring a Flutter SDK link inside the project.
+
+#### Improved
+
+- Steam account management now supports search, grid and list views, online or offline account switching, opening userdata, copying SteamIDs and removing local login records. Extraction sessions are saved separately while preserving the default account.
+- Lua and Denuvo extraction tasks now appear in the task center and Live Activities, showing waiting, connecting, reading, extracting and writing stages. Tasks continue after leaving the extraction page and can be cancelled or retried from the task center.
+
+#### Fixed
+
+- Fixed failures downloading some Steam public-branch manifests during Lua extraction. Content addresses and protocols now follow server capabilities, and encrypted manifest filenames accept line breaks and whitespace.
+- Fixed long task logs extending beyond the window. The log area now has a height limit and scrolls independently.
+
 ## [0.1.40] - 2026-12-16
 
 ### 中文

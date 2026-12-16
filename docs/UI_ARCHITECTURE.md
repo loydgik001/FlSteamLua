@@ -36,6 +36,14 @@ Prism 弹性按钮按下或拖动时会绘制到静止边界之外。父布局�
 
 确实无法提供空间的操作可使用 Flapp 的 `ActionButton`。它组合 Prism 固定表面按钮并保留按下、焦点、禁用和回调语义。页面可通过 `AppScaffold.actionGroupBuilder` 选择 `ActionButtonGroup`；其他操作组继续使用默认的 Prism 呈现。`SideSheetScaffold` 不提供这个选项。
 
+## 任务与活动卡片
+
+`TaskCenter` 负责执行、进度、取消、重试和任务历史。`TaskActivity` 是纯 Dart 的活动标记接口；任务持有业务描述对象，任务中心只维护正在展示的活动集合。
+
+`LiveActivityCard` 和 `LiveActivityDeck` 提供卡片布局、翻页和前排可见性，应用的 `LiveActivityBar` 连接任务标题、进度消息与取消操作。`TaskActivityPresenter<A>` 接收对应类型的活动描述，提供图标和动画；应用组合入口在 `app/task_activity_registry.dart` 注册这些实现。
+
+通用进度展示位于 `features/tasks`，提取阶段、描述对象和 Steam 到文件夹的动画位于 `features/tools/extraction`。协议层报告自己的类型化提取阶段，由提取服务映射到业务活动状态。新增业务在所属目录实现描述对象与呈现接口，并在应用入口注册；业务阶段由真实操作更新，动画时钟只控制视觉运动。
+
 ## 状态与生命周期
 
 UI 包渲染明确传入的状态并调用回调，应用服务负责文件、网络、Steam 与原生操作。动画保持时间属于呈现状态，不能代替真实成功、失败或取消结果。关闭页面只移除观察关系，不自动结束已被业务服务接受的任务。

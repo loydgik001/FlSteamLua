@@ -1342,7 +1342,247 @@
   "configurationActions": "Configuration actions",
   "jsonDefinitions": "JSON definitions",
   "luaExtraction": "Lua extraction",
-  "luaExtractionDescription": "Query the selected Steam app, fetch its authorized depot keys and write a Lua file plus optional manifests. The account must own the game.",
+  "extractionStageWaiting": "Waiting to extract",
+  "extractionStageConnecting": "Connecting to Steam",
+  "extractionStageReading": "Reading Steam data",
+  "extractionStageExtracting": "Collecting extracted files",
+  "extractionStageWriting": "Writing to the folder",
+  "extractionOutputFolder": "Output folder",
+  "luaExtractionAppIdsHint": "Enter one or more AppIDs…",
+  "luaExtractionDescription": "Extract Lua and optional manifests for one or more games using an independently selected Steam account. Tasks show progress; extraction history manages the files. The account must own the games.",
+  "luaExtractionBatchHint": "Enter one or more AppIDs, separated by spaces, commas or new lines. Picking a local game adds it to the list.",
+  "luaExtractionManagedOutput": "The app manages extraction files. Tasks show live progress and logs; completed files are available from extraction history.",
+  "luaExtractionAccountHint": "The selected account connects independently of the Steam client. Current is the default; you can select a remembered account or sign in to another account.",
+  "luaExtractionDefaultAccount": "Current · {accountName}",
+  "@luaExtractionDefaultAccount": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionCredentialsRequired": "Enter your account name and password.",
+  "luaExtractionSignInRequired": "Sign in to {accountName} from the extraction page, then retry the task.",
+  "@luaExtractionSignInRequired": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionQueued": "{count} extraction tasks added. You can continue adding games.",
+  "@luaExtractionQueued": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "luaExtractionWaiting": "Waiting to extract AppID {appId}",
+  "@luaExtractionWaiting": {
+    "placeholders": {
+      "appId": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionUsingAccount": "Connecting extraction account {accountName}",
+  "@luaExtractionUsingAccount": {
+    "placeholders": {
+      "accountName": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionQueryingApp": "Querying Steam app {appId}",
+  "@luaExtractionQueryingApp": {
+    "placeholders": {
+      "appId": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionRequestingKey": "Requesting depot key {id}",
+  "@luaExtractionRequestingKey": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionDownloadingManifest": "Downloading manifest for depot {id}",
+  "@luaExtractionDownloadingManifest": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionManifestCode": "Requesting manifest code for depot {id}",
+  "@luaExtractionManifestCode": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionContentServer": "Selecting a Steam content server",
+  "luaExtractionCdnAuthorization": "Requesting CDN authorization for depot {id}",
+  "@luaExtractionCdnAuthorization": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionDlcWarning": "DLC {id}: {error}",
+  "@luaExtractionDlcWarning": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionDepotWarning": "Depot {id}: {error}",
+  "@luaExtractionDepotWarning": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionManifestWarning": "Manifest {id}: {error}",
+  "@luaExtractionManifestWarning": {
+    "placeholders": {
+      "id": {
+        "type": "String"
+      },
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "luaExtractionNoKeys": "No authorized depot keys were returned. Check that this account owns the game.",
+  "luaExtractionCompletedWithWarnings": "{keys} depot keys · {manifests} manifests · {count} items incomplete",
+  "@luaExtractionCompletedWithWarnings": {
+    "placeholders": {
+      "keys": {
+        "type": "String"
+      },
+      "manifests": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "luaExtractionHistory": "Extraction history",
+  "luaExtractionHistoryEmpty": "No extraction history",
+  "luaExtractionHistoryEmptyHint": "Completed extractions appear here. Share Lua files or the complete ZIP, extract again, or delete files.",
+  "luaExtractionShareLua": "Share Lua",
+  "luaExtractionShareZip": "Share complete ZIP",
+  "luaExtractionShared": "Extraction files shared",
+  "luaExtractionShareUnavailable": "File sharing is unavailable. Open the extraction folder to access the files.",
+  "luaExtractionDeleteConfirmation": "Delete {count} extraction records and their saved files?",
+  "@luaExtractionDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "luaExtractionDeleted": "Deleted {count} extraction records",
+  "@luaExtractionDeleted": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "denuvoExtractionTask": "Extract tickets · {name}",
+  "@denuvoExtractionTask": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionWaiting": "Waiting to extract tickets for {name}",
+  "@denuvoExtractionWaiting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionReading": "Reading tickets for {name} from local Steam",
+  "@denuvoExtractionReading": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionSaving": "Saving tickets and extraction history",
+  "denuvoExtractionSaved": "Tickets for {name} saved to extraction history",
+  "@denuvoExtractionSaved": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoExtractionValidityNotice": "Each CW export starts a new 30-minute file validity window. Exporting again does not fetch new Steam credentials.",
+  "denuvoExtractionQueued": "Ticket extraction added to tasks. You can continue extracting other games.",
+  "denuvoExtractionManagedOutput": "The app manages ticket files. View progress and logs in Tasks, and manage completed files from extraction history in the toolbar.",
+  "denuvoExtractionHistory": "Ticket extraction history",
+  "denuvoExtractionHistoryEmpty": "No ticket extraction history",
+  "denuvoExtractionShared": "Ticket file shared",
+  "denuvoExtractionExported": "Ticket file exported",
+  "denuvoExtractionDeleteConfirmation": "Delete {count} ticket extraction records and their saved files?",
+  "@denuvoExtractionDeleteConfirmation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "denuvoCwNotExported": "CW file has not been exported",
+  "denuvoCwRemaining": "CW expires in {time}",
+  "@denuvoCwRemaining": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoCwRemainingLabel": "CW time remaining",
+  "denuvoShareTxt": "Share TXT tickets",
+  "denuvoShareCw": "Share CW tickets",
+  "denuvoExtractionRecordedAt": "Extracted · {time}",
+  "@denuvoExtractionRecordedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoCwExportedAt": "Latest CW export · {time}",
+  "@denuvoCwExportedAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "denuvoDeleteExpiredRecords": "Delete records with expired CW files",
   "denuvoTicketExtraction": "Denuvo ticket extraction",
   "denuvoTicketExtractionDescription": "Extract AppTicket and ETicket from the signed-in local Steam user. The account must own the game.",
   "steamLoginRequired": "Sign in to Steam before extracting Lua content.",
@@ -1368,7 +1608,7 @@
     }
   },
   "extractLua": "Extract Lua",
-  "luaExtractionComplete": "Lua extraction complete · {keys} depot keys · {manifests} manifests",
+  "luaExtractionComplete": "{keys} depot keys · {manifests} manifests",
   "@luaExtractionComplete": {
     "placeholders": {
       "keys": {
@@ -1986,7 +2226,23 @@
   "steamWillOpenItsOwnLogin": "Steam will open its own sign-in flow. Sign in there, then return and refresh the account list.",
   "noSteamAccounts": "No Steam accounts found",
   "noSteamAccountsDescription": "Start Steam and sign in, then refresh this page.",
-  "accountManagerHint": "Switching accounts restarts Steam. Account credentials stay inside Steam.",
+  "searchSteamAccounts": "Search names, accounts or Steam IDs",
+  "launchSteamOnline": "Launch Steam online",
+  "launchSteamOffline": "Launch Steam offline",
+  "openSteamAccountUserdata": "Open userdata folder",
+  "copySteamId64": "Copy SteamID64",
+  "copySteamId3": "Copy SteamID3 (numeric)",
+  "steamAccountIdCopied": "Steam account ID copied",
+  "removeSteamAccount": "Remove account",
+  "removeSteamAccountConfirm": "Remove the saved account record for “{name}”? Userdata files and game saves will be kept.",
+  "@removeSteamAccountConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "steamAccountRemoved": "Account removed",
   "chooseAFolder": "Choose a folder",
   "chooseTheSteamInstallationFolderContainingSteamExe": "Choose the Steam installation folder containing steam.exe.",
   "theLuaFolderDoesNotExistChooseAnExistingFolder": "The Lua folder does not exist. Choose an existing folder.",
@@ -2880,7 +3136,7 @@
   "ticketExportFormat": "Extracted file format",
   "ticketFormatTxt": "TXT plaintext",
   "ticketFormatCw": "CW encrypted",
-  "ticketExtractionFormatDescription": "TXT is easy to inspect. CW uses AES-256 encryption for transfer to FlSteamLua and compatible tools and is valid for 30 minutes.",
+  "ticketExtractionFormatDescription": "TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Each CW export starts a new 30-minute validity window.",
   "ticketIdentityNotSet": "Not set",
   "ticketAccountUnavailable": "Not signed in or unavailable",
   "applyTicketPreserveIdentity": "Apply tickets, preserve identity",

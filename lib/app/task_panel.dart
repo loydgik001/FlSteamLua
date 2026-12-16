@@ -245,6 +245,8 @@ class TaskPanel extends StatelessWidget {
 }
 
 class _TaskCard extends StatelessWidget {
+  static const _maxLogHeightFraction = .5;
+
   const _TaskCard({
     required this.task,
     required this.onCancel,
@@ -414,21 +416,38 @@ class _TaskCard extends StatelessWidget {
                           ),
                           shape: ui.AppShape.md,
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: SelectionArea(
-                            child: Text(
-                              [
-                                ...task.logs,
-                                if (task.error != null) '${task.error}',
-                              ].join('\n'),
-                              style: ui.AppTextStyle.caption1
-                                  .of(context)
-                                  .copyWith(
-                                    fontFamily: 'Consolas',
-                                    height: 1.5,
-                                    color: context.colorScheme.onSurfaceVariant,
+                        child: ConstrainedBox(
+                          key: ValueKey('task-logs-${task.id}'),
+                          constraints: BoxConstraints(
+                            maxHeight:
+                                MediaQuery.sizeOf(context).height *
+                                _maxLogHeightFraction,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: ui.Scrollbar(
+                              controller: null,
+                              thumbVisibility: true,
+                              child: SingleChildScrollView(
+                                primary: true,
+                                child: SelectionArea(
+                                  child: Text(
+                                    [
+                                      ...task.logs,
+                                      if (task.error != null) '${task.error}',
+                                    ].join('\n'),
+                                    style: ui.AppTextStyle.caption1
+                                        .of(context)
+                                        .copyWith(
+                                          fontFamily: 'Consolas',
+                                          height: 1.5,
+                                          color: context
+                                              .colorScheme
+                                              .onSurfaceVariant,
+                                        ),
                                   ),
+                                ),
+                              ),
                             ),
                           ),
                         ),

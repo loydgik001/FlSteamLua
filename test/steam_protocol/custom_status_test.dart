@@ -39,9 +39,9 @@ void main() {
       await fixture.waitForStatuses(1);
       expect(fixture.presencePackets.map((p) => p.messageType), [716, 5410]);
       expect(ProtoReader(fixture.presencePackets.first.body).intValue(1), 1);
-      var game = ProtoReader(
-        fixture.statusPackets.first.body,
-      ).messages(1).single;
+      var game = ProtoReader(fixture.statusPackets.first.body)
+          .messages(1)
+          .single;
       expect(game.field(2)!.wireType, 1);
       expect(game.bigInt(2), BigInt.parse('15190414816125648896'));
       expect(game.stringValue(7), '测试状态');
@@ -64,9 +64,8 @@ void main() {
         716,
       ]);
       expect(
-        ProtoReader(
-          fixture.presencePackets.last.body,
-        ).intValue(1, defaultValue: -1),
+        ProtoReader(fixture.presencePackets.last.body)
+            .intValue(1, defaultValue: -1),
         0,
       );
       expect(fixture.packets.any((p) => p.messageType == 9601), isFalse);
@@ -95,9 +94,8 @@ void main() {
       await fixture.waitForMessage(716, 2);
       expect(fixture.statusPackets.last.body, isEmpty);
       expect(
-        ProtoReader(
-          fixture.presencePackets.last.body,
-        ).intValue(1, defaultValue: -1),
+        ProtoReader(fixture.presencePackets.last.body)
+            .intValue(1, defaultValue: -1),
         0,
       );
       await fixture.playingState(blocked: false, appId: 0);
@@ -199,14 +197,17 @@ class _PrepareService extends SteamProtocolService {
   final calls = <String>[];
   bool localAvailable = false;
   @override
-  Future<bool> restoreLocalSession({TaskContext? task}) async {
+  Future<bool> restoreLocalSession({
+    String? accountName,
+    TaskContext? task,
+  }) async {
     calls.add('local');
     account.isLoggedOn = localAvailable;
     return localAvailable;
   }
 
   @override
-  Future<void> restoreSession() async {
+  Future<void> restoreSession({String? accountName}) async {
     calls.add('saved');
     account.isLoggedOn = true;
   }

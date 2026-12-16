@@ -11,7 +11,8 @@ import 'package:fl_steam_lua/features/patching/goldberg_game_info_service.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_generation_session.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_generation_sheet.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter/gestures.dart' show PointerDeviceKind;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerScrollEvent;
 import 'package:flutter/rendering.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,8 +131,9 @@ void main() {
       await tester.pumpAndSettle();
       final logText = find.text(logs.join('\n'));
       expect(logText, findsOneWidget);
+      final logViewport = find.byKey(ValueKey('task-logs-${oldest.task.id}'));
       expect(
-        tester.getBottomRight(logText).dy,
+        tester.getBottomRight(logViewport).dy,
         lessThanOrEqualTo(tester.getBottomRight(list.first).dy),
       );
       final latest = tasks.begin('Latest transfer');
@@ -145,6 +147,88 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final sidebar in [false, true]) {
+    testWidgets(
+      'expanded logs cap their height and scroll independently with sidebar=$sidebar',
+      (tester) async {
+        tester.view.physicalSize = const Size(1100, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final tasks = TaskCenter();
+        addTearDown(tasks.dispose);
+        final short = tasks.begin('Short task')..log('A short log');
+        tasks.complete(short);
+        final long = tasks.begin('Long task');
+        for (var index = 0; index < 120; index++) {
+          long.log('Transferred file $index');
+        }
+        tasks.complete(long);
+        await tester.pumpWidget(
+          TestApp(
+            home: Builder(
+              builder: (context) => TestPage(
+                child: TextButton(
+                  onPressed: () => showTaskPanel(
+                    context: context,
+                    tasks: tasks,
+                    sidebar: sidebar,
+                  ),
+                  child: const Text('open tasks'),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('open tasks'));
+        await tester.pumpAndSettle();
+        final outer = tester
+            .state<ScrollableState>(
+              find
+                  .descendant(
+                    of: find.byType(TaskPanel),
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            )
+            .position;
+        for (final task in [short, long]) {
+          final card = find.byKey(ValueKey(task.task.id));
+          await tester.tap(
+            find.descendant(of: card, matching: find.text('Show logs')),
+          );
+          await tester.pumpAndSettle();
+        }
+        final shortViewport = find.byKey(
+          ValueKey('task-logs-${short.task.id}'),
+        );
+        final viewport = find.byKey(ValueKey('task-logs-${long.task.id}'));
+        final inner = tester
+            .state<ScrollableState>(
+              find.descendant(of: viewport, matching: find.byType(Scrollable)),
+            )
+            .position;
+        expect(tester.getSize(shortViewport).height, lessThan(400));
+        expect(tester.getSize(viewport).height, closeTo(400, .01));
+        expect(inner.maxScrollExtent, greaterThan(0));
+        final outerOffset = outer.pixels;
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: tester.getCenter(viewport),
+            scrollDelta: const Offset(0, 160),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(inner.pixels, greaterThan(0));
+        expect(outer.pixels, closeTo(outerOffset, .01));
+        tester.view.physicalSize = const Size(1100, 600);
+        await tester.pumpAndSettle();
+        expect(tester.getSize(viewport).height, closeTo(300, .01));
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   testWidgets(
     'stacked tasks swipe away completed records in either direction',

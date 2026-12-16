@@ -55,7 +55,7 @@ FlSteamLua 是面向 Windows 10/11 x64 的开源桌面应用。它把游戏库�
 
 ## 开发
 
-项目使用固定版本的完整 Flutter SDK，通过仓库根目录的 `.flutter-sdk` 链接供脚本和编辑器使用。SDK 版本、环境配置与调试步骤统一见[Windows 开发与调试](docs/DEBUGGING.md)。
+项目使用固定版本的完整 Flutter SDK，通过本机 `build.env` 配置工具入口，未配置时自动查找。Git 保留 `build.env.example` 样例。SDK 版本、环境配置与调试步骤统一见[Windows 开发与调试](docs/DEBUGGING.md)。
 
 配置好环境后，在仓库根目录启动调试：
 

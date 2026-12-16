@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../core/steam_process_actions.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -85,7 +86,7 @@ class _KernelSetupPanelState extends State<KernelSetupPanel> {
         } else {
           await widget.service.runStep(step, context: task);
         }
-      }, activity: installing ? TaskActivity.update : null);
+      }, activity: installing ? ProgressTaskActivity.update : null);
       if (mounted) appui.showAppSuccess(context, texts.operationCompleted);
     } on TaskCancelled {
       if (mounted) appui.showAppFeedback(context, texts.operationCancelled);

@@ -36,6 +36,14 @@ Prism's elastic buttons paint beyond their resting bounds while pressed or dragg
 
 Actions that cannot provide this room may use Flapp's `ActionButton`. It composes fixed-surface Prism buttons while preserving press, focus, disabled and callback semantics. A page can select `ActionButtonGroup` through `AppScaffold.actionGroupBuilder`; other groups retain the default Prism presentation. `SideSheetScaffold` does not expose this option.
 
+## Tasks and activity cards
+
+`TaskCenter` owns execution, progress, cancellation, retries and task history. `TaskActivity` is a pure Dart marker interface. A task holds its business description object while the task center maintains the set of activities currently presented.
+
+`LiveActivityCard` and `LiveActivityDeck` provide card layout, paging and front-card visibility. The application's `LiveActivityBar` connects task titles, progress messages and cancellation. `TaskActivityPresenter<A>` receives the corresponding typed activity description and provides its glyph and animation. The application composition registers these implementations in `app/task_activity_registry.dart`.
+
+Standard progress presentation lives in `features/tasks`. Extraction stages, descriptions and the Steam-to-folder animation live in `features/tools/extraction`. The protocol reports its own typed extraction phases, which the extraction service maps to business activity state. A new business implements its description and presenter in its own directory and registers it at the application entry. Actual operations update business stages; animation clocks drive only visual motion.
+
 ## State and lifecycle
 
 UI packages render explicit state and invoke callbacks. Application services own filesystem, network, Steam and native operations. Animation holds are presentation state and do not replace actual success, failure or cancellation. Closing a page removes observation without automatically ending work accepted by a business service.

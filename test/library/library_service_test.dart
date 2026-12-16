@@ -50,9 +50,8 @@ void main() {
       }),
     );
     if (installed) {
-      await Directory(
-        p.join(root, 'steamapps', 'common', 'game-$appId'),
-      ).create(recursive: true);
+      await Directory(p.join(root, 'steamapps', 'common', 'game-$appId'))
+          .create(recursive: true);
     }
   }
 
@@ -108,51 +107,57 @@ void main() {
     },
   );
 
-  test('local account catalogue carries each real cached avatar path', () async {
-    await write(
-      p.join(steam.path, 'config', 'loginusers.vdf'),
-      Kv1.stringify({
-        'users': {
-          '76561197960265770': {
-            'AccountName': 'alice',
-            'PersonaName': 'Alice',
-            'MostRecent': '1',
+  test(
+    'local account catalogue carries each real cached avatar path',
+    () async {
+      await write(
+        p.join(steam.path, 'config', 'loginusers.vdf'),
+        Kv1.stringify({
+          'users': {
+            '76561197960265770': {
+              'AccountName': 'alice',
+              'PersonaName': 'Alice',
+              'MostRecent': '1',
+            },
+            '76561197960265771': {'AccountName': 'bob', 'PersonaName': 'Bob'},
+            '76561197960265772': {
+              'AccountName': 'carol',
+              'PersonaName': 'Carol',
+            },
           },
-          '76561197960265771': {'AccountName': 'bob', 'PersonaName': 'Bob'},
-          '76561197960265772': {'AccountName': 'carol', 'PersonaName': 'Carol'},
-        },
-      }),
-    );
-    final cache = Directory(p.join(steam.path, 'config', 'avatarcache'));
-    await cache.create(recursive: true);
-    final alice = File(p.join(cache.path, '76561197960265770.png'));
-    final bob = File(p.join(cache.path, '76561197960265771.jpg'));
-    await alice.writeAsBytes(
-      base64Decode(
-        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR42mMUSTnBwMDAxMDAwMDAAAAOdgFEn1yZ+AAAAABJRU5ErkJggg==',
-      ),
-    );
-    await bob.writeAsBytes(
-      base64Decode(
-        '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCcAAKI/9k=',
-      ),
-    );
-    final accounts = await library.listAccounts();
-    final byName = {
-      for (final account in accounts) account.accountName: account,
-    };
-    expect(byName['alice']!.avatarPath, alice.path);
-    expect(byName['bob']!.avatarPath, bob.path);
-    expect(byName['carol']!.avatarPath, isNull);
-    expect(accounts.first.accountName, 'alice');
-    expect(accounts.first.mostRecent, isTrue);
-    expect(library.avatarPath(byName['alice']!), alice.path);
-    expect(library.avatarPath(byName['bob']!), bob.path);
-    expect(
-      await File(p.join(cache.path, '76561197960265772.png')).exists(),
-      isFalse,
-    );
-  });
+        }),
+      );
+      final cache = Directory(p.join(steam.path, 'config', 'avatarcache'));
+      await cache.create(recursive: true);
+      final alice = File(p.join(cache.path, '76561197960265770.png'));
+      final bob = File(p.join(cache.path, '76561197960265771.jpg'));
+      await alice.writeAsBytes(
+        base64Decode(
+          'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR42mMUSTnBwMDAxMDAwMDAAAAOdgFEn1yZ+AAAAABJRU5ErkJggg==',
+        ),
+      );
+      await bob.writeAsBytes(
+        base64Decode(
+          '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABQf/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCcAAKI/9k=',
+        ),
+      );
+      final accounts = await library.listAccounts();
+      final byName = {
+        for (final account in accounts) account.accountName: account,
+      };
+      expect(byName['alice']!.avatarPath, alice.path);
+      expect(byName['bob']!.avatarPath, bob.path);
+      expect(byName['carol']!.avatarPath, isNull);
+      expect(accounts.first.accountName, 'alice');
+      expect(accounts.first.mostRecent, isTrue);
+      expect(library.avatarPath(byName['alice']!), alice.path);
+      expect(library.avatarPath(byName['bob']!), bob.path);
+      expect(
+        await File(p.join(cache.path, '76561197960265772.png')).exists(),
+        isFalse,
+      );
+    },
+  );
 
   test(
     'reads current Steam account playtime for installed and Lua games',
@@ -326,9 +331,8 @@ void main() {
   test(
     'duplicate AppID prefers actual installed copy and active Lua',
     () async {
-      final other = await Directory(
-        p.join(fixture.path, 'Other Library'),
-      ).create();
+      final other = await Directory(p.join(fixture.path, 'Other Library'))
+          .create();
       await write(
         p.join(steam.path, 'steamapps', 'libraryfolders.vdf'),
         Kv1.stringify({
@@ -394,19 +398,25 @@ void main() {
     },
   );
 
-  test('reads configured TOML Lua paths including relative locations', () async {
-    await write(
-      p.join(steam.path, 'opensteamtool.toml'),
-      '[other]\nactive = true\n[lua]\npaths = ["custom/lua", "D:/not-existing"]\n',
-    );
-    await write(p.join(steam.path, 'custom', 'lua', '77.lua'), 'addappid(77)');
-    await library.scan();
-    expect(library.games.single.appId, 77);
-    expect(
-      library.games.single.luaPath,
-      p.join(steam.path, 'custom', 'lua', '77.lua'),
-    );
-  });
+  test(
+    'reads configured TOML Lua paths including relative locations',
+    () async {
+      await write(
+        p.join(steam.path, 'opensteamtool.toml'),
+        '[other]\nactive = true\n[lua]\npaths = ["custom/lua", "D:/not-existing"]\n',
+      );
+      await write(
+        p.join(steam.path, 'custom', 'lua', '77.lua'),
+        'addappid(77)',
+      );
+      await library.scan();
+      expect(library.games.single.appId, 77);
+      expect(
+        library.games.single.luaPath,
+        p.join(steam.path, 'custom', 'lua', '77.lua'),
+      );
+    },
+  );
 
   test('Lua enable and disable moves files without dropping content', () async {
     final source = await write(
@@ -437,13 +447,9 @@ void main() {
       await library.setFavorite(10, true);
       await library.scan();
       expect(library.games.single.isFavorite, isTrue);
-      final data =
-          jsonDecode(
-                await File(
-                  paths.file(p.join('data', 'library.json')),
-                ).readAsString(),
-              )
-              as Map;
+      final data = jsonDecode(
+        await File(paths.file(p.join('data', 'library.json'))).readAsString(),
+      ) as Map;
       expect(data['10']['favorite'], isTrue);
       await library.deleteLua(10);
       expect(library.games, isEmpty);
@@ -484,46 +490,39 @@ void main() {
     expect(repeated.skipped, hasLength(3));
   });
 
-  test(
-    'zip import flattens Lua into a core-loaded directory and rejects traversal',
-    () async {
-      final archive = Archive()
-        ..addFile(
-          ArchiveFile(
-            'config/lua/nested/10.lua',
-            12,
-            utf8.encode('addappid(10)'),
-          ),
-        )
-        ..addFile(
-          ArchiveFile(
-            'depotcache/11_1234.manifest',
-            8,
-            utf8.encode('manifest'),
-          ),
-        );
-      final zip = File(p.join(fixture.path, 'games.zip'));
-      await zip.writeAsBytes(ZipEncoder().encode(archive));
-      final result = await library.importFiles([zip.path]);
-      expect(result.errors, isEmpty);
-      expect(result.written, hasLength(2));
-      expect(
-        await File(p.join(steam.path, 'config', 'lua', '10.lua')).exists(),
-        isTrue,
+  test('zip import flattens Lua into a core-loaded directory and rejects traversal', () async {
+    final archive = Archive()
+      ..addFile(
+        ArchiveFile(
+          'config/lua/nested/10.lua',
+          12,
+          utf8.encode('addappid(10)'),
+        ),
+      )
+      ..addFile(
+        ArchiveFile('depotcache/11_1234.manifest', 8, utf8.encode('manifest')),
       );
-      expect(library.games.single.appId, 10);
-      final malicious = Archive()
-        ..addFile(ArchiveFile('../20.lua', 12, utf8.encode('addappid(20)')));
-      final badZip = File(p.join(fixture.path, 'bad.zip'));
-      await badZip.writeAsBytes(ZipEncoder().encode(malicious));
-      final rejected = await library.importFiles([badZip.path]);
-      expect(rejected.errors, hasLength(1));
-      expect(
-        await File(p.join(steam.path, 'config', '20.lua')).exists(),
-        isFalse,
-      );
-    },
-  );
+    final zip = File(p.join(fixture.path, 'games.zip'));
+    await zip.writeAsBytes(ZipEncoder().encode(archive));
+    final result = await library.importFiles([zip.path]);
+    expect(result.errors, isEmpty);
+    expect(result.written, hasLength(2));
+    expect(
+      await File(p.join(steam.path, 'config', 'lua', '10.lua')).exists(),
+      isTrue,
+    );
+    expect(library.games.single.appId, 10);
+    final malicious = Archive()
+      ..addFile(ArchiveFile('../20.lua', 12, utf8.encode('addappid(20)')));
+    final badZip = File(p.join(fixture.path, 'bad.zip'));
+    await badZip.writeAsBytes(ZipEncoder().encode(malicious));
+    final rejected = await library.importFiles([badZip.path]);
+    expect(rejected.errors, hasLength(1));
+    expect(
+      await File(p.join(steam.path, 'config', '20.lua')).exists(),
+      isFalse,
+    );
+  });
 
   test(
     'lists local accounts and updates only most recent offline preference',
@@ -561,6 +560,131 @@ void main() {
       expect(parsed['users']['76561198000000002']['WantsOfflineMode'], isNull);
     },
   );
+
+  test('account removal retains userdata and other accounts', () async {
+    final login = await write(
+      p.join(steam.path, 'config', 'loginusers.vdf'),
+      Kv1.stringify({
+        'users': {
+          '76561197960265770': {
+            'AccountName': 'alice',
+            'PersonaName': 'Alice',
+            'MostRecent': '1',
+          },
+          '76561197960265771': {
+            'AccountName': 'bob',
+            'PersonaName': 'Bob',
+            'RememberPassword': '1',
+          },
+        },
+      }),
+    );
+    await library.refreshAccounts();
+    final alice = library.accounts.first;
+    final userdata = await write(
+      p.join(steam.path, 'userdata', '42', '10', 'remote', 'save.dat'),
+      'saved game',
+    );
+    final avatar = await write(
+      p.join(steam.path, 'config', 'avatarcache', '${alice.steamId}.png'),
+      'cached avatar',
+    );
+    await library.openAccountUserdata(alice);
+    expect(
+      opened.single,
+      Uri.directory(
+        p.join(steam.path, 'userdata', '42'),
+        windows: Platform.isWindows,
+      ),
+    );
+    await library.removeAccount(alice);
+    expect(library.accounts.single.accountName, 'bob');
+    expect(library.accounts.single.personaName, 'Bob');
+    expect(Kv1.parse(await login.readAsString())['users'], {
+      '76561197960265771': {
+        'AccountName': 'bob',
+        'PersonaName': 'Bob',
+        'RememberPassword': '1',
+      },
+    });
+    expect(await userdata.readAsString(), 'saved game');
+    expect(await avatar.readAsString(), 'cached avatar');
+    await expectLater(library.removeAccount(alice), throwsStateError);
+    expect(library.accounts.single.accountName, 'bob');
+  });
+
+  test('account switching applies offline choice before restart and defaults online', () async {
+    final login = await write(
+      p.join(steam.path, 'config', 'loginusers.vdf'),
+      Kv1.stringify({
+        'users': {
+          '76561197960265770': {
+            'AccountName': 'alice',
+            'MostRecent': '1',
+            'AutoLogin': '1',
+            'WantsOfflineMode': '0',
+            'SkipOfflineModeWarning': '0',
+          },
+          '76561197960265771': {'AccountName': 'bob', 'RememberPassword': '1'},
+        },
+      }),
+    );
+    var running = true;
+    var expectedOffline = true;
+    final calls = <String>[];
+    library.dispose();
+    library = LibraryService(
+      paths: paths,
+      settings: settings,
+      processRunner: (command, args) async {
+        if (command == 'tasklist.exe') {
+          return ProcessResult(1, 0, running ? '"steam.exe","1"' : '', '');
+        }
+        expect(command, 'taskkill.exe');
+        calls.add('stop');
+        running = false;
+        return ProcessResult(1, 0, '', '');
+      },
+      autoLoginWriter: (accountName) async {
+        calls.add('select:$accountName');
+      },
+      processStarter: (executable, arguments, {workingDirectory}) async {
+        expect(executable, p.join(steam.path, 'steam.exe'));
+        expect(workingDirectory, steam.path);
+        expect(arguments, isEmpty);
+        final users = Kv1.parse(await login.readAsString())['users'];
+        expect(users['76561197960265770']['MostRecent'], '0');
+        expect(users['76561197960265770']['AutoLogin'], '0');
+        expect(users['76561197960265770']['WantsOfflineMode'], '0');
+        final bob = users['76561197960265771'];
+        expect(bob['MostRecent'], '1');
+        expect(bob['AutoLogin'], '1');
+        expect(bob['WantsOfflineMode'], expectedOffline ? '1' : '0');
+        expect(bob['SkipOfflineModeWarning'], expectedOffline ? '1' : '0');
+        expect(bob['RememberPassword'], '1');
+        expect(library.accounts.first.accountName, 'bob');
+        expect(library.accounts.first.mostRecent, isTrue);
+        expect(library.offlineSetting.confirmed, expectedOffline);
+        expect(settings.get<bool>('offlineMode', false), expectedOffline);
+        calls.add('start');
+        running = true;
+      },
+    );
+
+    await library.switchAccount('bob', offline: true);
+    expectedOffline = false;
+    await library.switchAccount('bob');
+    expect(calls, [
+      'stop',
+      'select:bob',
+      'start',
+      'stop',
+      'select:bob',
+      'start',
+    ]);
+    await expectLater(library.switchAccount('unknown'), throwsArgumentError);
+    expect(calls, hasLength(6));
+  });
 
   test('launch and install URI fallback opens requested AppID', () async {
     await write(p.join(steam.path, 'config', 'lua', '10.lua'), 'addappid(10)');
@@ -669,9 +793,8 @@ void main() {
         expect(Kv1.parse(await file.readAsString()), before);
         expect(await library.readSpacewarLanguage(), 'schinese');
         expect(
-          await File(
-            p.join(steam.path, 'steamapps', 'appmanifest_480.acf'),
-          ).exists(),
+          await File(p.join(steam.path, 'steamapps', 'appmanifest_480.acf'))
+              .exists(),
           isFalse,
         );
       },
@@ -731,9 +854,8 @@ void main() {
         throwsStateError,
       );
       expect(
-        await File(
-          p.join(steam.path, 'steamapps', 'appmanifest_480.acf'),
-        ).exists(),
+        await File(p.join(steam.path, 'steamapps', 'appmanifest_480.acf'))
+            .exists(),
         isFalse,
       );
     });
@@ -1030,9 +1152,8 @@ void main() {
         p.join(fixture.path, 'profile', 'FlSteamLua'),
       );
       await File(p.join(steam.path, 'steam.exe')).writeAsString('fixture');
-      await File(
-        p.join(dedicatedRoot.path, 'OpenSteamTool.dll'),
-      ).create(recursive: true);
+      await File(p.join(dedicatedRoot.path, 'OpenSteamTool.dll'))
+          .create(recursive: true);
       final app = Directory(p.join(fixture.path, 'app-runtime'));
       await app.create();
       final helper = File(p.join(app.path, 'dedicated_steam_launcher.exe'));
@@ -1067,9 +1188,8 @@ void main() {
 
       expect(launches, [helper.path]);
       expect(opened.single.toString(), 'steam://install/42');
-      final config = await File(
-        p.join(dedicatedRoot.path, 'launch.ini'),
-      ).readAsString();
+      final config = await File(p.join(dedicatedRoot.path, 'launch.ini'))
+          .readAsString();
       expect(config, contains('SteamRoot=${steam.path}'));
       expect(config, contains('KernelRoot=${dedicatedRoot.path}'));
     },

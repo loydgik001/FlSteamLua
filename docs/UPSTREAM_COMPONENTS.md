@@ -47,7 +47,7 @@ CodeForge 使用官方 `9.10.0` Dart 实现，MIT 原始声明与资源保留在
 | --- | --- |
 | `lib/app.dart` | 增加 `themeTransitionBuilder`，让应用接入桌面生命周期感知的主题过渡，同时保留 Prism 默认实现。 |
 | `lib/collapsible_section.dart` | 折叠标题可选择计数与标签样式，支持不同业务分组。 |
-| `lib/context_menu.dart`、`lib/popup.dart` | 透传菜单可见项上限，子菜单展开时同步更新定位尺寸，适配长游戏菜单和屏幕边缘。 |
+| `lib/context_menu.dart`、`lib/popup.dart` | 透传菜单可见项上限，子菜单展开时同步更新定位尺寸，适配长游戏菜单和屏幕边缘。账号快捷菜单通过可选固定底部操作与右键子菜单接口，保留左键操作并让账号列表独立滚动。 |
 | `lib/scroll.dart` | 为桌面滚动条保留稳定内容通道；显式包装器管理自己的控制器，避免重复自动滚动条。 |
 | `lib/dialog.dart`、`lib/form_sheet.dart`、`lib/side_sheet.dart` | 共享 sheet 滚动条度量；对话框兼顾正文内边距和减少动画设置。 |
 | `lib/theme_data.dart`、`lib/dialog.dart`、`lib/side_sheet.dart`、`lib/snap_sheet.dart` | 主题可传入遮罩背景构建器，在原有遮罩外组合应用背景模糊，供弹窗、表单、侧栏和实况卡组共用。 |

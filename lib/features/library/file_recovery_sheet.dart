@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/storage_manager.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -278,7 +279,7 @@ class _FileRecoveryDetailState extends State<_FileRecoveryDetail> {
           context.l10n.fileRecoveryRestore,
           (task) => widget.library.restoreContentBackup(preview, context: task),
           appId: widget.backup.appId,
-          activity: TaskActivity.backup,
+          activity: ProgressTaskActivity.backup,
         );
       }
       if (!mounted) return;

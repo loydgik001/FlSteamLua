@@ -14,6 +14,7 @@ import 'package:prism_ui/prism_ui.dart';
 import '../core/app_paths.dart';
 import '../core/storage_manager.dart';
 import '../core/task_center.dart';
+import '../features/tasks/progress_task_activity.dart';
 import '../platform/desktop/folder_launcher.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -204,7 +205,7 @@ class _DataManagementPageState extends State<DataManagementPage> {
           );
         },
         exclusive: true,
-        activity: TaskActivity.transfer,
+        activity: ProgressTaskActivity.transfer,
       );
       if (mounted) {
         appui.showAppSuccess(context, context.l10n.storageFolderUpdated);

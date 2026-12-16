@@ -285,7 +285,10 @@ class DepotManifest {
 
   static String _decryptName(String encoded, List<int> key) {
     try {
-      final cipherText = base64Decode(encoded);
+      // SteamKit accepts whitespace in line-wrapped Base64 filenames.
+      final cipherText = base64Decode(
+        encoded.replaceAll(RegExp(r'[ \t\r\n]'), ''),
+      );
       if (cipherText.length < 32 || cipherText.length % 16 != 0) {
         throw const FormatException('Invalid encrypted filename size');
       }
@@ -308,9 +311,9 @@ class DepotManifest {
           : clear.length;
       return utf8.decode(clear.sublist(0, end)).replaceAll(r'\', '/');
     } on FormatException {
-      rethrow;
-    } catch (error) {
-      throw FormatException('Cannot decrypt manifest filename: $error');
+      throw const FormatException('Invalid encrypted Steam manifest filename');
+    } catch (_) {
+      throw const FormatException('Cannot decrypt Steam manifest filename');
     }
   }
 }

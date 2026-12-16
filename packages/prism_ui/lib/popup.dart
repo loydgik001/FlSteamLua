@@ -7,7 +7,8 @@ import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart' show SpringSimulation;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, HapticFeedback, KeyDownEvent, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/l10n.dart';
 import 'package:prism_ui/card_surface.dart';
@@ -1840,6 +1841,7 @@ class PopupMenuItem {
     this.keepsOpen = false,
     this.section,
     this.subItems = const [],
+    this.subItemsOnSecondaryTap = false,
   });
 
   final String label;
@@ -1860,6 +1862,10 @@ class PopupMenuItem {
   /// inline section of an iOS menu does.
   final PopupMenuSection? section;
   final List<PopupMenuItem> subItems;
+
+  /// Keeps the primary action and opens [subItems] with a secondary click or
+  /// the keyboard's context-menu command.
+  final bool subItemsOnSecondaryTap;
 }
 
 class PopupMenuSection {
@@ -1873,12 +1879,20 @@ const _menuMaxWidth = 280.0;
 const _defaultMaxVisibleItems = 7;
 
 class PopupMenu extends StatefulWidget {
-  const PopupMenu({super.key, required this.items, this.maxVisibleItems});
+  const PopupMenu({
+    super.key,
+    required this.items,
+    this.footerItems = const [],
+    this.maxVisibleItems,
+  });
 
   static final double labelMaxWidth =
       _menuMaxWidth - 2 * _cardInset - _itemPadding.horizontal;
 
   final List<PopupMenuItem> items;
+
+  /// Root actions that remain visible below the scrolling items.
+  final List<PopupMenuItem> footerItems;
 
   /// Half of the next row shows past these, so the cut tells the menu scrolls.
   /// Setting them builds only the rows in view, which needs rows of one height.
@@ -2022,6 +2036,7 @@ class _PopupMenuState extends State<PopupMenu>
   /// them all costs its first frame a row each; its rows share one height.
   bool _buildsLazily(_MenuLevel level) =>
       widget.maxVisibleItems != null &&
+      widget.footerItems.isEmpty &&
       level.owner == null &&
       level.items.every(
         (item) =>
@@ -2136,7 +2151,9 @@ class _PopupMenuState extends State<PopupMenu>
   List<_MenuLevel> _resolveLevels() {
     final levels = [
       _MenuLevel(
-        items: widget.items,
+        items: widget.footerItems.isEmpty
+            ? widget.items
+            : [...widget.items, ...widget.footerItems],
         top: 0,
         fromWidth: _menuMinWidth,
         minWidth: _menuMinWidth,
@@ -2415,7 +2432,8 @@ class _PopupMenuState extends State<PopupMenu>
     final color = item.danger ? colorScheme.error : colorScheme.onSurface;
     final foregroundColor = enabled ? color : color.opacity30;
     Widget? arrow;
-    if (item.subItems.isNotEmpty) {
+    if (item.subItems.isNotEmpty &&
+        (!item.subItemsOnSecondaryTap || index == _headerIndex)) {
       arrow = GlyphIcon(
         Glyphs.chevronForward,
         size: _submenuArrowSize,
@@ -2491,7 +2509,9 @@ class _PopupMenuState extends State<PopupMenu>
         index,
         onTap,
         togglesSubMenu:
-            item.subItems.isNotEmpty && !(index == _headerIndex && _folding),
+            item.subItems.isNotEmpty &&
+            (!item.subItemsOnSecondaryTap || index == _headerIndex) &&
+            !(index == _headerIndex && _folding),
       ),
       behavior: HitTestBehavior.opaque,
       child: Semantics(
@@ -2545,7 +2565,7 @@ class _PopupMenuState extends State<PopupMenu>
     required bool active,
   }) {
     final pressed = active && _pressed == index;
-    if (item.subItems.isNotEmpty) {
+    if (item.subItems.isNotEmpty && !item.subItemsOnSecondaryTap) {
       return Builder(
         builder: (itemContext) => _buildRow(
           itemContext,
@@ -2557,7 +2577,7 @@ class _PopupMenuState extends State<PopupMenu>
       );
     }
     final onPressed = item.onPressed;
-    return _buildRow(
+    final child = _buildRow(
       context,
       item: item,
       index: index,
@@ -2567,6 +2587,29 @@ class _PopupMenuState extends State<PopupMenu>
         _ when item.keepsOpen => () => _toggle(item, onPressed),
         _ => () => _select(onPressed),
       },
+    );
+    if (item.subItems.isEmpty || !item.subItemsOnSecondaryTap) {
+      return child;
+    }
+    return Builder(
+      builder: (itemContext) => Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onKeyEvent: (_, event) {
+          final key = event.logicalKey;
+          if (key == LogicalKeyboardKey.contextMenu ||
+              (key == LogicalKeyboardKey.f10 &&
+                  HardwareKeyboard.instance.isShiftPressed)) {
+            if (event is KeyDownEvent) _push(itemContext, index);
+            return KeyEventResult.handled;
+          }
+          return KeyEventResult.ignored;
+        },
+        child: GestureDetector(
+          onSecondaryTapUp: (_) => _push(itemContext, index),
+          child: child,
+        ),
+      ),
     );
   }
 
@@ -2598,7 +2641,11 @@ class _PopupMenuState extends State<PopupMenu>
         ? level.items.indexWhere((item) => item.checked == true)
         : -1;
     final items = [
-      for (var index = 0; index < level.items.length; index++) ...[
+      for (
+        var index = 0;
+        index < (owner == null ? widget.items.length : level.items.length);
+        index++
+      ) ...[
         if (level.items[index].section case final section?) ...[
           if (index > 0) const Divider(height: _dividerHeight, thickness: 1),
           if (section.title case final title?)
@@ -2649,6 +2696,68 @@ class _PopupMenuState extends State<PopupMenu>
       ],
     );
   }
+
+  Widget _buildPinnedContent(
+    BuildContext context,
+    _MenuLevel level, {
+    required bool active,
+    required int? covered,
+    required double endInset,
+  }) => IntrinsicWidth(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.items.isNotEmpty) ...[
+          Flexible(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Padding(
+                padding: EdgeInsetsDirectional.only(end: endInset),
+                child: _buildContent(
+                  context,
+                  level,
+                  active: active,
+                  covered: covered,
+                ),
+              ),
+            ),
+          ),
+          const Divider(height: _dividerHeight, thickness: 1),
+        ],
+        Padding(
+          padding: EdgeInsetsDirectional.only(end: endInset),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (
+                var index = 0;
+                index < widget.footerItems.length;
+                index++
+              ) ...[
+                if (widget.footerItems[index].section case final section?) ...[
+                  if (index > 0)
+                    const Divider(height: _dividerHeight, thickness: 1),
+                  if (section.title case final title?)
+                    _buildSectionTitle(context, title),
+                ],
+                Opacity(
+                  opacity: widget.items.length + index == covered ? 0 : 1,
+                  child: _buildItem(
+                    context,
+                    widget.footerItems[index],
+                    widget.items.length + index,
+                    active: active,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _buildLevel(
     BuildContext context,
@@ -2750,7 +2859,15 @@ class _PopupMenuState extends State<PopupMenu>
                       top: _cardInset,
                       bottom: _cardInset,
                     ),
-                    child: _buildsLazily(level)
+                    child: level.owner == null && widget.footerItems.isNotEmpty
+                        ? _buildPinnedContent(
+                            context,
+                            level,
+                            active: !receding,
+                            covered: covered,
+                            endInset: endInset,
+                          )
+                        : _buildsLazily(level)
                         ? _buildLazyContent(context, level)
                         : SingleChildScrollView(
                             physics: const ClampingScrollPhysics(),

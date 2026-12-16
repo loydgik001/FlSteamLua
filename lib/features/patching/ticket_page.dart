@@ -75,6 +75,8 @@ class _TicketPageState extends State<TicketPage> {
   String? _warning;
   List<TicketCredentialBackup> _credentialBackups = [];
   List<TicketAuthorizationRecord> _records = const [];
+  final _scroll = ScrollController();
+  Timer? _validityTimer;
 
   @override
   void initState() {
@@ -93,6 +95,26 @@ class _TicketPageState extends State<TicketPage> {
         unawaited(_refreshContext(ticket));
       }
     });
+    _updateValidityTimer();
+  }
+
+  void _updateValidityTimer() {
+    _validityTimer?.cancel();
+    final expiresAt = _ticket?.expiresAt;
+    if (expiresAt == null || !DateTime.now().toUtc().isBefore(expiresAt)) {
+      return;
+    }
+    _validityTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {});
+      if (!DateTime.now().toUtc().isBefore(expiresAt)) timer.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _validityTimer?.cancel();
+    _scroll.dispose();
+    super.dispose();
   }
 
   Future<void> _loadCredentialBackups() async {
@@ -263,6 +285,7 @@ class _TicketPageState extends State<TicketPage> {
       _plan = null;
       _warning = null;
     });
+    _updateValidityTimer();
     await _readPlan(ticket);
   }
 
@@ -397,6 +420,16 @@ class _TicketPageState extends State<TicketPage> {
     return DateFormat.yMMMd(locale).add_Hm().format(value.toLocal());
   }
 
+  String _remaining(DateTime expiresAt) {
+    final seconds =
+        (expiresAt.difference(DateTime.now().toUtc()).inMilliseconds / 1000)
+            .ceil()
+            .clamp(0, 1800);
+    final time =
+        '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+    return context.l10n.denuvoCwRemaining(time);
+  }
+
   Widget _recordRow(AppLocalizations texts, TicketAuthorizationRecord record) {
     final source = record.source == AuthorizationTicketSource.cw
         ? texts.ticketSourceCw(record.formatVersion ?? '3.0')
@@ -454,6 +487,43 @@ class _TicketPageState extends State<TicketPage> {
     ),
   );
 
+  Widget _emptyState(AppLocalizations texts) => Padding(
+    key: const ValueKey('ticket-empty-state'),
+    padding: EdgeInsets.only(
+      top: flapp.pageContentTopInset,
+      bottom: MediaQuery.paddingOf(context).bottom,
+    ),
+    child: LayoutBuilder(
+      builder: (context, constraints) => ui.Scrollbar(
+        controller: _scroll,
+        child: SingleChildScrollView(
+          controller: _scroll,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                ui.NullStatus(
+                  key: const ValueKey('ticket-empty-content'),
+                  scrollable: false,
+                  label: texts.noActiveAuthorization,
+                  illustration: flapp.AppIllustration.data,
+                  action: flapp.ActionButton(
+                    key: const ValueKey('empty-import-ticket'),
+                    size: ui.TonalButtonSize.bar,
+                    glyph: flapp.AppGlyphs.importFile,
+                    label: texts.importTicketFile,
+                    onPressed: _busy ? null : _import,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final texts = context.l10n;
@@ -463,7 +533,7 @@ class _TicketPageState extends State<TicketPage> {
     final cwExpired =
         ticket?.source == AuthorizationTicketSource.cw &&
         expiresAt != null &&
-        expiresAt.isBefore(DateTime.now().toUtc());
+        !DateTime.now().toUtc().isBefore(expiresAt);
     final warningRows = <Widget>[
       if (_warning != null)
         ui.DecorationListItem(
@@ -525,136 +595,135 @@ class _TicketPageState extends State<TicketPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ListView(
-              padding: ui.Scrollbar.pageContentPadding(
-                context,
-                top: flapp.pageContentTopInset,
-                bottom: 28 + MediaQuery.paddingOf(context).bottom,
+            if (ticket == null && _records.isEmpty)
+              _emptyState(texts)
+            else
+              ui.Scrollbar(
+                controller: _scroll,
+                child: ListView(
+                  controller: _scroll,
+                  padding: ui.Scrollbar.pageContentPadding(
+                    context,
+                    top: flapp.pageContentTopInset,
+                    bottom: 28 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  children: [
+                    if (ticket != null) ...[
+                      ui.generateSection(
+                        title: texts.authorizationInformation,
+                        items: [
+                          ui.DecorationListItem(
+                            leading: const ui.GlyphIcon(
+                              flapp.AppGlyphs.key,
+                              size: 20,
+                            ),
+                            title: Text(_gameName(ticket.appId)),
+                            subtitle: Text(
+                              'AppID ${ticket.appId} · '
+                              'AppTicket ${ticket.appTicket.length} bytes · '
+                              'ETicket ${ticket.eTicket.length} bytes',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          ui.DecorationListItem(
+                            title: Text(texts.currentSteamLoginAccount),
+                            subtitle: Text(
+                              _currentAccount ?? texts.ticketAccountUnavailable,
+                            ),
+                          ),
+                          ui.DecorationListItem(
+                            title: Text(texts.ticketOwnerAccount),
+                            subtitle: Text(ticket.steamId.toString()),
+                          ),
+                          ui.DecorationListItem(
+                            title: Text(texts.cachedAuthorizationIdentity),
+                            subtitle: Text(
+                              _plan == null
+                                  ? texts.ticketAccountUnavailable
+                                  : _plan!.before.steamId ??
+                                        texts.ticketIdentityNotSet,
+                            ),
+                          ),
+                          if (_luaFound != null)
+                            ui.DecorationListItem(
+                              leading: ui.GlyphIcon(
+                                _luaFound!
+                                    ? flapp.AppGlyphs.checkCircle
+                                    : flapp.AppGlyphs.code,
+                                size: 20,
+                              ),
+                              title: Text(texts.matchingLua),
+                              subtitle: Text(
+                                _luaFound!
+                                    ? '${texts.matchingLuaFound}${game?.luaPath == null ? '' : '\n${game!.luaPath}'}'
+                                    : texts.matchingLuaMissing,
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (ticket.source == AuthorizationTicketSource.cw)
+                        ui.generateSection(
+                          title: texts.ticketCwMetadata,
+                          items: [
+                            ui.DecorationListItem(
+                              title: Text(texts.ticketSourceFormat),
+                              subtitle: Text(
+                                texts.ticketSourceCw(
+                                  ticket.formatVersion ?? '3.0',
+                                ),
+                              ),
+                            ),
+                            if (ticket.createdAt != null &&
+                                ticket.expiresAt != null)
+                              ui.DecorationListItem(
+                                title: Text(texts.ticketValidity),
+                                subtitle: Text(
+                                  texts.ticketCwTimeRange(
+                                    _formatDateTime(ticket.createdAt!),
+                                    _formatDateTime(ticket.expiresAt!),
+                                  ),
+                                ),
+                              ),
+                            if (expiresAt != null && !cwExpired)
+                              ui.DecorationListItem(
+                                title: Text(texts.denuvoCwRemainingLabel),
+                                subtitle: Text(_remaining(expiresAt)),
+                              ),
+                          ],
+                        ),
+                      if (warningRows.isNotEmpty)
+                        ui.generateSection(
+                          title: texts.ticketWarnings,
+                          items: warningRows,
+                        ),
+                      if (_plan != null && _plan!.lua.isNotEmpty)
+                        ui.generateSection(
+                          title: texts.ticketLuaCleanup,
+                          items: [
+                            for (final edit in _plan!.lua)
+                              ui.DecorationListItem(
+                                title: Text(p.basename(edit.path)),
+                                subtitle: Text(
+                                  texts.ticketLuaRemovalCount(
+                                    edit.statements.length.toString(),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
+                    if (_records.isNotEmpty)
+                      ui.generateSection(
+                        title: texts.ticketRecords,
+                        items: [
+                          for (final record in _records)
+                            _recordRow(texts, record),
+                        ],
+                      ),
+                  ],
+                ),
               ),
-              children: [
-                if (ticket == null && _records.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 22),
-                    child: ui.NullStatus(
-                      scrollable: false,
-                      label: texts.noActiveAuthorization,
-                      illustration: flapp.AppIllustration.data,
-                      action: flapp.ActionButton(
-                        key: const ValueKey('empty-import-ticket'),
-                        size: ui.TonalButtonSize.bar,
-                        glyph: flapp.AppGlyphs.importFile,
-                        label: texts.importTicketFile,
-                        onPressed: _busy ? null : _import,
-                      ),
-                    ),
-                  )
-                else if (ticket != null) ...[
-                  ui.generateSection(
-                    title: texts.authorizationInformation,
-                    items: [
-                      ui.DecorationListItem(
-                        leading: const ui.GlyphIcon(
-                          flapp.AppGlyphs.key,
-                          size: 20,
-                        ),
-                        title: Text(_gameName(ticket.appId)),
-                        subtitle: Text(
-                          'AppID ${ticket.appId} · '
-                          'AppTicket ${ticket.appTicket.length} bytes · '
-                          'ETicket ${ticket.eTicket.length} bytes',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      ui.DecorationListItem(
-                        title: Text(texts.currentSteamLoginAccount),
-                        subtitle: Text(
-                          _currentAccount ?? texts.ticketAccountUnavailable,
-                        ),
-                      ),
-                      ui.DecorationListItem(
-                        title: Text(texts.ticketOwnerAccount),
-                        subtitle: Text(ticket.steamId.toString()),
-                      ),
-                      ui.DecorationListItem(
-                        title: Text(texts.cachedAuthorizationIdentity),
-                        subtitle: Text(
-                          _plan == null
-                              ? texts.ticketAccountUnavailable
-                              : _plan!.before.steamId ??
-                                    texts.ticketIdentityNotSet,
-                        ),
-                      ),
-                      if (_luaFound != null)
-                        ui.DecorationListItem(
-                          leading: ui.GlyphIcon(
-                            _luaFound!
-                                ? flapp.AppGlyphs.checkCircle
-                                : flapp.AppGlyphs.code,
-                            size: 20,
-                          ),
-                          title: Text(texts.matchingLua),
-                          subtitle: Text(
-                            _luaFound!
-                                ? '${texts.matchingLuaFound}${game?.luaPath == null ? '' : '\n${game!.luaPath}'}'
-                                : texts.matchingLuaMissing,
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (ticket.source == AuthorizationTicketSource.cw)
-                    ui.generateSection(
-                      title: texts.ticketCwMetadata,
-                      items: [
-                        ui.DecorationListItem(
-                          title: Text(texts.ticketSourceFormat),
-                          subtitle: Text(
-                            texts.ticketSourceCw(ticket.formatVersion ?? '3.0'),
-                          ),
-                        ),
-                        if (ticket.createdAt != null &&
-                            ticket.expiresAt != null)
-                          ui.DecorationListItem(
-                            title: Text(texts.ticketValidity),
-                            subtitle: Text(
-                              texts.ticketCwTimeRange(
-                                _formatDateTime(ticket.createdAt!),
-                                _formatDateTime(ticket.expiresAt!),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  if (warningRows.isNotEmpty)
-                    ui.generateSection(
-                      title: texts.ticketWarnings,
-                      items: warningRows,
-                    ),
-                  if (_plan != null && _plan!.lua.isNotEmpty)
-                    ui.generateSection(
-                      title: texts.ticketLuaCleanup,
-                      items: [
-                        for (final edit in _plan!.lua)
-                          ui.DecorationListItem(
-                            title: Text(p.basename(edit.path)),
-                            subtitle: Text(
-                              texts.ticketLuaRemovalCount(
-                                edit.statements.length.toString(),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                ],
-                if (_records.isNotEmpty)
-                  ui.generateSection(
-                    title: texts.ticketRecords,
-                    items: [
-                      for (final record in _records) _recordRow(texts, record),
-                    ],
-                  ),
-              ],
-            ),
             if (_dragging)
               Positioned.fill(
                 child: flapp.FileDropOverlay(

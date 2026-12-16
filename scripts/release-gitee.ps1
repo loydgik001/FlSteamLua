@@ -81,7 +81,7 @@ try {
     # In resume mode, ensure the source archive still describes this checkout.
     $sourceZip = [IO.Compression.ZipFile]::OpenRead($artifacts[2])
     try {
-        $sourceFiles = @(Invoke-Git ls-files --cached --others --exclude-standard -- .github .gitignore .metadata .vscode AGENTS.md CHANGELOG.md LICENSE README.md README.en.md THIRD-PARTY-NOTICES.md THIRD-PARTY-NOTICES.en.md pubspec.yaml pubspec.lock analysis_options.yaml l10n.yaml lib assets bin docs extensions native packaging packages scripts tool test third_party windows)
+        $sourceFiles = @(Invoke-Git ls-files --cached --others --exclude-standard -- .github .gitignore .metadata .vscode AGENTS.md CHANGELOG.md LICENSE README.md README.en.md THIRD-PARTY-NOTICES.md THIRD-PARTY-NOTICES.en.md build.env.example pubspec.yaml pubspec.lock analysis_options.yaml l10n.yaml lib assets bin docs extensions native packaging packages scripts tool test third_party windows)
         $sourceFiles = @($sourceFiles | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf })
         if ($sourceZip.Entries.Count -ne $sourceFiles.Count) { throw 'Source archive is stale. Rebuild the release.' }
         foreach ($file in $sourceFiles) {

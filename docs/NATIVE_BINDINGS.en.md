@@ -9,8 +9,8 @@ The Steam worker calls the Windows x64 C ABI in `native/steam_bridge/steam_bridg
 Install Windows LLVM and add its bin to PATH. The generator uses `clang -print-resource-dir` for matching C headers, and ffigen loads libclang. After installing project dependencies, run:
 
 ```powershell
-.\.flutter-sdk\bin\dart.bat run tool/ffigen.dart
-.\.flutter-sdk\bin\dart.bat analyze --fatal-infos
+./scripts/build-environment.ps1 dart run tool/ffigen.dart
+./scripts/build-environment.ps1 dart analyze --fatal-infos
 ```
 
 Regenerate after header changes and align the function inclusion list with actual `NativeSteam` calls. Edit the header/generator rather than `.g.dart`. Generated preambles retain original bridge zlib notices.
@@ -25,7 +25,7 @@ The fixture DLL includes the production header and provides deterministic bridge
 cmake -S test/achievements/fixtures -B build/steam_bridge_fixture -A x64
 cmake --build build/steam_bridge_fixture --config Release
 $env:FLSTEAMLUA_STEAM_BRIDGE_TEST_LIBRARY = (Resolve-Path build/steam_bridge_fixture/Release/steam_bridge_fixture.dll).Path
-.\.flutter-sdk\bin\flutter.bat test --no-pub --concurrency=1 test/achievements/native_steam_test.dart
+./scripts/build-environment.ps1 flutter test --no-pub --concurrency=1 test/achievements/native_steam_test.dart
 ```
 
 Fixtures address UTF-16 paths, UTF-8 text, integer/floating widths, ticket buffers, polling and handles. Tests explicitly skip without the fixture path. They establish the Dart facade and C ABI, not compatibility with a running Steam client.

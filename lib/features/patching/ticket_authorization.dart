@@ -105,6 +105,12 @@ class AuthorizationTicket {
     return _validated(appId: appId, appTicket: app, eTicket: encrypted);
   }
 
+  factory AuthorizationTicket.fromPayload({
+    required int appId,
+    required Uint8List appTicket,
+    required Uint8List eTicket,
+  }) => _validated(appId: appId, appTicket: appTicket, eTicket: eTicket);
+
   static AuthorizationTicket _validated({
     required int appId,
     required Uint8List appTicket,
@@ -114,7 +120,10 @@ class AuthorizationTicket {
     DateTime? createdAt,
     DateTime? expiresAt,
   }) {
-    if (appTicket.length < 20 || eTicket.isEmpty) {
+    if (appId <= 0 ||
+        appId > 0xffffffff ||
+        appTicket.length < 20 ||
+        eTicket.isEmpty) {
       throw const FormatException('Ticket payload is too short');
     }
     final data = ByteData.sublistView(appTicket);

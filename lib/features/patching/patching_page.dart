@@ -17,6 +17,7 @@ import '../../core/app_paths.dart';
 import '../../core/game_entry.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -445,7 +446,7 @@ class _PatchPageState extends State<_PatchPage> {
         await widget.library.downloadPatch(game.appId, option, context: task);
       },
       appId: game.appId,
-      activity: TaskActivity.download,
+      activity: ProgressTaskActivity.download,
     );
   }
 
@@ -457,7 +458,7 @@ class _PatchPageState extends State<_PatchPage> {
         await widget.library.downloadScript(game.appId, script, context: task);
       },
       appId: game.appId,
-      activity: TaskActivity.download,
+      activity: ProgressTaskActivity.download,
     );
   }
 
@@ -479,7 +480,7 @@ class _PatchPageState extends State<_PatchPage> {
         );
       },
       appId: appId,
-      activity: TaskActivity.download,
+      activity: ProgressTaskActivity.download,
     );
   }
 
@@ -510,7 +511,7 @@ class _PatchPageState extends State<_PatchPage> {
         );
       },
       appId: game.appId,
-      activity: TaskActivity.download,
+      activity: ProgressTaskActivity.download,
     );
     if (received != null && mounted) {
       await _install(received!, quick: true, installGame: game);

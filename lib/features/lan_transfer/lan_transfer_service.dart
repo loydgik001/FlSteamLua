@@ -8,6 +8,7 @@ import '../../core/app_paths.dart';
 import '../../core/game_entry.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -665,7 +666,7 @@ class LanTransferService extends ChangeNotifier {
         localizationsFor(settings.language).lanTransferTask(session.gameName),
         appId: session.appId,
         actionId: session.id,
-        activity: TaskActivity.transfer,
+        activity: ProgressTaskActivity.transfer,
       );
       _sessionTasks[session.id] = context;
     }
@@ -717,7 +718,7 @@ class LanTransferService extends ChangeNotifier {
         texts.lanTransferTask(batch.gameName),
         appId: batch.appId,
         actionId: key,
-        activity: TaskActivity.transfer,
+        activity: ProgressTaskActivity.transfer,
       );
       _sessionTasks[key] = context;
     }

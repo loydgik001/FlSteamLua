@@ -12,13 +12,24 @@
 
 ## 构建与检查
 
-PowerShell 7、固定 Flutter SDK、Go、Git、Visual Studio C++ 和 Inno Setup 就绪后运行：
+只构建 Windows 程序及其相邻运行文件时使用：
+
+```powershell
+./scripts/build-windows.ps1 -Configuration Debug
+./scripts/build-windows.ps1 -Configuration Release
+```
+
+默认配置为 `Release`，输出分别位于 `build/windows/x64/runner/Debug` 和 `build/windows/x64/runner/Release`，无需 Inno Setup。启动调试会话和热重载使用 `debug-windows.ps1`，见[调试指南](DEBUGGING.md)。
+
+完整发布包需要 PowerShell 7、固定 Flutter SDK、Go、Git、Visual Studio C++ 和 Inno Setup，默认检查还使用 Python 和 Node.js。就绪后运行：
 
 ```powershell
 ./scripts/build-release.ps1
 ```
 
-`dist` 生成 Windows x64 安装 EXE、便携 ZIP、源码 ZIP及三份 SHA-256 sidecar。脚本读取 pubspec 版本，检查并构建原生组件和应用；`-SkipChecks` 只用于相关检查已完成的构建。
+`dist` 生成 Windows x64 安装 EXE、便携 ZIP、源码 ZIP及三份 SHA-256 sidecar。脚本读取 pubspec 版本，执行发布检查，并调用 `build-windows.ps1 -Configuration Release` 构建程序与运行文件；`-SkipChecks` 只用于相关检查已完成的构建。`build-release.ps1` 仅构建本地产物，提交、推送和上传由下文的 `release-gitee.ps1` 执行。
+
+脚本读取本机 `build.env`，未配置的工具自动查找。配置项和格式见[环境配置](DEBUGGING.md#开发环境)。CMake 和 Inno Setup 的命令行覆盖参数分别为 `-CMake` 和 `-InnoCompiler`。
 
 发布测试清单 `scripts/release-tests.txt` 按本次相对于上个稳定版的核心行为及契约影响选择，包含版本/changelog 检查，不累积过去发布的历史测试。应用、Prism、Flapp 分别在自身上下文运行。单独执行清单可用 `scripts/test-flutter.ps1`；明确需要完整回归时使用 `-FullTests`。
 

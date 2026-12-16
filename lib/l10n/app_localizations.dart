@@ -4708,11 +4708,357 @@ abstract class AppLocalizations {
   /// **'Lua extraction'**
   String get luaExtraction;
 
+  /// No description provided for @extractionStageWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to extract'**
+  String get extractionStageWaiting;
+
+  /// No description provided for @extractionStageConnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting to Steam'**
+  String get extractionStageConnecting;
+
+  /// No description provided for @extractionStageReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading Steam data'**
+  String get extractionStageReading;
+
+  /// No description provided for @extractionStageExtracting.
+  ///
+  /// In en, this message translates to:
+  /// **'Collecting extracted files'**
+  String get extractionStageExtracting;
+
+  /// No description provided for @extractionStageWriting.
+  ///
+  /// In en, this message translates to:
+  /// **'Writing to the folder'**
+  String get extractionStageWriting;
+
+  /// No description provided for @extractionOutputFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Output folder'**
+  String get extractionOutputFolder;
+
+  /// No description provided for @luaExtractionAppIdsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one or more AppIDs…'**
+  String get luaExtractionAppIdsHint;
+
   /// No description provided for @luaExtractionDescription.
   ///
   /// In en, this message translates to:
-  /// **'Query the selected Steam app, fetch its authorized depot keys and write a Lua file plus optional manifests. The account must own the game.'**
+  /// **'Extract Lua and optional manifests for one or more games using an independently selected Steam account. Tasks show progress; extraction history manages the files. The account must own the games.'**
   String get luaExtractionDescription;
+
+  /// No description provided for @luaExtractionBatchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter one or more AppIDs, separated by spaces, commas or new lines. Picking a local game adds it to the list.'**
+  String get luaExtractionBatchHint;
+
+  /// No description provided for @luaExtractionManagedOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'The app manages extraction files. Tasks show live progress and logs; completed files are available from extraction history.'**
+  String get luaExtractionManagedOutput;
+
+  /// No description provided for @luaExtractionAccountHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The selected account connects independently of the Steam client. Current is the default; you can select a remembered account or sign in to another account.'**
+  String get luaExtractionAccountHint;
+
+  /// No description provided for @luaExtractionDefaultAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Current · {accountName}'**
+  String luaExtractionDefaultAccount(String accountName);
+
+  /// No description provided for @luaExtractionCredentialsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter your account name and password.'**
+  String get luaExtractionCredentialsRequired;
+
+  /// No description provided for @luaExtractionSignInRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to {accountName} from the extraction page, then retry the task.'**
+  String luaExtractionSignInRequired(String accountName);
+
+  /// No description provided for @luaExtractionQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} extraction tasks added. You can continue adding games.'**
+  String luaExtractionQueued(int count);
+
+  /// No description provided for @luaExtractionWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to extract AppID {appId}'**
+  String luaExtractionWaiting(String appId);
+
+  /// No description provided for @luaExtractionUsingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting extraction account {accountName}'**
+  String luaExtractionUsingAccount(String accountName);
+
+  /// No description provided for @luaExtractionQueryingApp.
+  ///
+  /// In en, this message translates to:
+  /// **'Querying Steam app {appId}'**
+  String luaExtractionQueryingApp(String appId);
+
+  /// No description provided for @luaExtractionRequestingKey.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting depot key {id}'**
+  String luaExtractionRequestingKey(String id);
+
+  /// No description provided for @luaExtractionDownloadingManifest.
+  ///
+  /// In en, this message translates to:
+  /// **'Downloading manifest for depot {id}'**
+  String luaExtractionDownloadingManifest(String id);
+
+  /// No description provided for @luaExtractionManifestCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting manifest code for depot {id}'**
+  String luaExtractionManifestCode(String id);
+
+  /// No description provided for @luaExtractionContentServer.
+  ///
+  /// In en, this message translates to:
+  /// **'Selecting a Steam content server'**
+  String get luaExtractionContentServer;
+
+  /// No description provided for @luaExtractionCdnAuthorization.
+  ///
+  /// In en, this message translates to:
+  /// **'Requesting CDN authorization for depot {id}'**
+  String luaExtractionCdnAuthorization(String id);
+
+  /// No description provided for @luaExtractionDlcWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'DLC {id}: {error}'**
+  String luaExtractionDlcWarning(String id, String error);
+
+  /// No description provided for @luaExtractionDepotWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Depot {id}: {error}'**
+  String luaExtractionDepotWarning(String id, String error);
+
+  /// No description provided for @luaExtractionManifestWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Manifest {id}: {error}'**
+  String luaExtractionManifestWarning(String id, String error);
+
+  /// No description provided for @luaExtractionNoKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'No authorized depot keys were returned. Check that this account owns the game.'**
+  String get luaExtractionNoKeys;
+
+  /// No description provided for @luaExtractionCompletedWithWarnings.
+  ///
+  /// In en, this message translates to:
+  /// **'{keys} depot keys · {manifests} manifests · {count} items incomplete'**
+  String luaExtractionCompletedWithWarnings(
+    String keys,
+    String manifests,
+    int count,
+  );
+
+  /// No description provided for @luaExtractionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction history'**
+  String get luaExtractionHistory;
+
+  /// No description provided for @luaExtractionHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No extraction history'**
+  String get luaExtractionHistoryEmpty;
+
+  /// No description provided for @luaExtractionHistoryEmptyHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed extractions appear here. Share Lua files or the complete ZIP, extract again, or delete files.'**
+  String get luaExtractionHistoryEmptyHint;
+
+  /// No description provided for @luaExtractionShareLua.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Lua'**
+  String get luaExtractionShareLua;
+
+  /// No description provided for @luaExtractionShareZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Share complete ZIP'**
+  String get luaExtractionShareZip;
+
+  /// No description provided for @luaExtractionShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Extraction files shared'**
+  String get luaExtractionShared;
+
+  /// No description provided for @luaExtractionShareUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'File sharing is unavailable. Open the extraction folder to access the files.'**
+  String get luaExtractionShareUnavailable;
+
+  /// No description provided for @luaExtractionDeleteConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} extraction records and their saved files?'**
+  String luaExtractionDeleteConfirmation(int count);
+
+  /// No description provided for @luaExtractionDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} extraction records'**
+  String luaExtractionDeleted(int count);
+
+  /// No description provided for @denuvoExtractionTask.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract tickets · {name}'**
+  String denuvoExtractionTask(String name);
+
+  /// No description provided for @denuvoExtractionWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting to extract tickets for {name}'**
+  String denuvoExtractionWaiting(String name);
+
+  /// No description provided for @denuvoExtractionReading.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading tickets for {name} from local Steam'**
+  String denuvoExtractionReading(String name);
+
+  /// No description provided for @denuvoExtractionSaving.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving tickets and extraction history'**
+  String get denuvoExtractionSaving;
+
+  /// No description provided for @denuvoExtractionSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Tickets for {name} saved to extraction history'**
+  String denuvoExtractionSaved(String name);
+
+  /// No description provided for @denuvoExtractionValidityNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Each CW export starts a new 30-minute file validity window. Exporting again does not fetch new Steam credentials.'**
+  String get denuvoExtractionValidityNotice;
+
+  /// No description provided for @denuvoExtractionQueued.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket extraction added to tasks. You can continue extracting other games.'**
+  String get denuvoExtractionQueued;
+
+  /// No description provided for @denuvoExtractionManagedOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'The app manages ticket files. View progress and logs in Tasks, and manage completed files from extraction history in the toolbar.'**
+  String get denuvoExtractionManagedOutput;
+
+  /// No description provided for @denuvoExtractionHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket extraction history'**
+  String get denuvoExtractionHistory;
+
+  /// No description provided for @denuvoExtractionHistoryEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No ticket extraction history'**
+  String get denuvoExtractionHistoryEmpty;
+
+  /// No description provided for @denuvoExtractionShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket file shared'**
+  String get denuvoExtractionShared;
+
+  /// No description provided for @denuvoExtractionExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Ticket file exported'**
+  String get denuvoExtractionExported;
+
+  /// No description provided for @denuvoExtractionDeleteConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} ticket extraction records and their saved files?'**
+  String denuvoExtractionDeleteConfirmation(int count);
+
+  /// No description provided for @denuvoCwNotExported.
+  ///
+  /// In en, this message translates to:
+  /// **'CW file has not been exported'**
+  String get denuvoCwNotExported;
+
+  /// No description provided for @denuvoCwRemaining.
+  ///
+  /// In en, this message translates to:
+  /// **'CW expires in {time}'**
+  String denuvoCwRemaining(String time);
+
+  /// No description provided for @denuvoCwRemainingLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'CW time remaining'**
+  String get denuvoCwRemainingLabel;
+
+  /// No description provided for @denuvoShareTxt.
+  ///
+  /// In en, this message translates to:
+  /// **'Share TXT tickets'**
+  String get denuvoShareTxt;
+
+  /// No description provided for @denuvoShareCw.
+  ///
+  /// In en, this message translates to:
+  /// **'Share CW tickets'**
+  String get denuvoShareCw;
+
+  /// No description provided for @denuvoExtractionRecordedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Extracted · {time}'**
+  String denuvoExtractionRecordedAt(String time);
+
+  /// No description provided for @denuvoCwExportedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest CW export · {time}'**
+  String denuvoCwExportedAt(String time);
+
+  /// No description provided for @denuvoDeleteExpiredRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete records with expired CW files'**
+  String get denuvoDeleteExpiredRecords;
 
   /// No description provided for @denuvoTicketExtraction.
   ///
@@ -4825,7 +5171,7 @@ abstract class AppLocalizations {
   /// No description provided for @luaExtractionComplete.
   ///
   /// In en, this message translates to:
-  /// **'Lua extraction complete · {keys} depot keys · {manifests} manifests'**
+  /// **'{keys} depot keys · {manifests} manifests'**
   String luaExtractionComplete(String keys, String manifests);
 
   /// No description provided for @ownershipRequired.
@@ -7677,11 +8023,65 @@ abstract class AppLocalizations {
   /// **'Start Steam and sign in, then refresh this page.'**
   String get noSteamAccountsDescription;
 
-  /// No description provided for @accountManagerHint.
+  /// No description provided for @searchSteamAccounts.
   ///
   /// In en, this message translates to:
-  /// **'Switching accounts restarts Steam. Account credentials stay inside Steam.'**
-  String get accountManagerHint;
+  /// **'Search names, accounts or Steam IDs'**
+  String get searchSteamAccounts;
+
+  /// No description provided for @launchSteamOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch Steam online'**
+  String get launchSteamOnline;
+
+  /// No description provided for @launchSteamOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch Steam offline'**
+  String get launchSteamOffline;
+
+  /// No description provided for @openSteamAccountUserdata.
+  ///
+  /// In en, this message translates to:
+  /// **'Open userdata folder'**
+  String get openSteamAccountUserdata;
+
+  /// No description provided for @copySteamId64.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy SteamID64'**
+  String get copySteamId64;
+
+  /// No description provided for @copySteamId3.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy SteamID3 (numeric)'**
+  String get copySteamId3;
+
+  /// No description provided for @steamAccountIdCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam account ID copied'**
+  String get steamAccountIdCopied;
+
+  /// No description provided for @removeSteamAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove account'**
+  String get removeSteamAccount;
+
+  /// No description provided for @removeSteamAccountConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the saved account record for “{name}”? Userdata files and game saves will be kept.'**
+  String removeSteamAccountConfirm(String name);
+
+  /// No description provided for @steamAccountRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Account removed'**
+  String get steamAccountRemoved;
 
   /// No description provided for @chooseAFolder.
   ///
@@ -11076,7 +11476,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketExtractionFormatDescription.
   ///
   /// In en, this message translates to:
-  /// **'TXT is easy to inspect. CW uses AES-256 encryption for transfer to FlSteamLua and compatible tools and is valid for 30 minutes.'**
+  /// **'TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Each CW export starts a new 30-minute validity window.'**
   String get ticketExtractionFormatDescription;
 
   /// No description provided for @ticketIdentityNotSet.

@@ -75,7 +75,7 @@ Add-Content -LiteralPath 'dist/published.log' -Value $Tag
     [IO.File]::WriteAllText((Join-Path $checkout 'packages/flapp_ui/lib/flapp_ui.dart'), "const flappVersion = 'fixture';`n")
     [IO.File]::WriteAllText((Join-Path $checkout 'packages/prism_ui/lib/prism_ui.dart'), "const prismVersion = 'fixture';`n")
     New-Item -ItemType Directory -Path (Join-Path $checkout '.vscode') | Out-Null
-    [IO.File]::WriteAllText((Join-Path $checkout '.vscode/settings.json'), '{"dart.flutterSdkPath":".flutter-sdk"}')
+    [IO.File]::WriteAllText((Join-Path $checkout '.vscode/launch.json'), '{"configurations":[]}')
     Invoke-FixtureGit init --bare $bare | Out-Null
     Push-Location -LiteralPath $checkout
     try {

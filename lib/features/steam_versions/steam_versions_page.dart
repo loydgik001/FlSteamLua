@@ -13,6 +13,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/storage_manager.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 import '../../platform/desktop/folder_launcher.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -477,7 +478,7 @@ class _VersionDetailState extends State<_VersionDetail> {
       context.l10n.steamVersionDownload,
       (task) => service.download(version, context: task),
       retryable: true,
-      activity: TaskActivity.download,
+      activity: ProgressTaskActivity.download,
       success: context.l10n.steamVersionDownloadedVerified,
     );
   }
@@ -499,7 +500,7 @@ class _VersionDetailState extends State<_VersionDetail> {
           await service.install(_version, context: task);
         },
         success: context.l10n.steamVersionInstalled,
-        activity: TaskActivity.update,
+        activity: ProgressTaskActivity.update,
       );
     } catch (error) {
       if (mounted) appui.showAppError(context, error);

@@ -55,7 +55,7 @@ On first launch, follow the guide to select your Steam directory, prepare the ke
 
 ## Development
 
-The project uses a pinned complete Flutter SDK through a `.flutter-sdk` junction at the repository root. Scripts and the editor share this SDK. Its version, setup and debugging procedure are documented in [Windows development and debugging](docs/DEBUGGING.en.md).
+The project uses a pinned complete Flutter SDK. Local `build.env` configures tool entry points, with automatic discovery when omitted; Git retains the `build.env.example` template. SDK versions, setup and debugging are documented in [Windows development and debugging](docs/DEBUGGING.en.md).
 
 After setting up the environment, start debugging from the repository root:
 

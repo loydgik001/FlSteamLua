@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -127,7 +128,7 @@ class _OfflinePatchReleasesSheetState extends State<OfflinePatchReleasesSheet> {
           tool: widget.tool,
           task: task,
         ),
-        activity: TaskActivity.update,
+        activity: ProgressTaskActivity.update,
       );
       await widget.onInstalled?.call();
       final installed = await widget.service.inspect(tool: widget.tool);

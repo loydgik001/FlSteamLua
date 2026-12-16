@@ -40,6 +40,7 @@ import '../features/steam_protocol/steam_protocol_service.dart';
 import '../features/steam/steam_purification_service.dart';
 import '../features/store/store_service.dart';
 import '../features/tools/tools_page.dart';
+import '../features/tools/denuvo_extraction_service.dart';
 import '../platform/windows/dedicated_steam_launcher.dart';
 import '../platform/windows/dedicated_steam_shortcut.dart';
 import '../platform/desktop/store_extension_installer.dart';
@@ -91,6 +92,13 @@ class AppServices extends ChangeNotifier {
       settings: settings,
     );
     achievements = AchievementService(accountReader: library.listAccounts);
+    denuvoExtractions = DenuvoExtractionService(
+      paths: paths,
+      settings: settings,
+      tasks: tasks,
+      library: library,
+      extractTickets: achievements.extractTickets,
+    );
     manifests = ManifestSourceService(paths: paths, settings: settings);
     keyCache = KeyCacheService(paths: paths, settings: settings);
     contentSources = ContentSourceRegistry(
@@ -250,6 +258,7 @@ class AppServices extends ChangeNotifier {
   late final SteamProtocolService steam;
   late final LanTransferService lanTransfer;
   late final ToolsController tools;
+  late final DenuvoExtractionService denuvoExtractions;
   late final PatchingService patching;
   late final PatchLibrary patches;
   late final OfflinePatchService offlinePatch;
@@ -613,6 +622,7 @@ class AppServices extends ChangeNotifier {
     lanTransfer.dispose();
     library.dispose();
     achievements.dispose();
+    denuvoExtractions.dispose();
     contentSources.dispose();
     manifests.dispose();
     kernelSetup.dispose();

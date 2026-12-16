@@ -14,20 +14,35 @@ The project uses a complete official Flutter SDK pinned to the same revision as 
 | Framework commit | `340a150332b6239c4f92e815913ec5248fc5aa49` |
 | Dart | `3.15.0-235.0.dev` |
 | Operating system | Windows 10/11 x64 |
+| PowerShell | 7 or later |
 | Native toolchain | Visual Studio 2022 Desktop development with C++, Windows SDK and CMake |
 | LAN engine | Go 1.25 |
 
-Clone the official SDK, check out the pinned commit and create a `.flutter-sdk` junction. Replace the example SDK path with your local location:
+Clone the official SDK, check out the pinned commit and copy the environment example. Replace the example SDK path with your local location:
 
 ```powershell
-$flutterSdk = 'D:\SDK\flutter'
+$flutterSdk = '..\flutter-sdk'
 git clone -c core.longpaths=true https://github.com/flutter/flutter.git $flutterSdk
 git -C $flutterSdk checkout --detach 340a150332b6239c4f92e815913ec5248fc5aa49
-New-Item -ItemType Junction -Path '.flutter-sdk' -Target $flutterSdk | Out-Null
-.\.flutter-sdk\bin\flutter.bat pub get
+Copy-Item -LiteralPath 'build.env.example' -Destination 'build.env'
 ```
 
-Project scripts and VS Code use this junction. They do not require changing the global Flutter installation, PATH or another project's SDK. The Windows runner uses this SDK's default rendering backend.
+Set `FLUTTER_ROOT` in `build.env` to `..\flutter-sdk` or the actual SDK path, then install dependencies:
+
+```powershell
+./scripts/build-environment.ps1 flutter pub get
+```
+
+`build.env` is local configuration; Git retains only `build.env.example`. Values are literal strings. Quote paths containing spaces with single or double quotes; relative tool paths resolve from the repository root. Script arguments take precedence over configuration. Unconfigured tools use the inherited environment, PATH and standard installation discovery.
+
+| Setting | Purpose |
+| --- | --- |
+| `FLUTTER_ROOT` / `FLUTTER_COMMAND` | SDK root or `bin/flutter.bat` entry point; Dart uses the same SDK. |
+| `GO_COMMAND`, `CMAKE_COMMAND`, `INNO_COMPILER` | Go, CMake and Inno Setup compiler entry points. |
+| `PYTHON_COMMAND`, `NODE_COMMAND` | Python and Node.js used by release checks. |
+| `VISUAL_STUDIO_ROOT` / `VSWHERE_COMMAND` | Visual Studio directory or discovery tool; detected automatically when omitted. |
+
+Other environment variables can configure dependency mirrors or proxies. Settings apply only while project scripts or tools run and are restored afterward, without changing the system environment or other projects. The Windows runner uses the SDK's default rendering backend.
 
 ## Starting and reloading
 
@@ -37,7 +52,7 @@ Project scripts and VS Code use this junction. They do not require changing the 
 
 The script runs `lib/main.dart` as a Windows Debug application and prints its Dart Tooling Daemon (DTD) address. Keep the terminal open; press `r` for hot reload, `R` for hot restart and `q` to exit. The application is single-instance, so close an existing Release instance normally before starting Debug.
 
-With the Dart/Flutter extensions installed in VS Code, select `FlSteamLua Windows Debug` and press F5. Workspace settings and new integrated terminals use `.flutter-sdk`. Other Dart debugging clients can use the printed DTD URI; it expires when the debug process exits.
+With the Dart/Flutter extensions installed in VS Code, use `Flutter: Change SDK` to select the same SDK as `build.env`, then select `FlSteamLua Windows Debug` and press F5. Other Dart debugging clients can use the printed DTD URI; it expires when the debug process exits.
 
 The debugging entry uses existing application configuration and data. Its script sets process-local TEMP, TMP and PATH, restoring them on exit. Debug temporary files are stored under `.temp/windows-debug`.
 
@@ -46,7 +61,7 @@ The debugging entry uses existing application configuration and data. Its script
 Analyze the application:
 
 ```powershell
-.\.flutter-sdk\bin\dart.bat analyze --fatal-infos
+./scripts/build-environment.ps1 dart analyze --fatal-infos
 ```
 
 Analyze local UI packages from their own directories. Select tests for affected core logic and behavior; wording or simple style changes usually need no dedicated test. `scripts/test-flutter.ps1` accepts a UTF-8 manifest with one repository-relative test path per line, covering application, Prism and Flapp test directories:
@@ -57,7 +72,18 @@ Analyze local UI packages from their own directories. Select tests for affected 
 
 Create the manifest first and list the existing tests you need. Use `-FullTests` when a complete regression run is required. Package tests run in their owning package; application analysis does not establish analysis of dependency implementations.
 
-Build the Windows installer, portable package and source archive through:
+Build the Windows Debug or Release application through:
+
+```powershell
+./scripts/build-windows.ps1 -Configuration Debug
+./scripts/build-windows.ps1 -Configuration Release
+```
+
+`build-windows.ps1` defaults to `Release` and produces the application and its adjacent runtime files under `build/windows/x64/runner/Debug` or `build/windows/x64/runner/Release`. This entry point does not require Inno Setup. Use `debug-windows.ps1` above to start a debugging session with hot reload.
+
+Build scripts derive the repository root from their own location and read `build.env`, so they work on other Windows computers and in different checkout directories. Specify a nonstandard CMake path in configuration or with `-CMake`.
+
+Build the complete Windows installer, portable package, source archive and SHA-256 files through:
 
 ```powershell
 ./scripts/build-release.ps1

@@ -16,6 +16,7 @@ import '../../../core/app_paths.dart';
 import '../../../core/game_entry.dart';
 import '../../../core/settings_store.dart';
 import '../../../core/task_center.dart';
+import '../../tasks/progress_task_activity.dart';
 import '../../../platform/desktop/folder_launcher.dart';
 import 'online_services.dart';
 import 'online_widgets.dart';
@@ -175,7 +176,7 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
         return _service.download(entry, task: task);
       },
       appId: widget.game?.appId,
-      activity: TaskActivity.download,
+      activity: ProgressTaskActivity.download,
     );
     await _refreshDownloads();
     if (!mounted) return;

@@ -24,11 +24,14 @@ function Read-Calls {
 }
 
 try {
-    $sdk = Join-Path $fixture '.flutter-sdk\bin'
+    $sdk = Join-Path $fixture 'sdk\bin'
     foreach ($directory in @($sdk, (Join-Path $fixture 'scripts'))) {
         New-Item -ItemType Directory -Path $directory -Force | Out-Null
     }
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-flutter.ps1') -Destination (Join-Path $fixture 'scripts')
+    foreach ($name in @('test-flutter.ps1', 'build-environment.ps1')) {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $fixture 'scripts')
+    }
+    [IO.File]::WriteAllText((Join-Path $fixture 'build.env'), 'FLUTTER_ROOT=sdk')
     $env:FLSL_TEST_PYTHON = (Get-Command python -CommandType Application | Select-Object -First 1).Source
     $env:FLSL_RUNNER_LOG = Join-Path $fixture 'calls.jsonl'
     [IO.File]::WriteAllText((Join-Path $sdk 'record.py'), @'

@@ -7,6 +7,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/steam_process_actions.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:prism_ui/context.dart';
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -76,7 +77,7 @@ class _KernelTomlChannelPageState extends State<KernelTomlChannelPage> {
           return await widget.tasks.run(
             texts.fetchSteamSignatures,
             (task) => widget.service.fetchTomlFiles(context: task, info: info),
-            activity: TaskActivity.download,
+            activity: ProgressTaskActivity.download,
           );
         } finally {
           if (mounted) setState(() => _busy = false);

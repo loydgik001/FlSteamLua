@@ -13,6 +13,7 @@ import 'package:fl_steam_lua/features/patching/ticket_page.dart';
 import 'package:fl_steam_lua/features/kernel/kernel_service.dart';
 import 'package:fl_steam_lua/features/tools/steam_extraction_pages.dart';
 import 'package:fl_steam_lua/features/tools/tools_page.dart';
+import 'package:fl_steam_lua/features/tools/denuvo_extraction_service.dart';
 import 'package:fl_steam_lua/features/tools/conversion_page.dart';
 import 'package:fl_steam_lua/features/tools/shortcut_icon_page.dart';
 import 'package:fl_steam_lua/features/tools/custom_status_sheet.dart';
@@ -33,6 +34,7 @@ void main() {
     final tasks = TaskCenter();
     final achievements = AchievementService();
     late ToolsController controller;
+    late DenuvoExtractionService extractions;
     late LibraryService library;
     late SteamProtocolService steam;
     late ContentSourceRegistry contentSources;
@@ -45,6 +47,13 @@ void main() {
       settings = SettingsStore(paths);
       await settings.set('language', 'en');
       library = LibraryService(paths: paths, settings: settings);
+      extractions = DenuvoExtractionService(
+        paths: paths,
+        settings: settings,
+        tasks: tasks,
+        library: library,
+        extractTickets: achievements.extractTickets,
+      );
       steam = SteamProtocolService(paths: paths, settings: settings);
       manifests = ManifestSourceService(paths: paths, settings: settings);
       keyCache = KeyCacheService(paths: paths, settings: settings);
@@ -80,7 +89,7 @@ void main() {
             settings: settings,
             tasks: tasks,
             controller: controller,
-            achievements: achievements,
+            denuvoExtractions: extractions,
             steam: steam,
           ),
         ),
@@ -170,6 +179,7 @@ void main() {
       steam.dispose();
       library.dispose();
       achievements.dispose();
+      extractions.dispose();
       tasks.dispose();
       settings.dispose();
       await tester.runAsync(() => directory.delete(recursive: true));

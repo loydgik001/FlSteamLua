@@ -7,6 +7,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/steam_process_actions.dart';
 import '../../core/task_center.dart';
+import '../tasks/progress_task_activity.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -177,7 +178,7 @@ class _KernelRecoverySheetState extends State<_KernelRecoverySheet> {
       await widget.tasks.run(
         context.l10n.kernelRecoveryRestore,
         (task) => widget.service.restoreRecovery(preview, context: task),
-        activity: TaskActivity.backup,
+        activity: ProgressTaskActivity.backup,
       );
       if (mounted) {
         appui.showAppSuccess(context, context.l10n.operationCompleted);

@@ -12,6 +12,7 @@ import 'package:prism_ui/prism_ui.dart';
 import '../core/task_center.dart';
 import '../l10n/localization.dart';
 import 'presentation/steam_logo.dart';
+import 'presentation/task_activity.dart';
 
 class ComponentActivity {
   const ComponentActivity({
@@ -71,12 +72,14 @@ class LiveActivityBar extends StatefulWidget {
     super.key,
     required this.components,
     required this.expandedCount,
+    required this.registry,
     this.tasks,
     this.onCancelTask,
   });
 
   final List<ComponentActivity> components;
   final int expandedCount;
+  final TaskActivityRegistry registry;
   final TaskCenter? tasks;
   final ValueChanged<TaskProgress>? onCancelTask;
 
@@ -118,6 +121,7 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
     final components = _components;
     final tasks = widget.tasks;
     final onCancelTask = widget.onCancelTask;
+    final registry = widget.registry;
     _deckNavigator = Navigator.of(anchor);
     unawaited(
       flapp
@@ -133,7 +137,7 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
                   for (final task
                       in tasks?.activities.toList().reversed ??
                           const <TaskProgress>[])
-                    _taskCard(context, task, tasks!, onCancelTask),
+                    _taskCard(context, task, tasks!, onCancelTask, registry),
                   for (final component in components.value)
                     component.card(context),
                 ],
@@ -156,11 +160,12 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
     TaskProgress task,
     TaskCenter tasks,
     ValueChanged<TaskProgress>? onCancelTask,
+    TaskActivityRegistry registry,
   ) {
     final colors = context.colorScheme;
     final texts = context.l10n;
     final cancelling = task.cancellationRequested;
-    final value = task.progress;
+    final presenter = registry.resolve(task.activity!);
     return flapp.LiveActivityCard(
       key: ValueKey(task.id),
       title: task.title,
@@ -170,44 +175,7 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
           ? texts.running3
           : task.message,
       tint: colors.primaryContainer,
-      hero: SizedBox.square(
-        dimension: 132,
-        child: CustomPaint(
-          painter: _PercentRingPainter(
-            value: value ?? 0,
-            on: colors.primary,
-            off: colors.primary.withValues(alpha: .22),
-          ),
-          child: Center(
-            child: value == null
-                ? ActivityIndicator(size: 32, color: colors.primary)
-                : FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          _percent(context, value),
-                          style: AppTextStyle.title1
-                              .of(context, emphasized: true)
-                              .copyWith(
-                                color: colors.onPrimaryContainer,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
-                        ),
-                        GlyphIcon(
-                          _glyph(task),
-                          color: colors.onPrimaryContainer,
-                          size: 18,
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
-        ),
-      ),
+      hero: presenter.buildHero(context, task),
       actionLabel: cancelling ? texts.cancelling : texts.cancel,
       onAction: cancelling
           ? null
@@ -255,6 +223,9 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
                 _ActivityPill(
                   key: ValueKey('expanded-${task.id}'),
                   task: task,
+                  taskGlyph: widget.registry
+                      .resolve(task.activity!)
+                      .glyphFor(task.activity!),
                   compact: true,
                   onOpen: (anchor) => _open(anchor, task.id),
                 ),
@@ -262,6 +233,11 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
                 child: _ActivityPill(
                   key: const ValueKey('live-activity-capsule'),
                   task: latest,
+                  taskGlyph: latest == null
+                      ? null
+                      : widget.registry
+                            .resolve(latest.activity!)
+                            .glyphFor(latest.activity!),
                   hiddenComponents: hidden,
                   onOpen: (anchor) => _open(anchor, initial),
                 ),
@@ -277,23 +253,18 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
 String _percent(BuildContext context, double value) =>
     context.l10n.activityProgress((value.clamp(0, 1) * 100).floor());
 
-Glyph _glyph(TaskProgress task) => switch (task.activity!) {
-  TaskActivity.download => flapp.AppGlyphs.cloudDownload,
-  TaskActivity.update => flapp.AppGlyphs.refresh,
-  TaskActivity.transfer => flapp.AppGlyphs.swap,
-  TaskActivity.backup => flapp.AppGlyphs.cloudSync,
-};
-
 class _ActivityPill extends StatelessWidget {
   const _ActivityPill({
     super.key,
     required this.task,
+    this.taskGlyph,
     required this.onOpen,
     this.compact = false,
     this.hiddenComponents = 0,
   });
 
   final TaskProgress? task;
+  final Glyph? taskGlyph;
   final ValueChanged<BuildContext> onOpen;
   final bool compact;
   final int hiddenComponents;
@@ -362,9 +333,7 @@ class _ActivityPill extends StatelessWidget {
                           )
                         else
                           GlyphIcon(
-                            task == null
-                                ? flapp.AppGlyphs.layers
-                                : _glyph(task),
+                            task == null ? flapp.AppGlyphs.layers : taskGlyph!,
                             size: 16,
                             color: foreground,
                           ),
@@ -427,46 +396,4 @@ class _RingPainter extends CustomPainter {
   @override
   bool shouldRepaint(_RingPainter oldDelegate) =>
       oldDelegate.value != value || oldDelegate.color != color;
-}
-
-class _PercentRingPainter extends CustomPainter {
-  const _PercentRingPainter({
-    required this.value,
-    required this.on,
-    required this.off,
-  });
-
-  static const _count = 60;
-
-  final double value;
-  final Color on;
-  final Color off;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final scale = size.shortestSide / 132;
-    final outer = size.shortestSide / 2 - 4 * scale;
-    final lit = (value.clamp(0.0, 1.0) * _count).round();
-    final paint = Paint()
-      ..strokeWidth = 2.4 * scale
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < _count; i++) {
-      final angle = i / _count * math.pi * 2 - math.pi / 2;
-      final inner = outer - (i % 5 == 0 ? 13 : 8) * scale;
-      final direction = Offset(math.cos(angle), math.sin(angle));
-      paint.color = i < lit ? on : off;
-      canvas.drawLine(
-        center + direction * outer,
-        center + direction * inner,
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PercentRingPainter oldDelegate) =>
-      oldDelegate.value != value ||
-      oldDelegate.on != on ||
-      oldDelegate.off != off;
 }
