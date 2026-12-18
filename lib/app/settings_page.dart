@@ -348,6 +348,7 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
   late final TextEditingController _steamPath;
   String? _pathError;
   bool _saving = false;
+  bool _triggeringSteamUpdate = false;
 
   SettingsStore get settings => widget.services.settings;
   PreferencesController get preferences => widget.services.preferences;
@@ -495,6 +496,32 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
     }
   }
 
+  Future<void> _triggerSteamUpdate() async {
+    if (_triggeringSteamUpdate) return;
+    setState(() => _triggeringSteamUpdate = true);
+    try {
+      final confirmed = await appui.AppDialogs.confirm(
+        context,
+        title: context.l10n.triggerSteamUpdate,
+        message: context.l10n.triggerSteamUpdateDescription,
+        confirmText: context.l10n.continueLabel,
+      );
+      if (confirmed != true || !mounted) return;
+      await widget.services.tasks.run(
+        context.l10n.triggerSteamUpdate,
+        (_) => widget.services.library.triggerSteamUpdate(),
+      );
+      await widget.services.steamStatus.refresh();
+      if (mounted) {
+        appui.showAppSuccess(context, context.l10n.steamUpdateTriggered);
+      }
+    } catch (error) {
+      if (mounted) appui.showAppError(context, error);
+    } finally {
+      if (mounted) setState(() => _triggeringSteamUpdate = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => flapp.AppScaffold(
     title: context.l10n.steamClientSettings,
@@ -627,7 +654,9 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
                     : context.l10n.allowedSetting,
               ),
               value: !(_updates.disableUpdateCheck.value ?? false),
-              onChanged: _updates.disableUpdateCheck.confirmed == null
+              onChanged:
+                  _triggeringSteamUpdate ||
+                      _updates.disableUpdateCheck.confirmed == null
                   ? null
                   : (value) => _setUpdateControl(disableUpdateCheck: !value),
             ),
@@ -641,9 +670,26 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
                     : context.l10n.allowedSetting,
               ),
               value: !(_updates.disableForcedUpdate.value ?? false),
-              onChanged: _updates.disableForcedUpdate.confirmed == null
+              onChanged:
+                  _triggeringSteamUpdate ||
+                      _updates.disableForcedUpdate.confirmed == null
                   ? null
                   : (value) => _setUpdateControl(disableForcedUpdate: !value),
+            ),
+            ui.DecorationListItem(
+              key: const ValueKey('trigger-steam-update'),
+              leading: const ui.GlyphIcon(flapp.AppGlyphs.cloudDownload),
+              title: Text(context.l10n.triggerSteamUpdate),
+              subtitle: Text(context.l10n.triggerSteamUpdateHint),
+              onPressed: _triggeringSteamUpdate || _saving
+                  ? null
+                  : _triggerSteamUpdate,
+              trailing: _triggeringSteamUpdate
+                  ? const ui.ActivityIndicator(size: 18)
+                  : const ui.GlyphIcon(
+                      flapp.AppGlyphs.chevronForward,
+                      size: 18,
+                    ),
             ),
           ],
           footer: context.l10n.steamUpdateControlDescription,

@@ -31,11 +31,13 @@ import 'kernel_models.dart';
 import 'kernel_config.dart';
 import 'kernel_install_paths.dart';
 import 'local_toml_builder.dart';
+import 'steam_signature_files.dart';
 
 export 'kernel_models.dart';
 
 part 'kernel_recovery.dart';
 part 'kernel_purification.dart';
+part 'steam_signature_updates.dart';
 
 typedef KernelFileWriter = Future<void> Function(File file, List<int> bytes);
 
@@ -250,6 +252,9 @@ class KernelService extends ChangeNotifier {
   List<KernelBackup> _backups = [];
   KernelInstallation _installed = const KernelInstallation();
   KernelUpdateInfo? _updateInfo;
+  SteamSignatureUpdates? _signatureUpdates;
+  SteamSignatureUpdates get signatureUpdates =>
+      _signatureUpdates ??= SteamSignatureUpdates._(this);
   Map<String, KernelResidualItem> _lastResidualItems = {};
   String? _lastResidualRoot;
   String? _activePackageId;
@@ -1987,68 +1992,87 @@ class KernelService extends ChangeNotifier {
       throw StateError('Steam DLL fingerprints are unavailable');
     }
     final results = <TomlFetchResult>[];
-    final channel = tomlChannelSettings;
-    for (final target in _tomlTargets) {
-      final sha = target.$2 == 'steamui' ? resolved.uiSha : resolved.clientSha;
+    for (final target in _signatureTargets(resolved, tomlChannelSettings)) {
       context?.checkCancelled();
-      final relative = 'opensteamtool/${target.$1}/${target.$2}/$sha.toml';
-      final uri = Uri.parse(
-        channel.urlTemplate
-            .replaceAll('{channel}', target.$1)
-            .replaceAll('{component}', target.$2)
-            .replaceAll('{sha256}', sha),
-      );
-      context?.report(
-        _texts.kernelProgressFetchingFile('${target.$1}/${target.$2}'),
-      );
+      context?.report(_texts.kernelProgressFetchingFile(target.relative));
       try {
-        final response = await _client
-            .get(uri)
-            .timeout(const Duration(seconds: 30));
-        if (response.statusCode == 404) {
+        final bytes = await _fetchSignatureBytes(target.uri);
+        if (bytes == null) {
           results.add(
             TomlFetchResult(
-              relativePath: relative,
+              relativePath: target.relative,
               success: false,
               notFound: true,
               error: 'No signatures for this Steam build',
             ),
           );
-        } else if (response.statusCode != 200) {
-          throw HttpException(
-            'Signatures HTTP ${response.statusCode}',
-            uri: uri,
-          );
         } else {
-          if (response.bodyBytes.isEmpty ||
-              response.bodyBytes.length > 4 * 1024 * 1024) {
-            throw const FormatException('Invalid signature file size');
-          }
           context?.checkCancelled();
-          final file = File(p.join(location.install, relative));
+          final file = File(p.join(location.install, target.relative));
           await ResourceCoordinator.shared.run(
-            _signatureResources(location, [file.path]),
+            _signatureResources(location, [file.parent.path]),
             () async {
               _checkSignatureLocation(location);
               context?.checkCancelled();
-              await _atomicBytes(file, response.bodyBytes);
+              await _requireStoppedSteam();
+              _checkSignatureLocation(location);
+              await writeSteamSignatureFile(file, bytes);
             },
           );
-          results.add(TomlFetchResult(relativePath: relative, success: true));
+          results.add(
+            TomlFetchResult(relativePath: target.relative, success: true),
+          );
         }
       } on TaskCancelled {
         rethrow;
       } catch (error) {
         results.add(
           TomlFetchResult(
-            relativePath: relative,
+            relativePath: target.relative,
             success: false,
             error: '$error',
           ),
         );
       }
     }
+    await _signatureUpdates?.refreshLocalState();
     return results;
+  }
+
+  Iterable<({String relative, Uri uri})> _signatureTargets(
+    SteamDllTomlInfo info,
+    KernelTomlChannelSettings source,
+  ) sync* {
+    for (final target in _tomlTargets) {
+      final fingerprint = target.$2 == 'steamui' ? info.uiSha : info.clientSha;
+      yield (
+        relative: 'opensteamtool/${target.$1}/${target.$2}/$fingerprint.toml',
+        uri: Uri.parse(
+          source.urlTemplate
+              .replaceAll('{channel}', target.$1)
+              .replaceAll('{component}', target.$2)
+              .replaceAll('{sha256}', fingerprint),
+        ),
+      );
+    }
+  }
+
+  Future<List<int>?> _fetchSignatureBytes(Uri uri) async {
+    final response = await _client
+        .get(uri)
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw HttpException('Signatures HTTP ${response.statusCode}', uri: uri);
+    }
+    final bytes = response.bodyBytes;
+    if (bytes.isEmpty || bytes.length > 4 * 1024 * 1024) {
+      throw const FormatException('Invalid signature file size');
+    }
+    if (KernelConfig.decode(utf8.decode(bytes)).isEmpty) {
+      throw const FormatException('Empty Steam signature data');
+    }
+    return bytes;
   }
 
   Future<void> _ensureSteamSignatures(
@@ -2109,7 +2133,46 @@ class KernelService extends ChangeNotifier {
 
   Future<LocalTomlBuildReport> buildLocalTomlFiles({
     void Function(LocalTomlBuildEvent event)? onEvent,
-  }) => _buildLocalTomlFilesAt(_signatureLocation, onEvent: onEvent);
+  }) async {
+    final report = await _buildLocalTomlFilesAt(
+      _signatureLocation,
+      onEvent: onEvent,
+    );
+    await _signatureUpdates?.refreshLocalState();
+    return report;
+  }
+
+  Future<int> clearSteamSignatures({TaskContext? context}) async {
+    final location = _signatureLocation;
+    final directories = [
+      for (final target in _tomlTargets)
+        Directory(
+          p.join(location.install, 'opensteamtool', target.$1, target.$2),
+        ),
+    ];
+    final count = await ResourceCoordinator.shared.run(
+      _signatureResources(
+        location,
+        directories.map((directory) => directory.path),
+      ),
+      () async {
+        _checkSignatureLocation(location);
+        await _requireStoppedSteam();
+        _checkSignatureLocation(location);
+        _signatureUpdates?._invalidate();
+        var deleted = 0;
+        for (final directory in directories) {
+          context?.checkCancelled();
+          context?.report(_texts.deleteSteamSignatures);
+          deleted += await deleteSteamSignatureFiles(directory);
+        }
+        return deleted;
+      },
+    );
+    await settings.set('steamSignatureCheckedVersion', '');
+    context?.setResultSummary(_texts.steamSignaturesDeleted(count));
+    return count;
+  }
 
   _SignatureLocation get _signatureLocation =>
       (steam: steamRoot, install: installRoot, storageRoot: paths.root);
@@ -3237,6 +3300,7 @@ class KernelService extends ChangeNotifier {
 
   @override
   void dispose() {
+    _signatureUpdates?.dispose();
     for (final controller in _familySharing.values) {
       controller.dispose();
     }

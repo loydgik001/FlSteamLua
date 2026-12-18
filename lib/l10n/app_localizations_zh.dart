@@ -6093,7 +6093,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudLastSaved => '上次存档';
 
   @override
-  String get cloudConfigurationSavedRestart => '配置已保存；请重启 Steam 后使用。';
+  String get cloudConfigurationSavedRestart => '配置已保存，下次启动 Steam 时生效。';
 
   @override
   String get cloudConfigurationRestartDescription => '此设置在 Steam 启动时加载。';
@@ -9503,4 +9503,69 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get uiPaste => '粘贴';
+
+  @override
+  String get steamExitRequestFailed => '无法请求 Steam 正常退出。';
+
+  @override
+  String get steamExitTimedOut => 'Steam 未能在超时时间内退出。';
+
+  @override
+  String get steamUpdateCheckBlocked => '请先在上方允许 Steam 更新检查和强制更新，再触发更新。';
+
+  @override
+  String get triggerSteamUpdate => '触发 Steam 更新检查';
+
+  @override
+  String get triggerSteamUpdateHint => '正常退出 Steam 后触发客户端更新检查，并重新启动 Steam。';
+
+  @override
+  String get triggerSteamUpdateDescription =>
+      'Steam 将正常退出并重新启动，以检查客户端更新。请先允许上方两个 Steam 更新选项。';
+
+  @override
+  String get steamUpdateTriggered => 'Steam 已重新启动，已请求更新检查。';
+
+  @override
+  String get checkSteamSignaturesAtStartup => '启动时检查 Steam 签名更新';
+
+  @override
+  String get checkSteamSignatureUpdates => '检查 Steam 签名更新';
+
+  @override
+  String get updateSteamSignatures => '更新 Steam 签名';
+
+  @override
+  String steamSignatureUpdateAvailable(String build) {
+    return 'Steam 签名可更新 · $build';
+  }
+
+  @override
+  String steamSignatureUpdateFiles(int count) {
+    return '$count 个签名文件待更新';
+  }
+
+  @override
+  String steamSignaturesUpdated(int count) {
+    return '已更新 $count 个 Steam 签名文件，重新启动 Steam 后生效。';
+  }
+
+  @override
+  String get steamSignatureUpdateChanged => 'Steam 版本或签名来源已改变，请重新检查签名更新。';
+
+  @override
+  String get deleteSteamSignatures => '删除 Steam 签名';
+
+  @override
+  String get deleteSteamSignaturesDescription =>
+      '清空已缓存的签名，下次启动 Steam 时由内核从已保存的数据来源重新获取。';
+
+  @override
+  String get deleteSteamSignaturesConfirmation =>
+      '将先退出 Steam，再删除当前内核安装目录中的 Steam 签名文件。下次启动 Steam 时，内核会从已保存的数据来源重新获取签名。';
+
+  @override
+  String steamSignaturesDeleted(int count) {
+    return '已删除 $count 个 Steam 签名文件，下次启动 Steam 时由内核重新获取。';
+  }
 }

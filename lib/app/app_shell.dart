@@ -115,6 +115,7 @@ class _AppShellState extends State<AppShell> {
   late bool _sidebarPersisted;
   final Set<String> _promptedLanOffers = {};
   final Set<String> _promptedUpdates = {};
+  bool _steamSignatureUpdateFlow = false;
   AppServices get services => widget.services;
 
   @override
@@ -134,6 +135,7 @@ class _AppShellState extends State<AppShell> {
     services.lanTransfer.addListener(_lanTransferChanged);
     services.preferences.addListener(_updateStateChanged);
     services.kernel.addListener(_updateStateChanged);
+    services.kernel.signatureUpdates.addListener(_updateStateChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _showStartupErrors();
@@ -258,6 +260,17 @@ class _AppShellState extends State<AppShell> {
         context.l10n.cloudRedirectPlugin,
       );
     }
+    final signatures = services.kernel.signatureUpdates.updateInfo;
+    if (signatures != null) {
+      _notifyUpdateOnce(
+        'signatures:${signatures.repository}:${signatures.steam.clientSha}:${signatures.steam.uiSha}',
+        context.l10n.steamSignatureUpdateAvailable(
+          signatures.steam.buildId ?? context.l10n.unknownVersion,
+        ),
+        () => unawaited(_showSteamSignatureUpdate()),
+        context.l10n.updateSteamSignatures,
+      );
+    }
   }
 
   void _notifyUpdateOnce(
@@ -313,6 +326,7 @@ class _AppShellState extends State<AppShell> {
     services.lanTransfer.removeListener(_lanTransferChanged);
     services.preferences.removeListener(_updateStateChanged);
     services.kernel.removeListener(_updateStateChanged);
+    services.kernel.signatureUpdates.removeListener(_updateStateChanged);
     _pages.dispose();
     _activePage.dispose();
     _libraryRequests.dispose();
@@ -534,6 +548,44 @@ class _AppShellState extends State<AppShell> {
           success: context.l10n.cloudConfigurationSavedRestart,
         );
       });
+
+  Future<void> _showSteamSignatureUpdate() async {
+    final updates = services.kernel.signatureUpdates;
+    if (_steamSignatureUpdateFlow ||
+        updates.isUpdating ||
+        updates.updateInfo == null) {
+      return;
+    }
+    _steamSignatureUpdateFlow = true;
+    try {
+      if (!await confirmAndStopSteam(
+            context,
+            services.library.processActions,
+          ) ||
+          !mounted) {
+        return;
+      }
+      final count = await services.tasks.run(
+        context.l10n.updateSteamSignatures,
+        (task) => updates.applyUpdate(context: task),
+        activity: ProgressTaskActivity.update,
+      );
+      if (mounted) {
+        appui.showAppSuccess(
+          context,
+          context.l10n.steamSignaturesUpdated(count),
+        );
+      }
+    } on TaskCancelled {
+      if (mounted) {
+        appui.showAppFeedback(context, context.l10n.operationCancelled);
+      }
+    } catch (error) {
+      if (mounted) appui.showAppError(context, error);
+    } finally {
+      _steamSignatureUpdateFlow = false;
+    }
+  }
 
   Future<void> _steamFiles() => _push(SteamFilesPage(services: services));
 
@@ -917,16 +969,22 @@ class _AppShellState extends State<AppShell> {
   }
 
   Widget _updateFooter(double progress) => ListenableBuilder(
-    listenable: Listenable.merge([services.preferences, services.kernel]),
+    listenable: Listenable.merge([
+      services.preferences,
+      services.kernel,
+      services.kernel.signatureUpdates,
+    ]),
     builder: (context, _) {
       final release = services.preferences.updateRelease;
       final kernel = services.kernel.updateInfo;
       final cloud = services.preferences.cloudPluginUpdateRelease;
+      final signatures = services.kernel.signatureUpdates.updateInfo;
       final hasKernelUpdate = kernel?.hasUpdate == true;
       final count =
           (release == null ? 0 : 1) +
           (hasKernelUpdate ? 1 : 0) +
-          (cloud == null ? 0 : 1);
+          (cloud == null ? 0 : 1) +
+          (signatures == null ? 0 : 1);
       if (count == 0) return const SizedBox.shrink();
       return ui.PopupAnchor(
         popupBuilder: (_) => ui.PopupMenu(
@@ -950,6 +1008,19 @@ class _AppShellState extends State<AppShell> {
                 label: context.l10n.cloudPluginUpdateNotification(cloud.tag),
                 glyph: flapp.AppGlyphs.cloudSync,
                 onPressed: () => unawaited(_showCloudPluginUpdate(cloud)),
+              ),
+            if (signatures != null)
+              ui.PopupMenuItem(
+                label: context.l10n.steamSignatureUpdateAvailable(
+                  signatures.steam.buildId ?? context.l10n.unknownVersion,
+                ),
+                subtitle: context.l10n.steamSignatureUpdateFiles(
+                  signatures.files.length,
+                ),
+                glyph: flapp.AppGlyphs.code,
+                onPressed: services.kernel.signatureUpdates.isUpdating
+                    ? null
+                    : () => unawaited(_showSteamSignatureUpdate()),
               ),
           ],
         ),

@@ -6286,7 +6286,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cloudConfigurationSavedRestart =>
-      'Configuration saved. Restart Steam to apply it.';
+      'Configuration saved. It will take effect the next time Steam starts.';
 
   @override
   String get cloudConfigurationRestartDescription =>
@@ -9904,4 +9904,74 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get uiPaste => 'Paste';
+
+  @override
+  String get steamExitRequestFailed => 'Could not ask Steam to exit normally.';
+
+  @override
+  String get steamExitTimedOut => 'Steam did not exit within the timeout.';
+
+  @override
+  String get steamUpdateCheckBlocked =>
+      'Allow Steam update checks and forced updates above before triggering an update.';
+
+  @override
+  String get triggerSteamUpdate => 'Trigger Steam update check';
+
+  @override
+  String get triggerSteamUpdateHint =>
+      'Exit Steam normally, request a client update check, then restart Steam.';
+
+  @override
+  String get triggerSteamUpdateDescription =>
+      'Steam will exit normally and restart to check for client updates. Allow both Steam update options before continuing.';
+
+  @override
+  String get steamUpdateTriggered =>
+      'Steam has restarted with an update check requested.';
+
+  @override
+  String get checkSteamSignaturesAtStartup =>
+      'Check Steam signature updates at startup';
+
+  @override
+  String get checkSteamSignatureUpdates => 'Check Steam signature updates';
+
+  @override
+  String get updateSteamSignatures => 'Update Steam signatures';
+
+  @override
+  String steamSignatureUpdateAvailable(String build) {
+    return 'Steam signature update available · $build';
+  }
+
+  @override
+  String steamSignatureUpdateFiles(int count) {
+    return '$count signature files to update';
+  }
+
+  @override
+  String steamSignaturesUpdated(int count) {
+    return 'Updated $count Steam signature files. Restart Steam to apply them.';
+  }
+
+  @override
+  String get steamSignatureUpdateChanged =>
+      'The Steam version or signature source changed. Check for signature updates again.';
+
+  @override
+  String get deleteSteamSignatures => 'Delete Steam signatures';
+
+  @override
+  String get deleteSteamSignaturesDescription =>
+      'Clear cached signatures so the kernel can fetch them from the saved source the next time Steam starts.';
+
+  @override
+  String get deleteSteamSignaturesConfirmation =>
+      'Steam will exit before its signature files are deleted from the current kernel installation. The kernel will fetch signatures from the saved source the next time Steam starts.';
+
+  @override
+  String steamSignaturesDeleted(int count) {
+    return 'Deleted $count Steam signature files. The kernel will fetch them when Steam next starts.';
+  }
 }

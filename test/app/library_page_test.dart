@@ -945,6 +945,63 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'manifest cache cleanup follows ACF existence instead of installation state',
+    (tester) async {
+      final game = services.library.games.singleWhere(
+        (entry) => entry.appId == 20,
+      );
+      final acf = File(
+        p.join(game.libraryPath!, 'steamapps', 'appmanifest_20.acf'),
+      );
+      final content = await tester.runAsync(() => acf.readAsString());
+      await mount(tester);
+      final l10n = tester.element(find.byType(LibraryPage)).l10n;
+
+      Iterable<String> manifestLabels(int appId) {
+        final card = find.byWidgetPredicate(
+          (widget) => widget is GameCard && widget.game.appId == appId,
+        );
+        final region = tester.widget<ui.ContextMenuRegion>(
+          find.ancestor(of: card, matching: find.byType(ui.ContextMenuRegion)),
+        );
+        return region.menuBuilder!(tester.element(card))
+            .singleWhere((item) => item.label == l10n.manifests)
+            .subItems
+            .map((item) => item.label);
+      }
+
+      expect(game.isInstalled, isTrue);
+      expect(manifestLabels(20), contains(l10n.clearDownloadedManifests));
+      expect(
+        manifestLabels(10),
+        isNot(contains(l10n.clearDownloadedManifests)),
+      );
+
+      await tester.runAsync(() => acf.delete());
+      expect(
+        manifestLabels(20),
+        isNot(contains(l10n.clearDownloadedManifests)),
+      );
+
+      await tester.runAsync(() async {
+        await acf.writeAsString(content!);
+        await Directory(game.installPath!).delete(recursive: true);
+        await services.library.scan();
+      });
+      await settle(tester);
+      expect(
+        services.library.games
+            .singleWhere((entry) => entry.appId == 20)
+            .isInstalled,
+        isFalse,
+      );
+      expect(manifestLabels(20), contains(l10n.clearDownloadedManifests));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('game actions are grouped under functional second-level menus', (
     tester,
   ) async {

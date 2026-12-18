@@ -120,6 +120,14 @@ class _PreferencesPageState extends State<PreferencesPage> {
                 ),
               ),
               flapp.ListItem<bool>.toggle(
+                key: const ValueKey('auto-steam-signature-update-check'),
+                title: Text(context.l10n.checkSteamSignaturesAtStartup),
+                value: controller.autoSteamSignatureUpdateSetting.value,
+                onChanged: (value) => _save(
+                  () => controller.setAutoSteamSignatureUpdateCheck(value),
+                ),
+              ),
+              flapp.ListItem<bool>.toggle(
                 key: const ValueKey('auto-cloud-plugin-update-check'),
                 title: Text(
                   context.l10n.checkForCloudPluginUpdatesAutomatically,

@@ -43,6 +43,7 @@ class PreferencesController extends ChangeNotifier {
     PreferencesUpdateFactory? updateFactory,
     Future<void> Function()? libraryRefresh,
     this.kernelUpdateCheck,
+    this.steamSignatureUpdateCheck,
     this.cloudPluginUpdateCheck,
     this.cloud,
     this.keyCacheUpdateDue,
@@ -71,6 +72,7 @@ class PreferencesController extends ChangeNotifier {
   final bool supportsStartup;
   final bool watchFiles;
   final Future<void> Function()? kernelUpdateCheck;
+  final Future<void> Function()? steamSignatureUpdateCheck;
   final Future<CloudPluginRelease?> Function()? cloudPluginUpdateCheck;
   final CloudService? cloud;
   final Future<void> Function()? keyCacheUpdateDue;
@@ -91,11 +93,13 @@ class PreferencesController extends ChangeNotifier {
   Future<void>? _keyCacheWork;
   Future<ApplicationRelease?>? _updateWork;
   Future<void>? _kernelUpdateWork;
+  Future<void>? _steamSignatureUpdateWork;
   Future<void>? _cloudPluginUpdateWork;
   String? _refreshSignature;
   String? _updateSignature;
   String? _updateRepository;
   String? _kernelUpdateSignature;
+  String? _steamSignatureUpdateConfiguration;
   String? _cloudPluginUpdateSignature;
   String? _cloudPluginUpdateRepository;
   bool? _keyCacheEnabled;
@@ -136,6 +140,8 @@ class PreferencesController extends ChangeNotifier {
       values.setting('autoCheckUpdates', true);
   AsyncSetting<bool> get autoKernelUpdateSetting =>
       values.setting('autoCheckKernelUpdate', true);
+  AsyncSetting<bool> get autoSteamSignatureUpdateSetting =>
+      values.setting('autoCheckSteamSignatureUpdate', true);
   AsyncSetting<bool> get autoCloudPluginUpdateSetting =>
       values.setting('autoCheckCloudPluginUpdate', true);
   AsyncSetting<bool> get autoKeyCacheSetting =>
@@ -161,6 +167,8 @@ class PreferencesController extends ChangeNotifier {
   bool get autoUpdateCheck => settings.get<bool>('autoCheckUpdates', true);
   bool get autoKernelUpdateCheck =>
       settings.get<bool>('autoCheckKernelUpdate', true);
+  bool get autoSteamSignatureUpdateCheck =>
+      settings.get<bool>('autoCheckSteamSignatureUpdate', true);
   bool get autoCloudPluginUpdateCheck =>
       settings.get<bool>('autoCheckCloudPluginUpdate', true);
   bool get autoKeyCacheUpdate =>
@@ -216,6 +224,9 @@ class PreferencesController extends ChangeNotifier {
 
   Future<void> setAutoKernelUpdateCheck(bool enabled) =>
       autoKernelUpdateSetting.set(enabled).then<void>((_) {});
+
+  Future<void> setAutoSteamSignatureUpdateCheck(bool enabled) =>
+      autoSteamSignatureUpdateSetting.set(enabled).then<void>((_) {});
 
   Future<void> setAutoCloudPluginUpdateCheck(bool enabled) =>
       autoCloudPluginUpdateSetting.set(enabled).then<void>((_) {});
@@ -315,6 +326,11 @@ class PreferencesController extends ChangeNotifier {
           _launch(_checkKernelUpdateIfDue);
         });
       }
+    }
+    final signatures = _steamSignatureConfiguration;
+    if (_steamSignatureUpdateConfiguration != signatures) {
+      _steamSignatureUpdateConfiguration = signatures;
+      if (runDueChecks) _launch(_checkSteamSignatureUpdate);
     }
     final cloudRepository = _cloudPluginRepository;
     final cloudRepositoryChanged =
@@ -623,6 +639,32 @@ class PreferencesController extends ChangeNotifier {
     }
   }
 
+  String get _steamSignatureConfiguration => [
+    autoSteamSignatureUpdateCheck,
+    settings.steamPath,
+    paths.root,
+    settings.get<String>('kernelInstallMode', 'steamDirectory'),
+    settings.get<String>('kernelTomlRepository', ''),
+    settings.get<String>('kernelTomlChannel', 'main'),
+    settings.get<String>('kernelTomlChannelMode', 'directory'),
+  ].join('\u0000');
+
+  Future<void> _checkSteamSignatureUpdate() {
+    if (_stopping ||
+        !autoSteamSignatureUpdateCheck ||
+        steamSignatureUpdateCheck == null) {
+      return Future.value();
+    }
+    final configuration = _steamSignatureConfiguration;
+    return _steamSignatureUpdateWork ??= steamSignatureUpdateCheck!()
+        .whenComplete(() {
+          _steamSignatureUpdateWork = null;
+          if (!_stopping && configuration != _steamSignatureConfiguration) {
+            _launch(_checkSteamSignatureUpdate);
+          }
+        });
+  }
+
   Future<void> _checkCloudPluginUpdateIfDue({bool force = false}) {
     if (_stopping ||
         !autoCloudPluginUpdateCheck ||
@@ -867,6 +909,11 @@ class PreferencesController extends ChangeNotifier {
       /* Kernel service retains the update state and error. */
     }
     try {
+      await _steamSignatureUpdateWork;
+    } catch (_) {
+      /* Background state and task retain errors. */
+    }
+    try {
       await _cloudPluginUpdateWork;
     } catch (_) {
       /* Background state and task retain errors. */
@@ -891,6 +938,7 @@ class PreferencesController extends ChangeNotifier {
     _refreshSignature = null;
     _updateSignature = null;
     _kernelUpdateSignature = null;
+    _steamSignatureUpdateConfiguration = null;
     _cloudPluginUpdateSignature = null;
     _keyCacheEnabled = null;
     _watchSignature = null;

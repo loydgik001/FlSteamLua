@@ -11254,7 +11254,7 @@ abstract class AppLocalizations {
   /// No description provided for @cloudConfigurationSavedRestart.
   ///
   /// In en, this message translates to:
-  /// **'Configuration saved. Restart Steam to apply it.'**
+  /// **'Configuration saved. It will take effect the next time Steam starts.'**
   String get cloudConfigurationSavedRestart;
 
   /// No description provided for @cloudConfigurationRestartDescription.
@@ -16840,6 +16840,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Paste'**
   String get uiPaste;
+
+  /// No description provided for @steamExitRequestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not ask Steam to exit normally.'**
+  String get steamExitRequestFailed;
+
+  /// No description provided for @steamExitTimedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam did not exit within the timeout.'**
+  String get steamExitTimedOut;
+
+  /// No description provided for @steamUpdateCheckBlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow Steam update checks and forced updates above before triggering an update.'**
+  String get steamUpdateCheckBlocked;
+
+  /// No description provided for @triggerSteamUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Trigger Steam update check'**
+  String get triggerSteamUpdate;
+
+  /// No description provided for @triggerSteamUpdateHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Steam normally, request a client update check, then restart Steam.'**
+  String get triggerSteamUpdateHint;
+
+  /// No description provided for @triggerSteamUpdateDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam will exit normally and restart to check for client updates. Allow both Steam update options before continuing.'**
+  String get triggerSteamUpdateDescription;
+
+  /// No description provided for @steamUpdateTriggered.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam has restarted with an update check requested.'**
+  String get steamUpdateTriggered;
+
+  /// No description provided for @checkSteamSignaturesAtStartup.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Steam signature updates at startup'**
+  String get checkSteamSignaturesAtStartup;
+
+  /// No description provided for @checkSteamSignatureUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Steam signature updates'**
+  String get checkSteamSignatureUpdates;
+
+  /// No description provided for @updateSteamSignatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Update Steam signatures'**
+  String get updateSteamSignatures;
+
+  /// No description provided for @steamSignatureUpdateAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam signature update available · {build}'**
+  String steamSignatureUpdateAvailable(String build);
+
+  /// No description provided for @steamSignatureUpdateFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} signature files to update'**
+  String steamSignatureUpdateFiles(int count);
+
+  /// No description provided for @steamSignaturesUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated {count} Steam signature files. Restart Steam to apply them.'**
+  String steamSignaturesUpdated(int count);
+
+  /// No description provided for @steamSignatureUpdateChanged.
+  ///
+  /// In en, this message translates to:
+  /// **'The Steam version or signature source changed. Check for signature updates again.'**
+  String get steamSignatureUpdateChanged;
+
+  /// No description provided for @deleteSteamSignatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Steam signatures'**
+  String get deleteSteamSignatures;
+
+  /// No description provided for @deleteSteamSignaturesDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear cached signatures so the kernel can fetch them from the saved source the next time Steam starts.'**
+  String get deleteSteamSignaturesDescription;
+
+  /// No description provided for @deleteSteamSignaturesConfirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam will exit before its signature files are deleted from the current kernel installation. The kernel will fetch signatures from the saved source the next time Steam starts.'**
+  String get deleteSteamSignaturesConfirmation;
+
+  /// No description provided for @steamSignaturesDeleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} Steam signature files. The kernel will fetch them when Steam next starts.'**
+  String steamSignaturesDeleted(int count);
 }
 
 class _AppLocalizationsDelegate

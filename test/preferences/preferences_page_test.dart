@@ -211,6 +211,7 @@ void main() {
       await changeSwitch(tester, 'auto-update-check', false);
       expect(find.byKey(const ValueKey('app-update-interval')), findsOneWidget);
       await changeSwitch(tester, 'auto-kernel-update-check', false);
+      await changeSwitch(tester, 'auto-steam-signature-update-check', false);
       expect(
         find.byKey(const ValueKey('kernel-update-interval')),
         findsOneWidget,
@@ -232,6 +233,7 @@ void main() {
       expect(loaded.get<bool>('autoLibraryRefresh', true), isFalse);
       expect(loaded.get<bool>('autoCheckUpdates', true), isFalse);
       expect(loaded.get<bool>('autoCheckKernelUpdate', true), isFalse);
+      expect(loaded.get<bool>('autoCheckSteamSignatureUpdate', true), isFalse);
       expect(loaded.get<bool>('autoCheckCloudPluginUpdate', true), isFalse);
       expect(loaded.get<bool>('autoUpdateKeyCache', false), isTrue);
       expect(loaded.minimizeToTray, isFalse);

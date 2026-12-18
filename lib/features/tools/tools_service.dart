@@ -135,6 +135,13 @@ class ToolsService {
     });
   }
 
+  bool hasAppManifest(GameEntry game) {
+    final libraryPath = game.libraryPath;
+    return libraryPath != null &&
+        File(p.join(libraryPath, 'steamapps', 'appmanifest_${game.appId}.acf'))
+            .existsSync();
+  }
+
   Future<Map<int, String>> installedManifests(GameEntry game) async {
     if (game.libraryPath == null) {
       throw const FileSystemException('Game is not installed');
@@ -179,7 +186,7 @@ class ToolsService {
         readErrors.add(error);
       }
     }
-    if (game.isInstalled) {
+    if (hasAppManifest(game)) {
       try {
         depotIds.addAll((await installedManifests(game)).keys);
       } catch (error) {

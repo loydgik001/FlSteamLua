@@ -15,6 +15,7 @@ import 'package:fl_steam_lua/features/steam_protocol/steam_avatar.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
+import 'package:fl_steam_lua/core/steam_process_actions.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_redirect_plugin_page.dart';
@@ -24,6 +25,7 @@ import 'package:fl_steam_lua/features/cloud/cloud_storage_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_steam760_page.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_workflows.dart';
 import 'package:fl_steam_lua/features/kernel/kernel_config.dart';
+import 'package:fl_steam_lua/features/library/process_observer.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -105,9 +107,9 @@ class _RedirectPageService extends CloudService {
     required super.paths,
     required super.settings,
     required super.configDirectory,
+    required super.processReader,
   }) : _ioZone = Zone.current,
        super(
-         processReader: () async => [],
          capabilityProbe: (_) async => const CloudPluginCapabilities(),
          credentialCodec: CredentialCodec(
            protect: (v) => v,
@@ -138,7 +140,7 @@ void main() {
   ]) {
     testWidgets(
       provider == 'folder'
-          ? 'cloud toolbar confirms redirect changes and writes the shared setting'
+          ? 'cloud toolbar saves redirect changes while Steam runs and marks the next start'
           : 'cloud toolbar disables redirect for $provider with ${installed ? 'an installed' : 'no'} plugin',
       (tester) async {
         late Directory directory;
@@ -146,6 +148,15 @@ void main() {
         late _RedirectPageService service;
         late Completer<void> enabled;
         late VoidCallback enabledListener;
+        var running = false;
+        var steamPid = 123;
+        final steamProcess = SteamProcessActions(
+          isRunning: () async => running,
+          start: () async => fail('The redirect switch must not start Steam'),
+          stop: () async => fail('The redirect switch must not stop Steam'),
+          restart: () async =>
+              fail('The redirect switch must not restart Steam'),
+        );
         await tester.runAsync(() async {
           final root = await Directory(
             p.join(Directory.current.path, '.temp', 'cloud-toolbar-test'),
@@ -176,6 +187,13 @@ void main() {
             paths: paths,
             settings: settings,
             configDirectory: configDirectory.path,
+            processReader: () async => [
+              if (running)
+                RunningProcess(
+                  pid: steamPid,
+                  executablePath: p.join(settings.steamPath, 'steam.exe'),
+                ),
+            ],
           );
           await service.refreshStatus();
           enabled = Completer<void>();
@@ -198,7 +216,7 @@ void main() {
             await tester.pumpWidget(
               TestApp(
                 builder: (_, child) => flapp.StatusManager(child: child!),
-                home: CloudPage(service: service),
+                home: CloudPage(service: service, steamProcess: steamProcess),
               ),
             );
             await service.initialRefreshCompleted.future.timeout(
@@ -230,31 +248,40 @@ void main() {
           );
           if (provider == 'folder') {
             expect(control.onChanged, isNotNull);
-            await tester.runAsync(() => tester.tap(toggle));
-            await tester.pump();
-            await tester.pump(const Duration(milliseconds: 600));
-            final confirm = find.byKey(
-              const ValueKey('cloud-confirm-operation'),
-            );
-            expect(confirm, findsOneWidget);
-            expect(service.redirectEnabled.confirmed, isFalse);
-            expect(
-              KernelConfig(settings.steamPath).readSync()['cloud']['enabled'],
-              isFalse,
-            );
-
+            running = true;
             await tester.runAsync(() async {
-              await tester.tap(confirm);
+              await tester.tap(toggle);
               await enabled.future.timeout(const Duration(seconds: 10));
             });
             await tester.pump();
-
+            await tester.pump(const Duration(milliseconds: 600));
+            expect(
+              find.byKey(const ValueKey('cloud-confirm-operation')),
+              findsNothing,
+            );
+            expect(
+              find.text(texts.cloudConfigurationSavedRestart),
+              findsOneWidget,
+            );
+            expect(running, isTrue);
+            expect(service.status.pendingRestart, isTrue);
             expect(tester.widget<ui.Switch>(toggle).value, isTrue);
             expect(service.redirectEnabled.confirmed, isTrue);
             expect(
               KernelConfig(settings.steamPath).readSync()['cloud']['enabled'],
               isTrue,
             );
+            await tester.runAsync(() async {
+              await service.redirectEnabled.set(false);
+              expect(service.status.pendingRestart, isTrue);
+              expect(
+                KernelConfig(settings.steamPath).readSync()['cloud']['enabled'],
+                isFalse,
+              );
+              steamPid++;
+              await service.refreshStatus();
+              expect(service.status.pendingRestart, isFalse);
+            });
           } else {
             expect(control.onChanged, isNull);
             expect(

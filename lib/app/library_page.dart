@@ -142,7 +142,7 @@ Future<bool?> _showLibraryResult(
           child: Text(context.l10n.close),
         ),
         if (allowOverwrite && result.skipped.isNotEmpty)
-          FilledButton(
+          TextButton(
             onPressed: () => Navigator.pop(context, true),
             child: Text(context.l10n.backUpAndReimportWithOverwrite),
           ),
@@ -637,7 +637,7 @@ class _LibraryPageState extends State<LibraryPage>
           context.l10n.copyLuaDownloadCommands,
           flapp.AppGlyphs.copy,
         ),
-      if (game.isInstalled)
+      if (widget.services.tools.service.hasAppManifest(game))
         _menuItem(
           'clear-manifests',
           game,
@@ -892,7 +892,7 @@ class _LibraryPageState extends State<LibraryPage>
                 onPressed: () => Navigator.pop(context, false),
                 child: Text(localeText.cancel),
               ),
-              FilledButton(
+              TextButton(
                 onPressed: () => Navigator.pop(context, true),
                 child: Text(localeText.clear),
               ),

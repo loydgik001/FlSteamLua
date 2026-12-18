@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
@@ -6,9 +7,12 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import 'steam_signature_files.dart';
+
 part 'local_toml_image.dart';
 part 'local_toml_patterns.dart';
 part 'local_toml_ipc.dart';
+part 'local_toml_x64.dart';
 
 enum LocalTomlBuildEventKind {
   dllLocated,
@@ -323,9 +327,9 @@ class _LocalTomlBuilder {
       final target = File(
         p.join(configRoot, 'opensteamtool', 'pattern', module, '$sha.toml'),
       );
-      await _writeAtomically(
+      await writeSteamSignatureFile(
         target,
-        _patternToml(module, sha, resolution.found),
+        utf8.encode(_patternToml(module, sha, resolution.found)),
       );
       onEvent(
         LocalTomlBuildEvent(
@@ -401,7 +405,10 @@ class _LocalTomlBuilder {
       final target = File(
         p.join(configRoot, 'opensteamtool', 'ipc', 'steamclient', '$sha.toml'),
       );
-      await _writeAtomically(target, _ipcToml(sha, resolved));
+      await writeSteamSignatureFile(
+        target,
+        utf8.encode(_ipcToml(sha, resolved)),
+      );
       onEvent(
         LocalTomlBuildEvent(
           kind: LocalTomlBuildEventKind.componentWritten,
@@ -435,15 +442,6 @@ class _LocalTomlBuilder {
       );
     }
   }
-}
-
-Future<void> _writeAtomically(File target, String content) async {
-  await target.parent.create(recursive: true);
-  final temp = File(
-    '${target.path}.tmp-${DateTime.now().microsecondsSinceEpoch}',
-  );
-  await temp.writeAsString(content, flush: true);
-  await temp.rename(target.path);
 }
 
 String _patternToml(

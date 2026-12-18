@@ -194,6 +194,7 @@ void main() {
     Future<void> Function()? refresh,
     Future<void> Function()? keyCacheUpdate,
     Future<void> Function()? kernelUpdate,
+    Future<void> Function()? steamSignatureUpdate,
     Future<CloudPluginRelease?> Function()? cloudPluginUpdate,
     PreferencesUpdateFactory? updates,
     StartupRegistration? startup,
@@ -209,6 +210,7 @@ void main() {
       libraryRefresh: refresh ?? () async {},
       keyCacheUpdateDue: keyCacheUpdate,
       kernelUpdateCheck: kernelUpdate,
+      steamSignatureUpdateCheck: steamSignatureUpdate,
       cloudPluginUpdateCheck: cloudPluginUpdate,
       updateFactory: updates,
       startup: startup,
@@ -218,6 +220,32 @@ void main() {
     controller = value;
     return value;
   }
+
+  test('Steam signature checks run at startup, follow source changes and respect the toggle', () async {
+    var checks = 0;
+    final preferences = create(
+      steamSignatureUpdate: () async {
+        checks++;
+      },
+    );
+    await preferences.initialize();
+    await _drain();
+    expect(checks, 1);
+    await settings.set('kernelTomlRepository', 'fixture/steam-monitor');
+    await _drain();
+    expect(checks, 2);
+    await preferences.setAutoSteamSignatureUpdateCheck(false);
+    await settings.set('kernelTomlChannel', 'other');
+    await _drain();
+    expect(checks, 2);
+    await preferences.setAutoSteamSignatureUpdateCheck(true);
+    await _drain();
+    expect(checks, 3);
+    await preferences.pauseForStorageMove();
+    await preferences.resumeAfterStorageMove();
+    await _drain();
+    expect(checks, 3);
+  });
 
   test('update checks always use the official repository', () async {
     await settings.set('releaseRepository', 'example/replacement');

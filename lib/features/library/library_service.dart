@@ -2198,8 +2198,15 @@ class LibraryService extends ChangeNotifier {
   Future<void> stopSteam() async {
     if (!Platform.isWindows) return;
     if (!await isSteamRunning()) return;
+    if (!await _open(Uri.parse('steam://exit'))) {
+      throw StateError(
+        localizationsFor(settings.language).steamExitRequestFailed,
+      );
+    }
+    if (await _waitForSteamExit(60, const Duration(milliseconds: 250))) return;
     final killed = await _run('taskkill.exe', ['/IM', 'steam.exe', '/T', '/F']);
     if (killed.exitCode != 0) {
+      if (!await isSteamRunning()) return;
       throw ProcessException(
         'taskkill.exe',
         const [],
@@ -2207,16 +2214,56 @@ class LibraryService extends ChangeNotifier {
         killed.exitCode,
       );
     }
-    for (var attempt = 0; attempt < 50; attempt++) {
-      if (!await isSteamRunning()) return;
-      await Future<void>.delayed(const Duration(milliseconds: 100));
+    if (!await _waitForSteamExit(50, const Duration(milliseconds: 100))) {
+      throw StateError(localizationsFor(settings.language).steamExitTimedOut);
     }
-    throw StateError('Steam did not close in time');
+  }
+
+  Future<bool> _waitForSteamExit(int attempts, Duration interval) async {
+    for (var attempt = 0; attempt < attempts; attempt++) {
+      if (!await isSteamRunning()) return true;
+      await Future<void>.delayed(interval);
+    }
+    return !await isSteamRunning();
   }
 
   Future<void> restartSteam() async {
     await stopSteam();
     await startSteam();
+  }
+
+  Future<void> triggerSteamUpdate() async {
+    if (!Platform.isWindows) {
+      throw UnsupportedError('Updating Steam requires Windows');
+    }
+    final root = await _requireSteam();
+    final updates = await readSteamUpdateControl();
+    if (updates.disableUpdateCheck || updates.disableForcedUpdate) {
+      throw StateError(
+        localizationsFor(settings.language).steamUpdateCheckBlocked,
+      );
+    }
+    final marker = File(p.join(root, '.crash'));
+    await operations.run(
+      [ResourceAccess.write(ResourceScope.file(marker.path))],
+      () async {
+        await stopSteam();
+        final type = await FileSystemEntity.type(
+          marker.path,
+          followLinks: false,
+        );
+        if (type != FileSystemEntityType.notFound &&
+            type != FileSystemEntityType.file) {
+          throw FileSystemException(
+            'Steam update marker is not a regular file',
+            marker.path,
+          );
+        }
+        // Steam removes this marker during a normal exit.
+        await marker.writeAsBytes(const [], flush: true);
+        await startSteam();
+      },
+    );
   }
 
   Future<void> switchAccount(String accountName, {bool offline = false}) async {

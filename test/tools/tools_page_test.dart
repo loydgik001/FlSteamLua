@@ -168,6 +168,13 @@ void main() {
       await tester.tap(find.byTooltip('Wayback and cache'));
       await tester.pumpAndSettle();
       expect(find.text('https://web.archive.org'), findsOneWidget);
+      final waybackHint = tester.getRect(
+        find.text(localizationsFor('en').steamVersionWaybackHint),
+      );
+      final cacheHint = tester.getRect(
+        find.text(localizationsFor('en').steamVersionCacheHint),
+      );
+      expect(cacheHint.top, greaterThanOrEqualTo(waybackHint.bottom));
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
     } finally {

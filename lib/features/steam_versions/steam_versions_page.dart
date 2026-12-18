@@ -868,6 +868,7 @@ class _WaybackSettingsFormState extends State<_WaybackSettingsForm> {
     children: [
       ui.generateSection(
         footer: context.l10n.steamVersionWaybackHint,
+        last: true,
         items: [
           flapp.FormRow(
             title: context.l10n.steamVersionWaybackAddress,
@@ -889,7 +890,7 @@ class _WaybackSettingsFormState extends State<_WaybackSettingsForm> {
           ),
         ],
       ),
-      ui.ListFooter(text: context.l10n.steamVersionCacheHint),
+      ui.ListFooter(text: context.l10n.steamVersionCacheHint, last: true),
     ],
   );
 }

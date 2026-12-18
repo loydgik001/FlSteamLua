@@ -93,8 +93,7 @@ void main() {
           displayName: 'Fixture kernel',
           source: KernelSource.official,
           repository: 'example/kernel',
-          downloadUrl:
-              'https://github.com/example/kernel/releases/download/v2.0.0/kernel.zip',
+          downloadUrl: 'https://github.com/example/kernel/releases/download/v2.0.0/kernel.zip',
         ),
         context: task,
       );
@@ -126,12 +125,10 @@ void main() {
       await KernelConfig(
         steam.path,
       ).update('cloud', {'library': p.join(steam.path, 'cloud_redirect.dll')});
-      await File(
-        p.join(steam.path, 'opensteamtool', 'state.toml'),
-      ).create(recursive: true);
-      await File(
-        p.join(steam.path, 'cloud_redirect', 'storage', 'save.bin'),
-      ).create(recursive: true);
+      await File(p.join(steam.path, 'opensteamtool', 'state.toml'))
+          .create(recursive: true);
+      await File(p.join(steam.path, 'cloud_redirect', 'storage', 'save.bin'))
+          .create(recursive: true);
       await File(p.join(steam.path, 'cloud_redirect.dll')).writeAsString('dll');
 
       await service.setInstallMode(KernelInstallMode.dedicatedDirectory);
@@ -153,9 +150,8 @@ void main() {
         isTrue,
       );
       expect(
-        await File(
-          p.join(dedicated.path, 'opensteamtool', 'state.toml'),
-        ).exists(),
+        await File(p.join(dedicated.path, 'opensteamtool', 'state.toml'))
+            .exists(),
         isTrue,
       );
       expect(
@@ -176,12 +172,10 @@ void main() {
         isTrue,
       );
 
-      await File(
-        p.join(steam.path, 'opensteamtool', 'stale.toml'),
-      ).create(recursive: true);
-      await File(
-        p.join(steam.path, 'opensteamtool.toml'),
-      ).writeAsString('[stale]\nvalue = true\n');
+      await File(p.join(steam.path, 'opensteamtool', 'stale.toml'))
+          .create(recursive: true);
+      await File(p.join(steam.path, 'opensteamtool.toml'))
+          .writeAsString('[stale]\nvalue = true\n');
       await service.setInstallMode(KernelInstallMode.steamDirectory);
       expect(service.installMode, KernelInstallMode.steamDirectory);
       expect(
@@ -290,19 +284,16 @@ void main() {
   test(
     'switch prepares signatures and backs up conflicting kernel files',
     () async {
-      await File(
-        p.join(steam.path, 'steamclient64.dll'),
-      ).writeAsBytes([1, 2, 3]);
+      await File(p.join(steam.path, 'steamclient64.dll'))
+          .writeAsBytes([1, 2, 3]);
       await File(p.join(steam.path, 'steamui.dll')).writeAsBytes([4, 5, 6]);
-      await File(
-        p.join(steam.path, 'OpenSteamTool.dll'),
-      ).writeAsString('old core');
+      await File(p.join(steam.path, 'OpenSteamTool.dll'))
+          .writeAsString('old core');
       await File(p.join(steam.path, 'hid.dll')).writeAsString('steamtools');
       await File(p.join(steam.path, 'winmm.dll')).writeAsString('tb');
       await File(p.join(steam.path, 'wsock32.dll')).writeAsString('keysteam');
-      await File(
-        p.join(steam.path, 'GreenLuma_2025.dll'),
-      ).writeAsString('greenluma');
+      await File(p.join(steam.path, 'GreenLuma_2025.dll'))
+          .writeAsString('greenluma');
       final oldBinVersion = File(p.join(steam.path, 'bin', 'version.dll'));
       await oldBinVersion.parent.create(recursive: true);
       await oldBinVersion.writeAsString('old bin entry');
@@ -315,7 +306,7 @@ void main() {
         isSteamRunning: () async => false,
         client: MockClient(
           (request) async =>
-              http.Response('signature for ${request.url.path}', 200),
+              http.Response('signature = "${request.url.path}"', 200),
         ),
       );
       await service.loadLocal();
@@ -378,9 +369,8 @@ void main() {
   test(
     'missing Steam signatures stop installation before kernel files change',
     () async {
-      await File(
-        p.join(steam.path, 'steamclient64.dll'),
-      ).writeAsBytes([1, 2, 3]);
+      await File(p.join(steam.path, 'steamclient64.dll'))
+          .writeAsBytes([1, 2, 3]);
       await File(p.join(steam.path, 'steamui.dll')).writeAsBytes([4, 5, 6]);
       await File(p.join(steam.path, 'hid.dll')).writeAsString('foreign');
       final package = await importFull('full.zip', 'v1');
@@ -539,9 +529,8 @@ void main() {
       final package = await importFull('full.zip', 'one');
       await service.switchTo(package);
       await service.setInjectionMode(InjectionMode.version);
-      await File(
-        p.join(steam.path, 'dwmapi.dll.disabled'),
-      ).rename(p.join(steam.path, 'dwmapi.dll'));
+      await File(p.join(steam.path, 'dwmapi.dll.disabled'))
+          .rename(p.join(steam.path, 'dwmapi.dll'));
 
       expect(await service.setEnabled(false), 4);
       expect(
@@ -619,12 +608,10 @@ void main() {
       await steamTools.create();
       await File(p.join(steamTools.path, '440.lua')).writeAsString('lua');
       await File(p.join(steam.path, 'midimap.dll')).writeAsString('midimap');
-      await File(
-        p.join(steam.path, 'GreenLuma_2025.dll'),
-      ).writeAsString('greenluma');
-      await File(
-        p.join(steam.path, 'opensteamtool.toml'),
-      ).writeAsString('config');
+      await File(p.join(steam.path, 'GreenLuma_2025.dll'))
+          .writeAsString('greenluma');
+      await File(p.join(steam.path, 'opensteamtool.toml'))
+          .writeAsString('config');
       final config = File(p.join(steam.path, 'steam.cfg'));
       await config.writeAsString('steam-config');
 
@@ -691,21 +678,21 @@ void main() {
   test(
     'detects Steam DLL fingerprints and fetches previewed signatures',
     () async {
-      await File(
-        p.join(steam.path, 'steamclient64.dll'),
-      ).writeAsBytes([1, 2, 3]);
+      await File(p.join(steam.path, 'steamclient64.dll'))
+          .writeAsBytes([1, 2, 3]);
       await File(p.join(steam.path, 'steamui.dll')).writeAsBytes([4, 5, 6]);
       final packageDir = Directory(p.join(steam.path, 'package'));
       await packageDir.create();
-      await File(
-        p.join(packageDir.path, 'steam_client_win64.manifest'),
-      ).writeAsString('"version" "123456"');
+      await File(p.join(packageDir.path, 'steam_client_win64.manifest'))
+          .writeAsString('"version" "123456"');
       service.dispose();
       service = KernelService(
         paths: paths,
         settings: settings,
         isSteamRunning: () async => false,
-        client: MockClient((_) async => http.Response('signature', 200)),
+        client: MockClient(
+          (_) async => http.Response('signature = "fixture"', 200),
+        ),
       );
       await service.loadLocal();
 
@@ -785,65 +772,58 @@ void main() {
     expect(service.updateInfo?.package.id, update.package.id);
   });
 
-  test(
-    'release refresh selects repository ZIP and retains local cache',
-    () async {
-      await settings.set('kernelRepository', kernelMaintainedRepository);
-      final local = await importFull('local.zip', 'one');
-      service.dispose();
-      service = KernelService(
-        paths: paths,
-        settings: settings,
-        isSteamRunning: () async => false,
-        client: MockClient((request) async {
-          expect(request.url.host, 'gitee.com');
-          if (request.url.path == '/api/v5/repos/LoyDgIk/OpenSteamTool') {
-            return http.Response(
-              jsonEncode({
-                'full_name': kernelMaintainedRepository,
-                'fork': true,
-                'parent': {'full_name': kernelCommunityRepository},
-                'default_branch': 'main',
-                'archived': false,
-                'pushed_at': '2026-11-02T00:00:00Z',
-              }),
-              200,
-            );
-          }
+  test('release refresh selects repository ZIP and retains local cache', () async {
+    await settings.set('kernelRepository', kernelMaintainedRepository);
+    final local = await importFull('local.zip', 'one');
+    service.dispose();
+    service = KernelService(
+      paths: paths,
+      settings: settings,
+      isSteamRunning: () async => false,
+      client: MockClient((request) async {
+        expect(request.url.host, 'gitee.com');
+        if (request.url.path == '/api/v5/repos/LoyDgIk/OpenSteamTool') {
           return http.Response(
-            jsonEncode([
-              {
-                'tag_name': 'v2.0.0',
-                'draft': false,
-                'published_at': '2026-11-01T00:00:00Z',
-                'assets': [
-                  {
-                    'name': 'OpenSteamTool-Release.zip',
-                    'size': 123,
-                    'browser_download_url':
-                        '$kernelMaintainedRepository/releases/download/v2.0.0/OpenSteamTool-Release.zip',
-                  },
-                ],
-              },
-              {'tag_name': 'draft', 'draft': true, 'assets': <Object?>[]},
-              {
-                'tag_name': 'source-only',
-                'draft': false,
-                'assets': <Object?>[],
-              },
-            ]),
+            jsonEncode({
+              'full_name': kernelMaintainedRepository,
+              'fork': true,
+              'parent': {'full_name': kernelCommunityRepository},
+              'default_branch': 'main',
+              'archived': false,
+              'pushed_at': '2026-11-02T00:00:00Z',
+            }),
             200,
           );
-        }),
-      );
-      await service.refresh();
-      expect(service.repositoryInfo?.fork, isTrue);
-      expect(service.repositoryInfo?.parent, kernelCommunityRepository);
-      expect(service.packages.length, 2);
-      expect(service.packages.first.id, local.id);
-      expect(service.packages.last.version, 'v2.0.0');
-    },
-  );
+        }
+        return http.Response(
+          jsonEncode([
+            {
+              'tag_name': 'v2.0.0',
+              'draft': false,
+              'published_at': '2026-11-01T00:00:00Z',
+              'assets': [
+                {
+                  'name': 'OpenSteamTool-Release.zip',
+                  'size': 123,
+                  'browser_download_url':
+                      '$kernelMaintainedRepository/releases/download/v2.0.0/OpenSteamTool-Release.zip',
+                },
+              ],
+            },
+            {'tag_name': 'draft', 'draft': true, 'assets': <Object?>[]},
+            {'tag_name': 'source-only', 'draft': false, 'assets': <Object?>[]},
+          ]),
+          200,
+        );
+      }),
+    );
+    await service.refresh();
+    expect(service.repositoryInfo?.fork, isTrue);
+    expect(service.repositoryInfo?.parent, kernelCommunityRepository);
+    expect(service.packages.length, 2);
+    expect(service.packages.first.id, local.id);
+    expect(service.packages.last.version, 'v2.0.0');
+  });
 
   test('local kernel mode never checks repository updates', () async {
     service.dispose();
@@ -973,9 +953,8 @@ void main() {
           failover: false,
         ),
       );
-      final toml = await File(
-        p.join(steam.path, 'opensteamtool.toml'),
-      ).readAsString();
+      final toml = await File(p.join(steam.path, 'opensteamtool.toml'))
+          .readAsString();
       expect(toml, contains("url = '20770407'"));
       final bridge = await File(
         p.join(steam.path, 'config', 'lua', 'flsteamlua_manifest.lua'),
@@ -1007,23 +986,20 @@ void main() {
     expect(service.tomlChannelSettings.mode, KernelTomlChannelMode.directory);
   });
 
-  test(
-    'channel selection writes the automatic core URL without removing other remote options',
-    () async {
-      final file = File(p.join(steam.path, 'opensteamtool.toml'));
-      await file.writeAsString('[remote]\norder = "github-first" # keep\n');
-      await service.saveTomlChannelSettings(
-        const KernelTomlChannelSettings(
-          repository: 'huanyuejue/steam-monitor',
-          channel: 'main',
-          mode: KernelTomlChannelMode.directory,
-        ),
-      );
-      final source = await file.readAsString();
-      expect(source, contains('order = "github-first" # keep'));
-      expect(source, contains('main/{channel}/{component}/{sha256}.toml'));
-    },
-  );
+  test('channel selection writes the automatic core URL without removing other remote options', () async {
+    final file = File(p.join(steam.path, 'opensteamtool.toml'));
+    await file.writeAsString('[remote]\norder = "github-first" # keep\n');
+    await service.saveTomlChannelSettings(
+      const KernelTomlChannelSettings(
+        repository: 'huanyuejue/steam-monitor',
+        channel: 'main',
+        mode: KernelTomlChannelMode.directory,
+      ),
+    );
+    final source = await file.readAsString();
+    expect(source, contains('order = "github-first" # keep'));
+    expect(source, contains('main/{channel}/{component}/{sha256}.toml'));
+  });
 
   test(
     'manifest editing preserves timeouts and built-in fallback uses the GID',
@@ -1063,9 +1039,8 @@ void main() {
   );
 
   test('missing entry is not reported as enabled', () async {
-    await File(
-      p.join(steam.path, 'OpenSteamTool.dll'),
-    ).writeAsString('fixture');
+    await File(p.join(steam.path, 'OpenSteamTool.dll'))
+        .writeAsString('fixture');
     await service.loadLocal();
     expect(service.installed.entryState, InjectionEntryState.none);
     expect(service.installed.enabled, isFalse);

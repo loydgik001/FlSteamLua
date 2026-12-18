@@ -112,7 +112,7 @@ void main() {
       respond: (_) async {
         if (!responseReady.isCompleted) responseReady.complete();
         await responseGate.future;
-        return http.Response('signature', 200);
+        return http.Response('signature = "fixture"', 200);
       },
     );
     final info = (await service.detectSteamDllInfo())!;
@@ -144,7 +144,7 @@ void main() {
 
   test('a signature commit waits for its actual file and rechecks the captured storage root', () async {
     final service = kernel(
-      respond: (_) async => http.Response('signature', 200),
+      respond: (_) async => http.Response('signature = "fixture"', 200),
     );
     final info = (await service.detectSteamDllInfo())!;
     final file = File(

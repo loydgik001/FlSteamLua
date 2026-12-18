@@ -255,9 +255,8 @@ extension SteamVersionInstallation on SteamVersionService {
       } else {
         await _writeBytes(
           destination,
-          await File(
-            p.join(backup.path, 'files', p.fromUri(Uri(path: path))),
-          ).readAsBytes(),
+          await File(p.join(backup.path, 'files', p.fromUri(Uri(path: path))))
+              .readAsBytes(),
         );
       }
     }
@@ -389,8 +388,10 @@ List<int> _bootstrapBytes(String zipPath, String arch) {
 
 Future<Map<String, int>> _installedFiles(File index) async {
   final files = <String, int>{};
+  final metadata = RegExp(r'^(?:OSVER=\d+|VERSION=\d+|SHA1=[a-fA-F0-9]{40})$');
   for (final line in await index.readAsLines()) {
     if (line.trim().isEmpty) continue;
+    if (metadata.hasMatch(line)) continue;
     final match = RegExp(r'^(.*),(-?\d+);\d+;\d+$').firstMatch(line);
     if (match == null) {
       throw const FormatException('Invalid Steam installed-file index');

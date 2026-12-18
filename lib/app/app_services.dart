@@ -216,6 +216,10 @@ class AppServices extends ChangeNotifier {
           (task) => kernel.checkForUpdate(context: task),
         );
       },
+      steamSignatureUpdateCheck: () => tasks.run(
+        localizationsFor(settings.language).checkSteamSignatureUpdates,
+        (task) => kernel.signatureUpdates.checkForUpdate(context: task),
+      ),
       cloudPluginUpdateCheck: () async {
         final installed = await cloud.inspectPlugin();
         if (!installed.installed) return null;

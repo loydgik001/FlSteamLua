@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -640,10 +641,13 @@ void main() {
         if (command == 'tasklist.exe') {
           return ProcessResult(1, 0, running ? '"steam.exe","1"' : '', '');
         }
-        expect(command, 'taskkill.exe');
+        fail('Unexpected process action: $command');
+      },
+      uriOpener: (uri) async {
+        expect(uri.toString(), 'steam://exit');
         calls.add('stop');
         running = false;
-        return ProcessResult(1, 0, '', '');
+        return true;
       },
       autoLoginWriter: (accountName) async {
         calls.add('select:$accountName');
@@ -1107,6 +1111,7 @@ void main() {
   test('Steam lifecycle actions start, stop and restart the client', () async {
     var running = false;
     var starts = 0;
+    var exits = 0;
     final lifecycle = LibraryService(
       paths: paths,
       settings: settings,
@@ -1119,11 +1124,14 @@ void main() {
             '',
           );
         }
-        if (command == 'taskkill.exe') {
-          running = false;
-          return ProcessResult(2, 0, '', '');
-        }
+        expect(command, isNot('taskkill.exe'));
         return ProcessResult(3, 1, '', 'Unexpected command');
+      },
+      uriOpener: (uri) async {
+        expect(uri.toString(), 'steam://exit');
+        exits++;
+        running = false;
+        return true;
       },
       processStarter: (executable, arguments, {workingDirectory}) async {
         starts++;
@@ -1143,7 +1151,89 @@ void main() {
     expect(await lifecycle.processActions.isRunning(), isTrue);
     await lifecycle.processActions.stop();
     expect(await lifecycle.processActions.isRunning(), isFalse);
+    expect(exits, 2);
   });
+
+  test(
+    'Steam shutdown only forces termination after the normal exit timeout',
+    () async {
+      var running = true;
+      var elapsed = Duration.zero;
+      final calls = <String>[];
+      final lifecycle = LibraryService(
+        paths: paths,
+        settings: settings,
+        processRunner: (command, arguments) async {
+          if (command == 'tasklist.exe') {
+            return ProcessResult(1, 0, running ? '"steam.exe","1"' : '', '');
+          }
+          expect(command, 'taskkill.exe');
+          expect(elapsed, greaterThanOrEqualTo(const Duration(seconds: 15)));
+          calls.add('force');
+          running = false;
+          return ProcessResult(2, 0, '', '');
+        },
+        uriOpener: (uri) async {
+          expect(uri.toString(), 'steam://exit');
+          calls.add('exit');
+          return true;
+        },
+      );
+      addTearDown(lifecycle.dispose);
+      await runZoned(
+        lifecycle.stopSteam,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, parent, zone, duration, callback) {
+            elapsed += duration;
+            return parent.createTimer(zone, Duration.zero, callback);
+          },
+        ),
+      );
+      expect(calls, ['exit', 'force']);
+      expect(running, isFalse);
+    },
+  );
+
+  test(
+    'Steam update marker is created after normal exit and before restarting',
+    () async {
+      await write(p.join(steam.path, 'steam.exe'), 'fixture');
+      final marker = await write(p.join(steam.path, '.crash'), 'old marker');
+      var running = true;
+      final calls = <String>[];
+      final lifecycle = LibraryService(
+        paths: paths,
+        settings: settings,
+        processRunner: (command, arguments) async {
+          expect(command, 'tasklist.exe');
+          return ProcessResult(1, 0, running ? '"steam.exe","1"' : '', '');
+        },
+        uriOpener: (uri) async {
+          expect(uri.toString(), 'steam://exit');
+          await marker.delete();
+          running = false;
+          calls.add('exit');
+          return true;
+        },
+        processStarter: (_, arguments, {workingDirectory}) async {
+          expect(await marker.exists(), isTrue);
+          expect(await marker.length(), 0);
+          expect(workingDirectory, steam.path);
+          running = true;
+          calls.add('start');
+        },
+      );
+      addTearDown(lifecycle.dispose);
+      await lifecycle.triggerSteamUpdate();
+      expect(calls, ['exit', 'start']);
+      await write(
+        p.join(steam.path, 'Steam.cfg'),
+        'BootStrapperInhibitAll=enable\n',
+      );
+      await expectLater(lifecycle.triggerSteamUpdate(), throwsStateError);
+      expect(calls, ['exit', 'start']);
+    },
+  );
 
   test(
     'dedicated mode starts Steam through the injector before URI actions',

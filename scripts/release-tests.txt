@@ -1,25 +1,22 @@
-# v0.1.41 scope compared with published v0.1.40.
-# Extraction queues and history, account sessions, manifest downloads and task presentation.
-test/core/task_center_exclusive_test.dart
-test/core/task_center_retry_test.dart
-test/library/library_service_test.dart
-test/steam_protocol/service_test.dart
-test/steam_protocol/local_session_test.dart
-test/steam_protocol/custom_status_test.dart
-test/steam_protocol/manifest_test.dart
-test/steam_protocol/steam_account_page_test.dart
-test/tools/lua_extraction_service_test.dart
-test/tools/lua_extraction_page_test.dart
-test/tools/denuvo_extraction_service_test.dart
-test/tools/extraction_flow_test.dart
-test/tools/tools_page_test.dart
-test/patching/ticket_page_test.dart
-test/patching/ticket_transaction_test.dart
-test/app/live_activities_test.dart
-test/app/task_panel_test.dart
+# v0.1.42 scope compared with published v0.1.41.
+# Steam signatures, local TOML resolution, Steam lifecycle and installation, manifest cleanup.
+test/kernel/steam_signature_updates_test.dart
+test/app/steam_signature_feedback_test.dart
+test/kernel/kernel_service_test.dart
+test/kernel/kernel_signature_operations_test.dart
+test/kernel/kernel_compatibility_page_test.dart
+test/kernel/local_toml_builder_test.dart
+test/kernel/local_toml_patterns_test.dart
+test/preferences/preferences_controller_test.dart
+test/preferences/preferences_page_test.dart
+test/app/settings_test.dart
 test/app/shell_test.dart
-test/lan_transfer/lan_transfer_service_test.dart
+test/library/library_service_test.dart
+test/app/library_page_test.dart
+test/tools/tools_service_test.dart
+test/tools/tools_page_test.dart
+test/cloud/cloud_page_test.dart
+test/steam_versions/steam_version_service_test.dart
 test/l10n/localization_test.dart
 test/app/release_notes_test.dart
 test/core/app_changelog_test.dart
-packages/prism_ui/test/widgets/popup_test.dart

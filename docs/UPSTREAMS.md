@@ -28,7 +28,7 @@ CodeForge 来源为官方 [9.10.0](https://pub.dev/packages/code_forge/versions/
 
 [SteamAchievementManager](https://github.com/gibbed/SteamAchievementManager) 提供成就接口参考，zlib 声明位于 `assets/licenses/SteamAchievementManager-zlib.txt`。[SteamKit2](https://github.com/SteamRE/SteamKit) 提供 Steam 协议与清单表示参考，LGPL-2.1 声明位于 `assets/licenses/SteamKit2-LGPL-2.1.txt`。协议来源与实现边界详见 [Steam protocol sources](../lib/features/steam_protocol/SOURCES.md)，绑定生成见[原生绑定](NATIVE_BINDINGS.md)。
 
-Steam 兼容数据生成参考 [steam-monitor](https://github.com/huanyuejue/steam-monitor/tree/286a417a223574899bdc43d609e6d78521528d4d) 的 PE 索引、字符串锚点、调用关系和 RTTI/vtable 定位。Dart 实现在 isolate 中读取当前 DLL，不依赖 Python。`DepotLicenseGate` 使用唯一入口字节规则并检查 `.pdata`；IPC 从已定位 wrapper 读取实际常量，不套用历史稳定/测试版常量表。
+Steam 兼容数据生成参考 [steam-monitor](https://github.com/huanyuejue/steam-monitor/tree/ac09fad0496f351e2752f0b1bdd8bed4157f25aa) 的 PE 索引、字符串锚点、调用关系和 RTTI/vtable 定位。Dart 实现在 isolate 中读取当前 DLL，不依赖 Python。链式 `.pdata` 的 `UNWIND_INFO` 用于回溯主函数入口，签名生成拒绝指向链式片段的 hook。`DepotLicenseGate` 通过 `BuildDepotDependency` 同属片段和 `CheckAppOwnership` 的直接调用关系定位；x64 指令解码区分真实调用与立即数中的相似字节。IPC 按 wrapper 引用的方法名定位当前虚表槽位，并从实际 DWORD 立即数写入读取 `funcHash` 和 `fencepost`。
 
 `native/cloud760_tool` 独立构建 760 管理 helper，不依赖另一个 CloudRedirect checkout。其 MIT 与 miniz 原始许可保留在该目录并随安装分发。局域网 Go 引擎与 LZ4 的 BSD 许可保留在 `assets/licenses`。
 

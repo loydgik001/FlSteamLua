@@ -7,6 +7,7 @@ import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/steam_process_actions.dart';
 import '../../core/task_center.dart';
+import '../../app/presentation/dialogs.dart';
 import '../tasks/progress_task_activity.dart';
 
 import 'package:prism_ui/context.dart';
@@ -111,6 +112,35 @@ class _KernelTomlChannelPageState extends State<KernelTomlChannelPage> {
     steamProcess: widget.steamProcess,
   );
 
+  Future<void> _deleteSignatures() async {
+    final texts = context.l10n;
+    final confirmed = await AppDialogs.confirm(
+      context,
+      title: texts.deleteSteamSignatures,
+      message: texts.deleteSteamSignaturesConfirmation,
+      confirmText: texts.delete,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      final steam = widget.steamProcess;
+      if (steam != null && !await confirmAndStopSteam(context, steam)) return;
+      if (!mounted) return;
+      final count = await widget.tasks.run(
+        texts.deleteSteamSignatures,
+        (task) => widget.service.clearSteamSignatures(context: task),
+      );
+      if (mounted) {
+        appui.showAppSuccess(context, texts.steamSignaturesDeleted(count));
+      }
+    } catch (error) {
+      if (mounted) appui.showAppError(context, error);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final source = widget.service.tomlChannelSettings;
@@ -164,6 +194,17 @@ class _KernelTomlChannelPageState extends State<KernelTomlChannelPage> {
                 title: Text(context.l10n.localTemporaryBuild),
                 subtitle: Text(context.l10n.localTemporaryBuildDescription),
                 onPressed: _busy ? null : _openLocalBuild,
+                trailing: const ui.GlyphIcon(
+                  flapp.AppGlyphs.chevronForward,
+                  size: 18,
+                ),
+              ),
+              ui.DecorationListItem(
+                key: const ValueKey('steam-compatibility-delete-signatures'),
+                leading: const ui.GlyphIcon(flapp.AppGlyphs.delete),
+                title: Text(context.l10n.deleteSteamSignatures),
+                subtitle: Text(context.l10n.deleteSteamSignaturesDescription),
+                onPressed: _busy ? null : _deleteSignatures,
                 trailing: const ui.GlyphIcon(
                   flapp.AppGlyphs.chevronForward,
                   size: 18,

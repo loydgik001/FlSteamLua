@@ -3099,7 +3099,7 @@
   "cloudFolderRepository": "Folder repository",
   "cloudRepositoryGroup": "Repositories",
   "cloudLastSaved": "Last saved",
-  "cloudConfigurationSavedRestart": "Configuration saved. Restart Steam to apply it.",
+  "cloudConfigurationSavedRestart": "Configuration saved. It will take effect the next time Steam starts.",
   "cloudConfigurationRestartDescription": "Steam loads this configuration at startup.",
   "cloudMetadataSync": "Achievement and playtime sync",
   "cloudSyncAchievements": "Sync achievements and statistics",
@@ -4865,5 +4865,35 @@
   "steamlessStartUnpack": "Start unpacking",
   "uiCopy": "Copy",
   "uiCut": "Cut",
-  "uiPaste": "Paste"
+  "uiPaste": "Paste",
+  "steamExitRequestFailed": "Could not ask Steam to exit normally.",
+  "steamExitTimedOut": "Steam did not exit within the timeout.",
+  "steamUpdateCheckBlocked": "Allow Steam update checks and forced updates above before triggering an update.",
+  "triggerSteamUpdate": "Trigger Steam update check",
+  "triggerSteamUpdateHint": "Exit Steam normally, request a client update check, then restart Steam.",
+  "triggerSteamUpdateDescription": "Steam will exit normally and restart to check for client updates. Allow both Steam update options before continuing.",
+  "steamUpdateTriggered": "Steam has restarted with an update check requested.",
+  "checkSteamSignaturesAtStartup": "Check Steam signature updates at startup",
+  "checkSteamSignatureUpdates": "Check Steam signature updates",
+  "updateSteamSignatures": "Update Steam signatures",
+  "steamSignatureUpdateAvailable": "Steam signature update available · {build}",
+  "@steamSignatureUpdateAvailable": {
+    "placeholders": { "build": { "type": "String" } }
+  },
+  "steamSignatureUpdateFiles": "{count} signature files to update",
+  "@steamSignatureUpdateFiles": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "steamSignaturesUpdated": "Updated {count} Steam signature files. Restart Steam to apply them.",
+  "@steamSignaturesUpdated": {
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "steamSignatureUpdateChanged": "The Steam version or signature source changed. Check for signature updates again.",
+  "deleteSteamSignatures": "Delete Steam signatures",
+  "deleteSteamSignaturesDescription": "Clear cached signatures so the kernel can fetch them from the saved source the next time Steam starts.",
+  "deleteSteamSignaturesConfirmation": "Steam will exit before its signature files are deleted from the current kernel installation. The kernel will fetch signatures from the saved source the next time Steam starts.",
+  "steamSignaturesDeleted": "Deleted {count} Steam signature files. The kernel will fetch them when Steam next starts.",
+  "@steamSignaturesDeleted": {
+    "placeholders": { "count": { "type": "int" } }
+  }
 }

@@ -43,6 +43,7 @@ class _CompatibilityKernel extends KernelService {
 
   int savedSources = 0;
   int fetches = 0;
+  int deletions = 0;
   int detections = 0;
   TaskContext? fetchContext;
   SteamDllTomlInfo? fetchedInfo;
@@ -77,6 +78,12 @@ class _CompatibilityKernel extends KernelService {
     fetchedTemplate = tomlChannelSettings.urlTemplate;
     context?.report('Fetching compatibility fixture');
     return pendingFetch == null ? results : pendingFetch!.future;
+  }
+
+  @override
+  Future<int> clearSteamSignatures({TaskContext? context}) async {
+    deletions++;
+    return 3;
   }
 }
 
@@ -164,6 +171,24 @@ void main() {
     }
     await tester.pump();
   }
+
+  testWidgets(
+    'manual signature deletion requires confirmation and runs through tasks',
+    (tester) async {
+      await mount(tester);
+      await tapKey(tester, 'steam-compatibility-delete-signatures');
+      await tester.tap(find.text(texts.cancel));
+      await tester.pumpAndSettle();
+      expect(service.deletions, 0);
+      await tapKey(tester, 'steam-compatibility-delete-signatures');
+      await tester.tap(find.text(texts.delete));
+      await tester.pumpAndSettle();
+      expect(service.deletions, 1);
+      expect(tasks.tasks.single.status, TaskStatus.succeeded);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('kernel settings expose one Steam compatibility entry', (
     tester,

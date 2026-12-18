@@ -3,6 +3,44 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.42] - 2026-12-18
+
+### 中文
+
+#### 新增
+
+- Steam 兼容签名支持启动检查更新，侧栏显示更新提示并提供更新入口；兼容性页面增加删除签名操作。下载或本地生成后清理同组件的旧 TOML，保留当前版本签名，更新与清理前按需确认关闭 Steam。
+- Steam 客户端设置增加“触发 Steam 更新”，在允许客户端更新时关闭 Steam、请求重新检查更新并启动客户端。
+
+#### 改进
+
+- 关闭 Steam 时先请求客户端正常退出，超时后再处理仍运行的进程，改善切换账号、更新和维护操作的退出过程。
+- 云存档重定向开关直接保存设置并显示重启生效提示，减少切换时的确认步骤。
+
+#### 修复
+
+- 修复部分 Steam 组件生成本地兼容性 TOML 时，函数入口、调用关系和 IPC 方法索引匹配不准确的问题。识别链式函数片段，按实际 x64 指令与当前接口方法定位，提高签名生成准确性。
+- 修复 Steam 版本安装因文件索引元数据或引导程序退出码而误报失败的问题，安装结果以实际版本和文件校验为准。
+- 修复仍有本机应用清单但安装未完成的游戏不显示“清理清单”入口的问题，并纳入相关 Depot 清单缓存。
+
+### English
+
+#### Added
+
+- Steam compatibility signatures now support update checks at startup, with notifications and an update entry in the sidebar. The compatibility page also offers signature deletion. Downloads and local generation remove older TOML files for the same component while retaining the current version, and update or deletion operations request confirmation to close Steam when needed.
+- Added Trigger Steam Update to Steam client settings. When client updates are allowed, it closes Steam, requests another update check and starts the client.
+
+#### Improved
+
+- Steam shutdown now requests a normal client exit before handling processes that remain after the timeout, improving account switching, updates and maintenance operations.
+- The cloud-save redirection switch saves its setting directly and explains that it takes effect after restarting Steam, reducing confirmation steps.
+
+#### Fixed
+
+- Fixed inaccurate function entries, call relationships and IPC method indexes when generating local compatibility TOML for some Steam components. Chained function fragments, actual x64 instructions and current interface methods now guide resolution to improve signature accuracy.
+- Fixed Steam version installation reporting failure because of file-index metadata or bootstrap exit codes. The result now follows validation of the installed version and files.
+- Fixed the Clear Manifests entry being unavailable for games that still have a local application manifest but have not completed installation, and included their related depot manifest caches.
+
 ## [0.1.41] - 2026-12-16
 
 ### 中文

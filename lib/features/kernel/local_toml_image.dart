@@ -1,5 +1,5 @@
 // PE indexes adapted from steam-monitor tools/migrate_patterns.py and
-// tools/resolve_patterns.py at 286a417a223574899bdc43d609e6d78521528d4d.
+// tools/resolve_patterns.py at ac09fad0496f351e2752f0b1bdd8bed4157f25aa.
 part of 'local_toml_builder.dart';
 
 class _PeImage {
@@ -8,6 +8,7 @@ class _PeImage {
     required this.imageBase,
     required this.sections,
     required this.functions,
+    required this.functionRoots,
     required this.imports,
   });
 
@@ -119,13 +120,57 @@ class _PeImage {
         throw const FormatException('Invalid PE function range');
       }
       mapped(begin, end - begin, 'function range');
-      functionsByStart[begin] = _PeFunction(begin, end);
+      final unwind = data.getUint32(exceptionOffset + i + 8, Endian.little);
+      int? parent;
+      if (unwind != 0 && unwind & 0x80000000 == 0) {
+        final unwindOffset = mapped(unwind, 4, 'unwind header');
+        final flags = bytes[unwindOffset] >> 3;
+        if (flags & 4 != 0) {
+          if (flags & 3 != 0) {
+            throw const FormatException('Invalid PE chained unwind flags');
+          }
+          final slots = (bytes[unwindOffset + 2] + 1) & ~1;
+          final chainOffset = mapped(
+            unwind + 4 + slots * 2,
+            12,
+            'chained runtime function',
+          );
+          parent = data.getUint32(chainOffset, Endian.little);
+        }
+      }
+      functionsByStart[begin] = _PeFunction(begin, end, parent: parent);
     }
     if (functionsByStart.isEmpty) {
       throw const FormatException('PE function entries are unavailable');
     }
     final functions = functionsByStart.values.toList()
       ..sort((left, right) => left.begin.compareTo(right.begin));
+    final functionRoots = <int, int>{};
+    for (final function in functions) {
+      final chain = <int>[];
+      final seen = <int>{};
+      var current = function.begin;
+      while (!functionRoots.containsKey(current)) {
+        if (!seen.add(current)) {
+          throw const FormatException('Cyclic PE chained runtime functions');
+        }
+        final record = functionsByStart[current];
+        if (record == null) {
+          throw const FormatException('Missing PE chained runtime function');
+        }
+        chain.add(current);
+        final parent = record.parent;
+        if (parent == null) {
+          functionRoots[current] = current;
+          break;
+        }
+        current = parent;
+      }
+      final root = functionRoots[current]!;
+      for (final fragment in chain) {
+        functionRoots[fragment] = root;
+      }
+    }
 
     final imports = <(String, String, int)>[];
     final importRva = data.getUint32(directories + 8, Endian.little);
@@ -157,6 +202,7 @@ class _PeImage {
       imageBase: data.getUint64(optionalOffset + 24, Endian.little),
       sections: List.unmodifiable(sections),
       functions: List.unmodifiable(functions),
+      functionRoots: Map.unmodifiable(functionRoots),
       imports: imports,
     );
   }
@@ -165,10 +211,32 @@ class _PeImage {
   final int imageBase;
   final List<_PeSection> sections;
   final List<_PeFunction> functions;
+  final Map<int, int> functionRoots;
+  late final Map<int, _PeFunction> functionsByStart = {
+    for (final function in functions) function.begin: function,
+  };
   final List<(String, String, int)> imports;
   late final _PeSection text = sections.firstWhere(
     (section) => section.name == '.text',
   );
+
+  Iterable<_X64Instruction> instructions(_PeFunction function) sync* {
+    final start = rvaToOffset(function.begin)!;
+    final end = rvaToOffset(function.end - 1)! + 1;
+    var at = start;
+    while (at < end) {
+      final _X64Instruction instruction;
+      try {
+        instruction = _decodeX64Instruction(bytes, at, end);
+      } on FormatException {
+        // A pdata span can end in inline jump-table data. Linear disassembly
+        // stops at undecodable bytes rather than treating data as instructions.
+        break;
+      }
+      yield instruction;
+      at = instruction.end;
+    }
+  }
 
   int? rvaToOffset(int rva) {
     for (final section in sections) {
@@ -214,9 +282,10 @@ class _PeSection {
 }
 
 class _PeFunction {
-  const _PeFunction(this.begin, this.end);
+  const _PeFunction(this.begin, this.end, {this.parent});
   final int begin;
   final int end;
+  final int? parent;
 }
 
 final _patternSourceRoot = RegExp(
@@ -273,6 +342,7 @@ class _PatternContext {
   Map<int, List<String>>? _refsByFunction;
   final Map<int, Map<int, int>> _callees = {};
   final Map<int, Map<String, List<int>>> _prefixes = {};
+  final Map<int, List<_X64Instruction>> _instructions = {};
   List<(int, List<int>)>? _vtableRuns;
 
   int _upperBound(int value) {
@@ -345,6 +415,56 @@ class _PatternContext {
   }
 
   int funcSize(int function) => _sizes[function] ?? 0;
+
+  List<_X64Instruction> instructions(int function) => _instructions.putIfAbsent(
+    function,
+    () => image.instructions(image.functionsByStart[function]!).toList(),
+  );
+
+  List<int> functionChunks(int function) {
+    final root = image.functionRoots[function]!;
+    final chained = image.functions
+        .where((entry) => image.functionRoots[entry.begin] == root)
+        .map((entry) => entry.begin)
+        .toList();
+    if (chained.length > 1) return chained;
+
+    final result = [root];
+    var current = root;
+    final data = ByteData.sublistView(image.bytes);
+    for (var count = 0; count < 12; count++) {
+      final end = image.functionsByStart[current]!.end;
+      if (!entrySet.contains(end)) break;
+      final last = instructions(current).lastOrNull;
+      if (last != null) {
+        if (last.isReturn) break;
+        if (last.isDirectJump) {
+          final source = current + last.offset - image.rvaToOffset(current)!;
+          if (!entrySet.contains(last.relativeTarget(source, data))) break;
+        }
+      }
+      result.add(end);
+      current = end;
+    }
+    return result;
+  }
+
+  Map<int, int> directCallees(int function) {
+    final result = <int, int>{};
+    final start = image.rvaToOffset(function)!;
+    final data = ByteData.sublistView(image.bytes);
+    for (final instruction in instructions(function)) {
+      if (!instruction.isDirectCall) continue;
+      final target = instruction.relativeTarget(
+        function + instruction.offset - start,
+        data,
+      );
+      if (entrySet.contains(target)) {
+        result.update(target, (count) => count + 1, ifAbsent: () => 1);
+      }
+    }
+    return result;
+  }
 
   int _functionEndOffset(int function, int start) {
     final nextIndex = _upperBound(function);

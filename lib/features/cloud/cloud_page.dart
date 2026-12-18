@@ -159,32 +159,17 @@ class _CloudPageState extends State<CloudPage> {
 
   Future<void> _toggleRedirect(bool enabled) async {
     final title = context.l10n.localSaveRedirection;
-    try {
-      if (!await confirmCloudOperation(
-        context,
-        title: title,
-        details: [(context.l10n.path, service.pluginStatus!.path)],
-        explanation: context.l10n.cloudConfigurationRestartDescription,
-        steam: widget.steamProcess,
-        stopSteam: true,
-      )) {
-        return;
-      }
-      if (!mounted) return;
-      await runCloudOperation(
-        context,
-        service,
-        title: title,
-        tasks: widget.tasks,
-        appId: widget.game?.appId,
-        success: context.l10n.cloudConfigurationSavedRestart,
-        action: (_) async {
-          await service.redirectEnabled.set(enabled);
-        },
-      );
-    } catch (error) {
-      if (mounted) appui.showAppError(context, error);
-    }
+    await runCloudOperation(
+      context,
+      service,
+      title: title,
+      tasks: widget.tasks,
+      appId: widget.game?.appId,
+      success: context.l10n.cloudConfigurationSavedRestart,
+      action: (_) async {
+        await service.redirectEnabled.set(enabled);
+      },
+    );
   }
 
   GameEntry _game(int id) => widget.game?.appId == id

@@ -157,6 +157,18 @@ class KernelUpdateInfo {
   final bool hasUpdate;
 }
 
+class SteamSignatureUpdateInfo {
+  SteamSignatureUpdateInfo({
+    required this.steam,
+    required this.repository,
+    required List<String> files,
+  }) : files = List.unmodifiable(files);
+
+  final SteamDllTomlInfo steam;
+  final String repository;
+  final List<String> files;
+}
+
 class KernelPackage {
   const KernelPackage({
     required this.id,

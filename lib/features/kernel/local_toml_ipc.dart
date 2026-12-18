@@ -1,17 +1,17 @@
 part of 'local_toml_builder.dart';
 
-// RTTI lookup follows steam-monitor/tools/resolve_ipc.py at 286a417a22357489.
-// Wire constants are read from the DLL because they change across builds.
+// RTTI and method-name lookup follow steam-monitor/tools/resolve_ipc.py
+// at ac09fad0496f351e2752f0b1bdd8bed4157f25aa.
 const _ipcInterfaces = <_IpcInterfaceSpec>[
   _IpcInterfaceSpec('IClientUser', 1, '.?AVIClientUserMap@@', [
-    _IpcMethodSpec('GetSteamID', 10, 0),
-    _IpcMethodSpec('GetAppOwnershipTicketExtendedData', 105, 2),
-    _IpcMethodSpec('RequestEncryptedAppTicket', 120, 2),
-    _IpcMethodSpec('GetEncryptedAppTicket', 121, 1),
+    _IpcMethodSpec('GetSteamID', 0),
+    _IpcMethodSpec('GetAppOwnershipTicketExtendedData', 2),
+    _IpcMethodSpec('RequestEncryptedAppTicket', 2),
+    _IpcMethodSpec('GetEncryptedAppTicket', 1),
   ]),
   _IpcInterfaceSpec('IClientUtils', 4, '.?AVIClientUtilsMap@@', [
-    _IpcMethodSpec('GetAppID', 19, 0),
-    _IpcMethodSpec('GetAPICallResult', 24, 3),
+    _IpcMethodSpec('GetAppID', 0),
+    _IpcMethodSpec('GetAPICallResult', 3),
   ]),
 ];
 
@@ -24,9 +24,8 @@ class _IpcInterfaceSpec {
 }
 
 class _IpcMethodSpec {
-  const _IpcMethodSpec(this.name, this.index, this.argc);
+  const _IpcMethodSpec(this.name, this.argc);
   final String name;
-  final int index;
   final int argc;
 }
 
@@ -46,10 +45,12 @@ class _IpcInterfaceResolution {
 
 class _IpcMethodResolution {
   const _IpcMethodResolution({
+    required this.methodIndex,
     required this.wrapperRva,
     required this.funcHash,
     required this.fencepost,
   });
+  final int methodIndex;
   final int wrapperRva;
   final int funcHash;
   final int fencepost;
@@ -61,24 +62,35 @@ _IpcResolution _resolveSteamIpc(_PeImage image) {
   for (final spec in _ipcInterfaces) {
     final type = reader.typeDescriptor(spec);
     final vtable = reader.vtable(spec, type);
+    final wanted = spec.methods.map((method) => method.name).toSet();
+    final wrappers = <String, (int, _PeFunction)>{};
+    for (var index = 0; index < 192; index++) {
+      final pointer = reader.u64(vtable + index * 8);
+      if (pointer == null) break;
+      final function = image.functionsByStart[pointer - image.imageBase];
+      if (function == null) continue;
+      final name = reader.methodName(function, wanted);
+      if (name == null) continue;
+      if (wrappers.containsKey(name)) {
+        throw FormatException(
+          'IPC ${spec.name} $name has duplicate wrapper slots',
+        );
+      }
+      wrappers[name] = (index, function);
+    }
     final methods = <String, _IpcMethodResolution>{};
     for (final method in spec.methods) {
-      final pointer = reader.u64(vtable + method.index * 8);
-      if (pointer == null) {
+      final wrapper = wrappers[method.name];
+      if (wrapper == null) {
         throw FormatException(
-          'IPC ${spec.name} slot ${method.index} is unreadable',
+          'IPC ${spec.name} ${method.name} not found by name',
         );
       }
-      final wrapper = pointer - image.imageBase;
-      final function = image.functions
-          .where((item) => item.begin == wrapper)
-          .firstOrNull;
-      if (function == null) {
-        throw FormatException(
-          'IPC wrapper ${method.name} is not a function entry',
-        );
-      }
-      methods[method.name] = reader.wireConstants(method, function);
+      methods[method.name] = reader.wireConstants(
+        method,
+        wrapper.$1,
+        wrapper.$2,
+      );
     }
     interfaces[spec.name] = _IpcInterfaceResolution(
       vtableRva: vtable,
@@ -89,9 +101,12 @@ _IpcResolution _resolveSteamIpc(_PeImage image) {
 }
 
 class _IpcImageReader {
-  _IpcImageReader(this.image) : data = ByteData.sublistView(image.bytes);
+  _IpcImageReader(this.image)
+    : data = ByteData.sublistView(image.bytes),
+      context = _PatternContext(image);
   final _PeImage image;
   final ByteData data;
+  final _PatternContext context;
 
   Iterable<_PeSection> get dataSections => image.sections.where(
     (section) => section.name == '.rdata' || section.name == '.data',
@@ -157,101 +172,84 @@ class _IpcImageReader {
     return candidates.single;
   }
 
-  _IpcMethodResolution wireConstants(
-    _IpcMethodSpec method,
-    _PeFunction function,
-  ) {
+  String? methodName(_PeFunction function, Set<String> wanted) {
     final start = image.rvaToOffset(function.begin)!;
-    final limit = function.end < function.begin + 0x400
-        ? function.end
-        : function.begin + 0x400;
+    final textEnd = image.text.virtualAddress + image.text.rawSize;
+    final limit = textEnd < function.begin + 0x120
+        ? textEnd
+        : function.begin + 0x120;
     final end = image.rvaToOffset(limit - 1)! + 1;
-    final appends = <_IpcAppend>[];
-    for (var at = start; at + 6 <= end; at++) {
-      final append = _appendAt(at, end, function.begin + at - start);
-      if (append != null) appends.add(append);
+    final names = <String>{};
+    final bytes = image.bytes;
+    List<_PeFunction>? chunks;
+    for (var at = start; at + 7 <= end; at++) {
+      if (!const {0x48, 0x49, 0x4c, 0x4d}.contains(bytes[at]) ||
+          bytes[at + 1] != 0x8d ||
+          bytes[at + 2] & 0xc7 != 0x05) {
+        continue;
+      }
+      final target =
+          function.begin +
+          at -
+          start +
+          7 +
+          data.getInt32(at + 3, Endian.little);
+      for (final name in wanted) {
+        final offset = _offset(target, name.length + 1);
+        if (offset != null &&
+            bytes[offset + name.length] == 0 &&
+            _ipcMatches(bytes, offset, name.codeUnits)) {
+          chunks ??= context
+              .functionChunks(function.begin)
+              .map((begin) => image.functionsByStart[begin]!)
+              .toList();
+          final source = function.begin + at - start;
+          if (chunks.any(
+            (chunk) => source >= chunk.begin && source + 7 <= chunk.end,
+          )) {
+            names.add(name);
+          }
+        }
+      }
     }
-    if (appends.length != 2 ||
-        appends[0].target != appends[1].target ||
-        appends[0].buffer != appends[1].buffer) {
-      throw FormatException(
-        'IPC wrapper ${method.name} requires two matching four-byte appends',
+    if (names.length > 1) {
+      throw const FormatException(
+        'IPC wrapper references multiple method names',
       );
     }
-    return _IpcMethodResolution(
-      wrapperRva: function.begin,
-      funcHash: appends[0].value,
-      fencepost: appends[1].value,
+    return names.firstOrNull;
+  }
+
+  _IpcMethodResolution wireConstants(
+    _IpcMethodSpec method,
+    int index,
+    _PeFunction function,
+  ) {
+    final values = <int>[];
+    final limit = function.begin + 0x400;
+    for (final begin in context.functionChunks(function.begin)) {
+      if (begin < function.begin || begin >= limit) continue;
+      final start = image.rvaToOffset(begin)!;
+      for (final instruction in image.instructions(
+        image.functionsByStart[begin]!,
+      )) {
+        if (begin + instruction.end - start > limit) break;
+        if (!instruction.isDwordStore) continue;
+        values.add(data.getUint32(instruction.immediateOffset, Endian.little));
+        if (values.length == 2) {
+          return _IpcMethodResolution(
+            methodIndex: index,
+            wrapperRva: function.begin,
+            funcHash: values[0],
+            fencepost: values[1],
+          );
+        }
+      }
+    }
+    throw FormatException(
+      'IPC wrapper ${method.name} requires two wire constants',
     );
   }
-
-  _IpcAppend? _appendAt(int start, int end, int rva) {
-    // mov r8d,4; mov dword ptr [stack],imm32; lea rdx,[same stack];
-    // lea rcx,[buffer]; call append. The two supported forms use rbp or rsp.
-    final bytes = image.bytes;
-    if (!_ipcMatches(bytes, start, const [0x41, 0xb8, 4, 0, 0, 0])) return null;
-    var at = start + 6;
-    final bool rsp;
-    final int slot, value;
-    if (at + 7 <= end && _ipcMatches(bytes, at, const [0xc7, 0x45])) {
-      rsp = false;
-      slot = data.getInt8(at + 2);
-      value = data.getUint32(at + 3, Endian.little);
-      at += 7;
-      if (at + 4 > end ||
-          !_ipcMatches(bytes, at, const [0x48, 0x8d, 0x55]) ||
-          data.getInt8(at + 3) != slot) {
-        return null;
-      }
-      at += 4;
-    } else if (at + 11 <= end &&
-        _ipcMatches(bytes, at, const [0xc7, 0x84, 0x24])) {
-      rsp = true;
-      slot = data.getInt32(at + 3, Endian.little);
-      value = data.getUint32(at + 7, Endian.little);
-      at += 11;
-      if (at + 8 > end ||
-          !_ipcMatches(bytes, at, const [0x48, 0x8d, 0x94, 0x24]) ||
-          data.getInt32(at + 4, Endian.little) != slot) {
-        return null;
-      }
-      at += 8;
-    } else {
-      return null;
-    }
-    final int buffer;
-    if (!rsp &&
-        at + 4 <= end &&
-        _ipcMatches(bytes, at, const [0x48, 0x8d, 0x4d])) {
-      buffer = data.getInt8(at + 3);
-      at += 4;
-    } else if (rsp &&
-        at + 5 <= end &&
-        _ipcMatches(bytes, at, const [0x48, 0x8d, 0x4c, 0x24])) {
-      buffer = data.getInt8(at + 4);
-      at += 5;
-    } else {
-      return null;
-    }
-    if (at + 5 > end || bytes[at] != 0xe8) return null;
-    final target = rva + at - start + 5 + data.getInt32(at + 1, Endian.little);
-    if (!image.sections.any(
-      (section) =>
-          section.name == '.text' &&
-          target >= section.virtualAddress &&
-          target < section.virtualAddress + section.rawSize,
-    )) {
-      return null;
-    }
-    return _IpcAppend(value, target, (rsp, buffer));
-  }
-}
-
-class _IpcAppend {
-  const _IpcAppend(this.value, this.target, this.buffer);
-  final int value;
-  final int target;
-  final (bool, int) buffer;
 }
 
 bool _ipcMatches(Uint8List bytes, int offset, List<int> expected) {
@@ -278,7 +276,7 @@ String _ipcToml(String sha, _IpcResolution resolution) {
       final resolved = result.methods[method.name]!;
       output
         ..writeln('[${interface.name}.${method.name}]')
-        ..writeln('method_index = ${method.index}')
+        ..writeln('method_index = ${resolved.methodIndex}')
         ..writeln('funcHash = "${_hex32(resolved.funcHash)}"')
         ..writeln('wrapper_rva = "${_hex(resolved.wrapperRva)}"')
         ..writeln('fencepost = "${_hex32(resolved.fencepost)}"')

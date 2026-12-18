@@ -1,17 +1,18 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+
 import 'package:path/path.dart' as p;
+
 import '../../core/task_center.dart';
 import '../library/process_observer.dart';
 
-typedef SteamVersionRunner =
-    Future<void> Function({
-      required String executable,
-      required String workingDirectory,
-      required String packagesUrl,
-      TaskContext? context,
-    });
+typedef SteamVersionRunner = Future<void> Function({
+  required String executable,
+  required String workingDirectory,
+  required String packagesUrl,
+  TaskContext? context,
+});
 
 Future<void> runSteamVersionBootstrap({
   required String executable,
@@ -44,14 +45,7 @@ Future<void> runSteamVersionBootstrap({
         throw TimeoutException('Steam bootstrap deadline exceeded');
       }
       if (code != null) {
-        if (code != 0) {
-          throw ProcessException(
-            executable,
-            const [],
-            'Steam bootstrap failed',
-            code!,
-          );
-        }
+        // install() verifies the staged version and installed files.
         final children = (await readRunningProcesses()).where(
           (v) => p.isWithin(workingDirectory, v.executablePath),
         );
@@ -60,6 +54,7 @@ Future<void> runSteamVersionBootstrap({
       await Future<void>.delayed(const Duration(milliseconds: 300));
     }
     await exit;
+    context?.report('Steam bootstrap exit code: $code');
   } finally {
     process.kill();
     for (final child in await readRunningProcesses()) {

@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
+
 import '../support/recording_library.dart';
 
 void main() {
@@ -62,28 +63,29 @@ void main() {
     expect(await target.readAsString(), 'keep');
   });
 
-  test(
-    'pin updates remove duplicates and unpin keeps records without history backups',
-    () async {
-      final lua = File(p.join(temp.path, '50.lua'));
-      await lua.writeAsString(
-        'addappid(50)\naddappid(71,1,"KEY")\n'
-        '--setManifestid(71,"123",0)\nsetManifestid(71,"124",0)\n-- keep me\n',
-      );
-      final service = ToolsService(paths: paths, settings: settings, library: library);
-      addTearDown(service.dispose);
-      final game = GameEntry(appId: 50, name: 'Fixture', luaPath: lua.path);
-      library.entries = [game];
-      await service.pinManifests(game, {71: '55500011122233344', 72: '567'});
-      final pinned = await lua.readAsString();
-      expect('setManifestid(71,'.allMatches(pinned).length, 1);
-      expect(pinned, contains('setManifestid(71,"55500011122233344",0)'));
-      expect(pinned, contains('-- keep me'));
-      await service.unpinManifests(game);
-      expect(await lua.readAsString(), contains('--setManifestid(71,'));
-      expect(await paths.directory('backups/lua').exists(), isFalse);
-    },
-  );
+  test('pin updates remove duplicates and unpin keeps records without history backups', () async {
+    final lua = File(p.join(temp.path, '50.lua'));
+    await lua.writeAsString(
+      'addappid(50)\naddappid(71,1,"KEY")\n'
+      '--setManifestid(71,"123",0)\nsetManifestid(71,"124",0)\n-- keep me\n',
+    );
+    final service = ToolsService(
+      paths: paths,
+      settings: settings,
+      library: library,
+    );
+    addTearDown(service.dispose);
+    final game = GameEntry(appId: 50, name: 'Fixture', luaPath: lua.path);
+    library.entries = [game];
+    await service.pinManifests(game, {71: '55500011122233344', 72: '567'});
+    final pinned = await lua.readAsString();
+    expect('setManifestid(71,'.allMatches(pinned).length, 1);
+    expect(pinned, contains('setManifestid(71,"55500011122233344",0)'));
+    expect(pinned, contains('-- keep me'));
+    await service.unpinManifests(game);
+    expect(await lua.readAsString(), contains('--setManifestid(71,'));
+    expect(await paths.directory('backups/lua').exists(), isFalse);
+  });
 
   test('installed manifests supports both ACF depot layouts', () async {
     final steamapps = Directory(p.join(temp.path, 'library', 'steamapps'));
@@ -92,7 +94,11 @@ void main() {
       '"AppState" { "appid" "50" "InstalledDepots" { "71" { "manifest" "99900011122233344" } } '
       '"MountedDepots" { "72" "777888999" } }',
     );
-    final service = ToolsService(paths: paths, settings: settings, library: library);
+    final service = ToolsService(
+      paths: paths,
+      settings: settings,
+      library: library,
+    );
     addTearDown(service.dispose);
     final result = await service.installedManifests(
       GameEntry(
@@ -111,7 +117,11 @@ void main() {
     await source.writeAsString('addappid(50)\naddappid(71,1,"KEY")\n');
     await settings.set('steamPath', steam.path);
     final actual = LibraryService(paths: paths, settings: settings);
-    final service = ToolsService(paths: paths, settings: settings, library: actual);
+    final service = ToolsService(
+      paths: paths,
+      settings: settings,
+      library: actual,
+    );
     try {
       await actual.scan();
       final staleGame = actual.games.single;
@@ -122,7 +132,10 @@ void main() {
       expect(current.luaEnabled, isFalse);
       expect(current.versionPinned, isTrue);
       expect(await source.exists(), isFalse);
-      expect(await File(current.luaPath!).readAsString(), contains('setManifestid(71,"555",0)'));
+      expect(
+        await File(current.luaPath!).readAsString(),
+        contains('setManifestid(71,"555",0)'),
+      );
       await service.unpinManifests(staleGame);
       expect(actual.games.single.versionPinned, isFalse);
     } finally {
@@ -135,20 +148,18 @@ void main() {
     final primary = Directory(p.join(temp.path, 'steam'));
     final secondary = Directory(p.join(temp.path, 'secondary'));
     await Directory(p.join(primary.path, 'steamapps')).create(recursive: true);
-    await Directory(
-      p.join(secondary.path, 'steamapps'),
-    ).create(recursive: true);
+    await Directory(p.join(secondary.path, 'steamapps'))
+        .create(recursive: true);
     await settings.set('steamPath', primary.path);
-    await File(
-      p.join(primary.path, 'steamapps', 'libraryfolders.vdf'),
-    ).writeAsString(
-      Kv1.stringify({
-        'libraryfolders': {
-          '0': {'path': primary.path},
-          '1': {'path': secondary.path},
-        },
-      }),
-    );
+    await File(p.join(primary.path, 'steamapps', 'libraryfolders.vdf'))
+        .writeAsString(
+          Kv1.stringify({
+            'libraryfolders': {
+              '0': {'path': primary.path},
+              '1': {'path': secondary.path},
+            },
+          }),
+        );
     final lua = File(p.join(temp.path, '50.lua'));
     await lua.writeAsString(
       'addappid(50)\naddappid(71,1,"KEY")\nsetManifestid(72,"123",0)\n',
@@ -167,8 +178,14 @@ void main() {
       await file.writeAsString('manifest');
     }
 
-    final service = ToolsService(paths: paths, settings: settings, library: library);
-    library.entries = [GameEntry(appId: 50, name: 'Fixture', luaPath: lua.path)];
+    final service = ToolsService(
+      paths: paths,
+      settings: settings,
+      library: library,
+    );
+    library.entries = [
+      GameEntry(appId: 50, name: 'Fixture', luaPath: lua.path),
+    ];
     addTearDown(service.dispose);
     expect(
       await service.clearDepotcacheManifests(
@@ -181,6 +198,57 @@ void main() {
       isTrue,
     );
   });
+
+  test(
+    'clears ACF depots for an uninstalled game and preserves the ACF',
+    () async {
+      final steam = Directory(p.join(temp.path, 'steam'));
+      await settings.set('steamPath', steam.path);
+      final acf = File(p.join(steam.path, 'steamapps', 'appmanifest_50.acf'));
+      const content =
+          '"AppState" { "appid" "50" "InstalledDepots" { '
+          '"71" { "manifest" "123" } } "MountedDepots" { "72" "456" } }';
+      await acf.parent.create(recursive: true);
+      await acf.writeAsString(content, encoding: utf8);
+      final cache = Directory(p.join(steam.path, 'depotcache'));
+      await cache.create();
+      for (final name in [
+        '71_123.manifest',
+        '71_789.manifest',
+        '72_456.manifest',
+        '99_123.manifest',
+      ]) {
+        await File(p.join(cache.path, name)).writeAsString('manifest');
+      }
+      final service = ToolsService(
+        paths: paths,
+        settings: settings,
+        library: library,
+      );
+      addTearDown(service.dispose);
+      final game = GameEntry(
+        appId: 50,
+        name: 'Fixture',
+        libraryPath: steam.path,
+      );
+
+      expect(game.isInstalled, isFalse);
+      expect(service.hasAppManifest(game), isTrue);
+      expect(await service.clearDepotcacheManifests(game), 3);
+      for (final name in [
+        '71_123.manifest',
+        '71_789.manifest',
+        '72_456.manifest',
+      ]) {
+        expect(await File(p.join(cache.path, name)).exists(), isFalse);
+      }
+      expect(
+        await File(p.join(cache.path, '99_123.manifest')).exists(),
+        isTrue,
+      );
+      expect(await acf.readAsString(encoding: utf8), content);
+    },
+  );
 
   test(
     'latest manifests checks endpoint response and keeps large GIDs as text',

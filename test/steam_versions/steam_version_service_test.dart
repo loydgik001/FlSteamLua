@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
@@ -197,28 +198,24 @@ void main() {
     await write(p.join(steam, 'config', 'lua', '440.lua'), 'lua');
   }
 
-  test(
-    'official manifests preserve parent and nested packages with preferred vz variants',
-    () {
-      for (final arch in ['win64', 'win32']) {
-        final parsed = parseSteamClientManifest(
-          File(
-            'test/steam_versions/fixtures/steam_client_$arch.manifest',
-          ).readAsStringSync(),
-        );
-        expect(parsed.arch, arch);
-        expect(
-          parsed.packages.any((v) => v.section == 'steam_$arch/steamchina'),
-          isTrue,
-        );
-        expect(
-          parsed.packages.any((v) => v.section == 'steam_$arch' && v.bootstrap),
-          isTrue,
-        );
-        expect(parsed.packages.first.preferred.name, contains('.zip.vz.'));
-      }
-    },
-  );
+  test('official manifests preserve parent and nested packages with preferred vz variants', () {
+    for (final arch in ['win64', 'win32']) {
+      final parsed = parseSteamClientManifest(
+        File('test/steam_versions/fixtures/steam_client_$arch.manifest')
+            .readAsStringSync(),
+      );
+      expect(parsed.arch, arch);
+      expect(
+        parsed.packages.any((v) => v.section == 'steam_$arch/steamchina'),
+        isTrue,
+      );
+      expect(
+        parsed.packages.any((v) => v.section == 'steam_$arch' && v.bootstrap),
+        isTrue,
+      );
+      expect(parsed.packages.first.preferred.name, contains('.zip.vz.'));
+    }
+  });
   test('manifest rejects traversal and missing checksums', () {
     expect(
       () => parseSteamClientManifest(
@@ -236,19 +233,16 @@ void main() {
       throwsFormatException,
     );
   });
-  test(
-    'current version uses active installed-index timestamp, not merely downloaded manifests',
-    () async {
-      await oldInstall();
-      await write(
-        p.join(steam, 'package', 'steam_client_win64.manifest'),
-        win64.version.manifest,
-      );
-      final info = await inspectInstallation(steam);
-      expect(info.arch, 'win32');
-      expect(info.build, win32.version.build);
-    },
-  );
+  test('current version uses active installed-index timestamp, not merely downloaded manifests', () async {
+    await oldInstall();
+    await write(
+      p.join(steam, 'package', 'steam_client_win64.manifest'),
+      win64.version.manifest,
+    );
+    final info = await inspectInstallation(steam);
+    expect(info.arch, 'win32');
+    expect(info.build, win32.version.build);
+  });
   test(
     'latest catalogue persists offline and download verifies every object',
     () async {
@@ -487,33 +481,30 @@ void main() {
       await service.verify(win64.version);
     },
   );
-  test(
-    'historical package falls back from missing CDN object to its recorded snapshot',
-    () async {
-      final historical = fixture(
-        'win64',
-        '1792618285',
-        source: 'archive',
-        snapshot: '20261022000000',
-      );
-      final hosts = <String>[];
-      service.dispose();
-      service = create(
-        client: MockClient((r) async {
-          hosts.add(r.url.host);
-          return r.url.host == 'media.steampowered.com'
-              ? http.Response('', 404)
-              : http.Response.bytes(
-                  historical.files[r.url.pathSegments.last]!,
-                  200,
-                );
-        }),
-      );
-      await service.download(historical.version);
-      expect(hosts, contains('web.archive.org'));
-      await service.verify(historical.version);
-    },
-  );
+  test('historical package falls back from missing CDN object to its recorded snapshot', () async {
+    final historical = fixture(
+      'win64',
+      '1792618285',
+      source: 'archive',
+      snapshot: '20261022000000',
+    );
+    final hosts = <String>[];
+    service.dispose();
+    service = create(
+      client: MockClient((r) async {
+        hosts.add(r.url.host);
+        return r.url.host == 'media.steampowered.com'
+            ? http.Response('', 404)
+            : http.Response.bytes(
+                historical.files[r.url.pathSegments.last]!,
+                200,
+              );
+      }),
+    );
+    await service.download(historical.version);
+    expect(hosts, contains('web.archive.org'));
+    await service.verify(historical.version);
+  });
   test(
     'offline catalogue immediately provides historical versions without HTTP',
     () async {
@@ -545,291 +536,372 @@ void main() {
     },
   );
 
-  test(
-    'refresh discovers future releases and history without downloading every manifest',
-    () async {
-      final future = fixture('win64', '1892618285');
-      final calls = <Uri>[];
-      service.dispose();
-      service = create(
-        client: MockClient((request) async {
-          calls.add(request.url);
-          if (request.url.host == 'media.steampowered.com') {
-            return http.Response(
-              request.url.path.endsWith('win64')
-                  ? future.version.manifest
-                  : win32.version.manifest,
-              200,
-            );
-          }
-          final arch = request.url.queryParameters['url']!.endsWith('win64')
-              ? 'win64'
-              : 'win32';
-          expect(request.url.queryParameters.containsKey('limit'), isFalse);
+  test('refresh discovers future releases and history without downloading every manifest', () async {
+    final future = fixture('win64', '1892618285');
+    final calls = <Uri>[];
+    service.dispose();
+    service = create(
+      client: MockClient((request) async {
+        calls.add(request.url);
+        if (request.url.host == 'media.steampowered.com') {
+          return http.Response(
+            request.url.path.endsWith('win64')
+                ? future.version.manifest
+                : win32.version.manifest,
+            200,
+          );
+        }
+        final arch = request.url.queryParameters['url']!.endsWith('win64')
+            ? 'win64'
+            : 'win32';
+        expect(request.url.queryParameters.containsKey('limit'), isFalse);
+        return http.Response(
+          jsonEncode([
+            ['timestamp', 'original'],
+            [
+              '20261106090000',
+              'http://media.steampowered.com/client/steam_client_$arch',
+            ],
+          ]),
+          200,
+        );
+      }),
+    );
+    await service.refreshCatalog();
+    expect(service.versions.any((v) => v.build == '1892618285'), isTrue);
+    expect(service.versions.where((v) => v.build.isEmpty), hasLength(2));
+    expect(calls, hasLength(4));
+    expect(calls.where((u) => u.path.startsWith('/web/')), isEmpty);
+  });
+
+  test('history index is cached and duplicate snapshots collapse after lazy manifest resolution', () async {
+    final calls = <Uri>[];
+    service.dispose();
+    service = create(
+      client: MockClient((request) async {
+        calls.add(request.url);
+        if (request.url.path.contains('/cdx/')) {
           return http.Response(
             jsonEncode([
               ['timestamp', 'original'],
               [
-                '20261106090000',
-                'http://media.steampowered.com/client/steam_client_$arch',
+                '20250101000000',
+                'http://media.steampowered.com/client/steam_client_win32',
+              ],
+              [
+                '20250201000000',
+                'http://media.steampowered.com/client/steam_client_win32',
               ],
             ]),
             200,
           );
-        }),
-      );
-      await service.refreshCatalog();
-      expect(service.versions.any((v) => v.build == '1892618285'), isTrue);
-      expect(service.versions.where((v) => v.build.isEmpty), hasLength(2));
-      expect(calls, hasLength(4));
-      expect(calls.where((u) => u.path.startsWith('/web/')), isEmpty);
-    },
-  );
+        }
+        return http.Response.bytes(
+          gzip.encode(utf8.encode(win32.version.manifest)),
+          200,
+        );
+      }),
+    );
+    await service.history(arch: 'win32');
+    expect(service.versions, hasLength(2));
+    expect(service.versions.every((v) => !v.hasManifest), isTrue);
+    expect(calls, hasLength(1));
+    final pending = service.versions.toList();
+    final resolved = await service.resolveVersion(pending.first);
+    expect(resolved.build, win32.version.build);
+    expect(resolved.hasManifest, isTrue);
+    await service.resolveVersion(pending.last);
+    expect(service.versions, hasLength(1));
+    calls.clear();
+    await service.load();
+    await service.history(arch: 'win32');
+    await service.resolveVersion(pending.first);
+    expect(calls, isEmpty);
+    expect(service.versions, hasLength(1));
+  });
 
-  test(
-    'history index is cached and duplicate snapshots collapse after lazy manifest resolution',
-    () async {
-      final calls = <Uri>[];
-      service.dispose();
-      service = create(
-        client: MockClient((request) async {
-          calls.add(request.url);
-          if (request.url.path.contains('/cdx/')) {
-            return http.Response(
-              jsonEncode([
-                ['timestamp', 'original'],
-                [
-                  '20250101000000',
-                  'http://media.steampowered.com/client/steam_client_win32',
-                ],
-                [
-                  '20250201000000',
-                  'http://media.steampowered.com/client/steam_client_win32',
-                ],
-              ]),
-              200,
-            );
-          }
-          return http.Response.bytes(
-            gzip.encode(utf8.encode(win32.version.manifest)),
-            200,
-          );
-        }),
-      );
-      await service.history(arch: 'win32');
-      expect(service.versions, hasLength(2));
-      expect(service.versions.every((v) => !v.hasManifest), isTrue);
-      expect(calls, hasLength(1));
-      final pending = service.versions.toList();
-      final resolved = await service.resolveVersion(pending.first);
-      expect(resolved.build, win32.version.build);
-      expect(resolved.hasManifest, isTrue);
-      await service.resolveVersion(pending.last);
-      expect(service.versions, hasLength(1));
-      calls.clear();
-      await service.load();
-      await service.history(arch: 'win32');
-      await service.resolveVersion(pending.first);
-      expect(calls, isEmpty);
-      expect(service.versions, hasLength(1));
-    },
-  );
+  test('expired indexes refresh independently of permanent selected manifest cache', () async {
+    final now = DateTime.utc(2026, 11, 6);
+    var clock = now;
+    final calls = <Uri>[];
+    service.dispose();
+    service = SteamVersionService(
+      paths: paths,
+      settings: settings,
+      library: library,
+      builtInCatalog: () async => '{"versions":[]}',
+      clock: () => clock,
+      processReader: () async => [],
+      client: MockClient((request) async {
+        calls.add(request.url);
+        return request.url.path.contains('/cdx/')
+            ? http.Response(
+                jsonEncode([
+                  ['timestamp', 'original'],
+                  [
+                    '20250101000000',
+                    'http://media.steampowered.com/client/steam_client_win32',
+                  ],
+                ]),
+                200,
+              )
+            : http.Response(win32.version.manifest, 200);
+      }),
+    );
+    await service.history(arch: 'win32');
+    final item = service.versions.single;
+    await service.resolveVersion(item);
+    calls.clear();
+    await service.history(arch: 'win32');
+    await service.resolveVersion(item);
+    expect(calls, isEmpty);
+    clock = now.add(const Duration(hours: 25));
+    await service.history(arch: 'win32');
+    await service.resolveVersion(item);
+    expect(calls, hasLength(1));
+    expect(calls.single.path, contains('/cdx/'));
+    calls.clear();
+    await service.history(arch: 'win32', forceRefresh: true);
+    expect(calls, hasLength(1));
+    await service.resolveVersion(item, forceRefresh: true);
+    expect(calls, hasLength(2));
+  });
 
-  test(
-    'expired indexes refresh independently of permanent selected manifest cache',
-    () async {
-      final now = DateTime.utc(2026, 11, 6);
-      var clock = now;
-      final calls = <Uri>[];
-      service.dispose();
-      service = SteamVersionService(
-        paths: paths,
-        settings: settings,
-        library: library,
-        builtInCatalog: () async => '{"versions":[]}',
-        clock: () => clock,
-        processReader: () async => [],
-        client: MockClient((request) async {
-          calls.add(request.url);
-          return request.url.path.contains('/cdx/')
-              ? http.Response(
-                  jsonEncode([
-                    ['timestamp', 'original'],
-                    [
-                      '20250101000000',
-                      'http://media.steampowered.com/client/steam_client_win32',
-                    ],
-                  ]),
-                  200,
-                )
-              : http.Response(win32.version.manifest, 200);
-        }),
-      );
-      await service.history(arch: 'win32');
-      final item = service.versions.single;
-      await service.resolveVersion(item);
-      calls.clear();
-      await service.history(arch: 'win32');
-      await service.resolveVersion(item);
-      expect(calls, isEmpty);
-      clock = now.add(const Duration(hours: 25));
-      await service.history(arch: 'win32');
-      await service.resolveVersion(item);
-      expect(calls, hasLength(1));
-      expect(calls.single.path, contains('/cdx/'));
-      calls.clear();
-      await service.history(arch: 'win32', forceRefresh: true);
-      expect(calls, hasLength(1));
-      await service.resolveVersion(item, forceRefresh: true);
-      expect(calls, hasLength(2));
-    },
-  );
+  test('custom Wayback is the only archive endpoint and errors never trigger original-site fallback', () async {
+    final urls = <Uri>[];
+    service.dispose();
+    service = create(
+      client: MockClient((request) async {
+        urls.add(request.url);
+        return http.Response('<html>challenge</html>', 200);
+      }),
+    );
+    expect(service.waybackBase, 'https://web.archive.org');
+    await service.setWaybackBase('https://mirror.example/archive/');
+    await expectLater(service.history(arch: 'win32'), throwsFormatException);
+    expect(urls, hasLength(1));
+    expect(urls.single.host, 'mirror.example');
+    expect(urls.single.path, '/archive/cdx/search/cdx');
+    await expectLater(
+      service.setWaybackBase('http://mirror.example'),
+      throwsFormatException,
+    );
+    await expectLater(
+      service.setWaybackBase('https://user:pass@mirror.example'),
+      throwsFormatException,
+    );
+  });
 
-  test(
-    'custom Wayback is the only archive endpoint and errors never trigger original-site fallback',
-    () async {
-      final urls = <Uri>[];
-      service.dispose();
-      service = create(
-        client: MockClient((request) async {
-          urls.add(request.url);
-          return http.Response('<html>challenge</html>', 200);
-        }),
-      );
-      expect(service.waybackBase, 'https://web.archive.org');
-      await service.setWaybackBase('https://mirror.example/archive/');
-      await expectLater(service.history(arch: 'win32'), throwsFormatException);
-      expect(urls, hasLength(1));
-      expect(urls.single.host, 'mirror.example');
-      expect(urls.single.path, '/archive/cdx/search/cdx');
-      await expectLater(
-        service.setWaybackBase('http://mirror.example'),
-        throwsFormatException,
-      );
-      await expectLater(
-        service.setWaybackBase('https://user:pass@mirror.example'),
-        throwsFormatException,
-      );
-    },
-  );
+  test('archived downloads use CDN then the configured archive without other hosts', () async {
+    final historical = fixture(
+      'win64',
+      '1792618285',
+      source: 'archive',
+      snapshot: '20261022000000',
+    );
+    final hosts = <String>[];
+    service.dispose();
+    service = create(
+      client: MockClient((r) async {
+        hosts.add(r.url.host);
+        return r.url.host == 'media.steampowered.com'
+            ? http.Response('', 404)
+            : http.Response.bytes(
+                historical.files[r.url.pathSegments.last]!,
+                200,
+              );
+      }),
+    );
+    await service.setWaybackBase('https://custom.example');
+    await service.download(historical.version);
+    expect(hosts.toSet(), {'media.steampowered.com', 'custom.example'});
+    await service.verify(historical.version);
+  });
 
-  test(
-    'archived downloads use CDN then the configured archive without other hosts',
-    () async {
-      final historical = fixture(
-        'win64',
-        '1792618285',
-        source: 'archive',
-        snapshot: '20261022000000',
+  test('loopback server supports manifest aliases, ranges and denies unrelated paths', () async {
+    await service.download(win64.version);
+    final server = SteamPackageServer(
+      directory: service.directory(win64.version),
+      arch: 'win64',
+      files: win64.version.files.map((v) => v.name).toSet(),
+    );
+    await server.start();
+    final client = http.Client();
+    try {
+      expect(
+        (await client.get(Uri.parse('${server.url}/steam_client_win32'))).body,
+        win64.version.manifest,
       );
-      final hosts = <String>[];
-      service.dispose();
-      service = create(
-        client: MockClient((r) async {
-          hosts.add(r.url.host);
-          return r.url.host == 'media.steampowered.com'
-              ? http.Response('', 404)
-              : http.Response.bytes(
-                  historical.files[r.url.pathSegments.last]!,
-                  200,
+      final range = await client.get(
+        Uri.parse('${server.url}/public.zip.fixture'),
+        headers: {'Range': 'bytes=2-4'},
+      );
+      expect(range.statusCode, 206);
+      expect(range.bodyBytes, win64.files['public.zip.fixture']!.sublist(2, 5));
+      expect(
+        (await client.get(Uri.parse('${server.url}/not-a-package'))).statusCode,
+        404,
+      );
+      expect(
+        (await client.get(Uri.parse('${server.url}/steam.exe'))).statusCode,
+        404,
+      );
+    } finally {
+      client.close();
+      await server.close();
+    }
+  });
+  test('staged install preserves games config and plugins; rollback restores absent files and obsolete client', () async {
+    await oldInstall();
+    await service.latest();
+    await service.download(win64.version);
+    final backup = await service.install(win64.version);
+    expect((await inspectInstallation(steam)).build, win64.version.build);
+    expect(await File(p.join(steam, 'obsolete.dll')).exists(), isFalse);
+    expect(
+      await File(p.join(steam, 'steamapps', 'keep')).readAsString(),
+      'game',
+    );
+    expect(
+      await File(p.join(steam, 'opensteamtool.dll')).readAsString(),
+      'plugin',
+    );
+    expect(
+      await File(p.join(steam, 'config', 'lua', '440.lua')).readAsString(),
+      'lua',
+    );
+    expect(
+      await File(p.join(steam, 'config', 'do-not-copy')).exists(),
+      isFalse,
+    );
+    expect(
+      await File(p.join(steam, 'Steam.cfg')).readAsString(),
+      contains('OtherSetting=1'),
+    );
+    expect(
+      await File(p.join(steam, 'Steam.cfg')).readAsString(),
+      '# keep\nOtherSetting=1\n',
+    );
+    await File(p.join(steam, 'Steam.cfg'))
+        .writeAsString('# changed separately\nBootStrapperInhibitAll=enable\n');
+    await service.restoreBackup(backup);
+    expect(await File(p.join(steam, 'steam.exe')).readAsString(), 'old-exe');
+    expect(await File(p.join(steam, 'obsolete.dll')).readAsString(), 'old');
+    expect(await File(p.join(steam, 'new-client-file')).exists(), isFalse);
+    expect(
+      await File(p.join(steam, 'Steam.cfg')).readAsString(),
+      '# changed separately\nBootStrapperInhibitAll=enable\n',
+    );
+  });
+  for (final validMetadata in [true, false]) {
+    test(
+      validMetadata
+          ? 'staged install accepts the Steam installed index metadata footer'
+          : 'malformed installed index metadata cannot modify the destination',
+      () async {
+        service.dispose();
+        service = create(
+          runner:
+              ({
+                required executable,
+                required workingDirectory,
+                required packagesUrl,
+                context,
+              }) async {
+                await stage(
+                  executable: executable,
+                  workingDirectory: workingDirectory,
+                  packagesUrl: packagesUrl,
+                  context: context,
                 );
-        }),
-      );
-      await service.setWaybackBase('https://custom.example');
-      await service.download(historical.version);
-      expect(hosts.toSet(), {'media.steampowered.com', 'custom.example'});
-      await service.verify(historical.version);
-    },
-  );
-
+                final hash = validMetadata
+                    ? '5CBB593062A21C494A261C8ABD95A87BA319D55D'
+                    : 'invalid';
+                await File(
+                  p.join(
+                    workingDirectory,
+                    'package',
+                    'steam_client_win64.installed',
+                  ),
+                ).writeAsString(
+                  'bin\\,-1;1789419348;0\r\n'
+                  'OSVER=20\r\n'
+                  'VERSION=3\r\n'
+                  'SHA1=$hash\r\n',
+                  mode: FileMode.append,
+                );
+              },
+        );
+        await service.download(win64.version);
+        if (!validMetadata) {
+          await expectLater(
+            service.install(win64.version),
+            throwsFormatException,
+          );
+          expect(
+            await File(p.join(steam, 'steam.exe')).readAsString(),
+            'old-exe',
+          );
+          expect(await service.backups(), isEmpty);
+          return;
+        }
+        await service.install(win64.version);
+        expect((await inspectInstallation(steam)).build, win64.version.build);
+        expect(
+          await File(p.join(steam, 'steamclient64.dll')).readAsString(),
+          'new-client',
+        );
+      },
+    );
+  }
   test(
-    'loopback server supports manifest aliases, ranges and denies unrelated paths',
+    'staged install accepts a completed bootstrap with a nonzero exit code',
     () async {
+      service.dispose();
+      service = create(
+        runner:
+            ({
+              required executable,
+              required workingDirectory,
+              required packagesUrl,
+              context,
+            }) async {
+              await stage(
+                executable: executable,
+                workingDirectory: workingDirectory,
+                packagesUrl: packagesUrl,
+                context: context,
+              );
+              final script = await write(
+                p.join(workingDirectory, 'bootstrap.cmd'),
+                '@echo off\r\n'
+                'echo Update complete, launching...\r\n'
+                'echo Shutdown\r\n'
+                'exit /b -2\r\n',
+              );
+              try {
+                await runSteamVersionBootstrap(
+                  executable: script.path,
+                  workingDirectory: workingDirectory,
+                  packagesUrl: packagesUrl,
+                  context: context,
+                );
+              } finally {
+                await script.delete();
+              }
+            },
+      );
       await service.download(win64.version);
-      final server = SteamPackageServer(
-        directory: service.directory(win64.version),
-        arch: 'win64',
-        files: win64.version.files.map((v) => v.name).toSet(),
-      );
-      await server.start();
-      final client = http.Client();
-      try {
-        expect(
-          (await client.get(
-            Uri.parse('${server.url}/steam_client_win32'),
-          )).body,
-          win64.version.manifest,
-        );
-        final range = await client.get(
-          Uri.parse('${server.url}/public.zip.fixture'),
-          headers: {'Range': 'bytes=2-4'},
-        );
-        expect(range.statusCode, 206);
-        expect(
-          range.bodyBytes,
-          win64.files['public.zip.fixture']!.sublist(2, 5),
-        );
-        expect(
-          (await client.get(
-            Uri.parse('${server.url}/not-a-package'),
-          )).statusCode,
-          404,
-        );
-        expect(
-          (await client.get(Uri.parse('${server.url}/steam.exe'))).statusCode,
-          404,
-        );
-      } finally {
-        client.close();
-        await server.close();
-      }
-    },
-  );
-  test(
-    'staged install preserves games config and plugins; rollback restores absent files and obsolete client',
-    () async {
-      await oldInstall();
-      await service.latest();
-      await service.download(win64.version);
-      final backup = await service.install(win64.version);
-      expect((await inspectInstallation(steam)).build, win64.version.build);
-      expect(await File(p.join(steam, 'obsolete.dll')).exists(), isFalse);
+      await service.install(win64.version);
+      final result = await inspectInstallation(steam);
+      expect(result.arch, 'win64');
+      expect(result.build, win64.version.build);
       expect(
-        await File(p.join(steam, 'steamapps', 'keep')).readAsString(),
-        'game',
-      );
-      expect(
-        await File(p.join(steam, 'opensteamtool.dll')).readAsString(),
-        'plugin',
-      );
-      expect(
-        await File(p.join(steam, 'config', 'lua', '440.lua')).readAsString(),
-        'lua',
-      );
-      expect(
-        await File(p.join(steam, 'config', 'do-not-copy')).exists(),
-        isFalse,
-      );
-      expect(
-        await File(p.join(steam, 'Steam.cfg')).readAsString(),
-        contains('OtherSetting=1'),
-      );
-      expect(
-        await File(p.join(steam, 'Steam.cfg')).readAsString(),
-        '# keep\nOtherSetting=1\n',
-      );
-      await File(
-        p.join(steam, 'Steam.cfg'),
-      ).writeAsString('# changed separately\nBootStrapperInhibitAll=enable\n');
-      await service.restoreBackup(backup);
-      expect(await File(p.join(steam, 'steam.exe')).readAsString(), 'old-exe');
-      expect(await File(p.join(steam, 'obsolete.dll')).readAsString(), 'old');
-      expect(await File(p.join(steam, 'new-client-file')).exists(), isFalse);
-      expect(
-        await File(p.join(steam, 'Steam.cfg')).readAsString(),
-        '# changed separately\nBootStrapperInhibitAll=enable\n',
+        await File(p.join(steam, 'steamclient64.dll')).readAsString(),
+        'new-client',
       );
     },
+    skip: !Platform.isWindows,
   );
   test(
     'win32 bootstrap accepts the win64 manifest alias and installed index',

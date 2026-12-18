@@ -400,7 +400,12 @@ func TestCancelPendingReceiveRejectsOffer(t *testing.T) {
 	if state := receiver.sessionSnapshot(offer.SessionID).Status; state != "cancelled" {
 		t.Fatalf("pending receive was not cancelled: %s", state)
 	}
-	awaitTransfer(t, sender, offer.SessionID, func(s model.Session) bool { return s.Status == "failed" || s.Status == "cancelled" })
+	final := awaitTransfer(t, sender, offer.SessionID, func(s model.Session) bool {
+		return s.Status == "failed" || s.Status == "cancelled" || s.Status == "rejected"
+	})
+	if final.Status == "rejected" && final.Message != "cancelled" {
+		t.Fatalf("pending receive cancellation returned an unexpected rejection: %+v", final)
+	}
 }
 
 func TestRejectConcurrentIncomingGame(t *testing.T) {

@@ -1,6 +1,5 @@
-// Pattern rules ported from huanyuejue/steam-monitor 286a417a,
-// tools/resolve_patterns.py. DepotLicenseGate uses the documented prologue
-// alternative in docs/pipeline.md rather than its disassembler call-graph rule.
+// Pattern rules adapted from huanyuejue/steam-monitor ac09fad0,
+// tools/resolve_patterns.py.
 part of 'local_toml_builder.dart';
 
 class _ResolvedPattern {
@@ -50,9 +49,6 @@ const _capacityPatternPrefix =
 const _pipeClientPatternPrefix =
     '85 D2 74 30 44 0F B7 CA 44 3B 49 60 73 26 48 8B 41 40 45 8B C1 '
     '4D 03 C0';
-const _depotLicensePatternPrefix =
-    '40 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 68 '
-    '45 8B F0 4C';
 
 _PatternResolution _resolveSteamPatterns(_PeImage image, String module) =>
     _SteamPatternResolver(_PatternContext(image)).resolve(module);
@@ -128,6 +124,12 @@ class _SteamPatternResolver {
     final (rva, error) = picked;
     if (error != null || rva == null) {
       failures[name] = error ?? 'No candidate';
+      return;
+    }
+    final root = image.functionRoots[rva];
+    if (root != null && root != rva) {
+      failures[name] =
+          'Chained pdata fragment ${_hex(rva)}, root ${_hex(root)}';
       return;
     }
     final signature = _signature(rva);
@@ -263,6 +265,8 @@ class _SteamPatternResolver {
             : _previous(coldRun.$1!, 'RunFrame');
         if (runFrame.$1 != null && context.funcSize(runFrame.$1!) > 0x20) {
           runFrame = (null, 'RunFrame preceding function too large');
+        } else if (runFrame.$1 != null) {
+          runFrame = (image.functionRoots[runFrame.$1]!, null);
         }
         _emit('CSteamUIAppControllerRunFrame', runFrame);
       }
@@ -444,28 +448,17 @@ class _SteamPatternResolver {
     if (depot.$1 == null) {
       failures['BuildDepotDependency'] = depot.$2!;
       failures['CheckAppOwnership'] = depot.$2!;
+      failures['DepotLicenseGate'] = depot.$2!;
     } else {
-      _emit(
-        'BuildDepotDependency',
-        _previous(depot.$1!, 'BuildDepotDependency'),
+      final buildDepot = _previous(depot.$1!, 'BuildDepotDependency');
+      _emit('BuildDepotDependency', buildDepot);
+      final checkApp = _rank(
+        _calls(depot.$1!).map((callee) => (callee, _callerCount(callee))),
+        'CheckApp candidates',
       );
-      _emit(
-        'CheckAppOwnership',
-        _rank(
-          _calls(depot.$1!).map((callee) => (callee, _callerCount(callee))),
-          'CheckApp candidates',
-        ),
-      );
+      _emit('CheckAppOwnership', checkApp);
+      _emit('DepotLicenseGate', _depotLicenseGate(buildDepot.$1, checkApp.$1));
     }
-    _emit(
-      'DepotLicenseGate',
-      _only(
-        image
-            .scan(_signatureBytes(_depotLicensePatternPrefix))
-            .where(context.entrySet.contains),
-        'DepotLicenseGate entry candidates',
-      ),
-    );
     final callback = _only(
       context.referencingFuncs(
         '( hSteamPipeChatDestinationNew == 0 ) || ( hSteamPipeChatDestinationNew != hSteamPipeChatDestinationPrev )',
@@ -511,6 +504,24 @@ class _SteamPatternResolver {
       return (candidates[1], null);
     }
     return (null, 'ConfigStore has no strict callee superset');
+  }
+
+  _PatternPick _depotLicenseGate(int? buildDepot, int? checkApp) {
+    if (buildDepot == null) return (null, 'BuildDepotDependency unresolved');
+    if (checkApp == null) return (null, 'CheckAppOwnership unresolved');
+    final callees = <int>{};
+    for (final fragment in context.functionChunks(buildDepot)) {
+      callees.addAll(context.directCallees(fragment).keys);
+    }
+    return _only(
+      callees.where(
+        (callee) =>
+            callee != checkApp &&
+            image.functionRoots[callee] == callee &&
+            context.directCallees(callee).containsKey(checkApp),
+      ),
+      'DepotLicenseGate candidates',
+    );
   }
 
   _PatternPick _buildFrame() {
