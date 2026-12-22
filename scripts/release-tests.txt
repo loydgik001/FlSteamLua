@@ -1,22 +1,41 @@
-# v0.1.42 scope compared with published v0.1.41.
-# Steam signatures, local TOML resolution, Steam lifecycle and installation, manifest cleanup.
-test/kernel/steam_signature_updates_test.dart
-test/app/steam_signature_feedback_test.dart
+# v0.1.43 scope compared with published v0.1.42.
+# Rust LAN contracts, downloads, injection entries, cloud quota, patch locations and form feedback.
+test/lan_transfer/engine_client_test.dart
+test/lan_transfer/lan_transfer_service_test.dart
+test/lan_transfer/lan_transfer_widgets_test.dart
+test/lan_transfer/lan_transfer_send_sheet_test.dart
+test/lan_transfer/lan_transfer_receive_sheet_test.dart
+test/lan_transfer/lan_transfer_history_page_test.dart
+test/network/network_preferences_test.dart
+test/network/github_download_environment_test.dart
+test/network/network_settings_page_test.dart
 test/kernel/kernel_service_test.dart
-test/kernel/kernel_signature_operations_test.dart
-test/kernel/kernel_compatibility_page_test.dart
-test/kernel/local_toml_builder_test.dart
-test/kernel/local_toml_patterns_test.dart
-test/preferences/preferences_controller_test.dart
-test/preferences/preferences_page_test.dart
+test/kernel/kernel_settings_page_test.dart
+test/kernel/kernel_backup_retention_test.dart
+test/steam/steam_purification_restore_test.dart
+test/cloud/cloud_service_test.dart
+test/cloud/cloud_steam760_service_test.dart
+test/cloud/cloud_worker_result_test.dart
+test/cloud/cloud_760_page_test.dart
+test/cloud/cloud_page_status_test.dart
+test/cloud/cloud_empty_scroll_test.dart
+test/cloud/cloud_storage_form_test.dart
+test/library/file_recovery_sheet_test.dart
+test/patching/offline_patch_service_test.dart
+test/patching/goldberg_game_settings_test.dart
+test/patching/goldberg_settings_page_test.dart
+test/app/license_catalog_test.dart
+test/app/license_page_test.dart
 test/app/settings_test.dart
+test/app/app_window_header_test.dart
 test/app/shell_test.dart
-test/library/library_service_test.dart
-test/app/library_page_test.dart
-test/tools/tools_service_test.dart
-test/tools/tools_page_test.dart
-test/cloud/cloud_page_test.dart
-test/steam_versions/steam_version_service_test.dart
+test/core/settings_store_test.dart
+test/core/task_center_retry_test.dart
+test/core/task_center_exclusive_test.dart
+test/content_sources/content_import_dialog_test.dart
+test/preferences/preferences_page_test.dart
 test/l10n/localization_test.dart
 test/app/release_notes_test.dart
 test/core/app_changelog_test.dart
+packages/flapp_ui/test/widgets/json_editor_test.dart
+packages/flapp_ui/test/widgets/paged_form_sheet_test.dart

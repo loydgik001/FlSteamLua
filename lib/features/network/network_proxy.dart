@@ -78,6 +78,14 @@ class DartProxySettings {
     }
   }
 
+  static bool hasEnabledSystemProxy() {
+    if (!Platform.isWindows) return false;
+    final config = _windowsConfig();
+    return config != null &&
+        (config.enabled && config.server.isNotEmpty ||
+            config.autoConfigUrl.isNotEmpty);
+  }
+
   static String _windowsSystemProxy(Uri uri) {
     if (Platform.isWindows) {
       final config = _windowsConfig();
@@ -107,6 +115,7 @@ class DartProxySettings {
           enabled: key.getIntValue('ProxyEnable') == 1,
           server: key.getStringValue('ProxyServer')?.trim() ?? '',
           override: key.getStringValue('ProxyOverride')?.trim() ?? '',
+          autoConfigUrl: key.getStringValue('AutoConfigURL')?.trim() ?? '',
         );
         _cachedWindowsAt = now;
         return _cachedWindowsConfig;
@@ -206,9 +215,11 @@ class _WindowsProxyConfig {
     required this.enabled,
     required this.server,
     required this.override,
+    required this.autoConfigUrl,
   });
 
   final bool enabled;
   final String server;
   final String override;
+  final String autoConfigUrl;
 }

@@ -70,7 +70,7 @@ Widget _app(Widget child) => TestApp(
   localizationsDelegates: appLocalizationsDelegates,
   supportedLocales: AppLocalizations.supportedLocales,
   theme: appui.buildAppTheme(),
-  home: child,
+  home: flapp.StatusManager(child: child),
 );
 
 Future<void> _flush(WidgetTester tester, CloudService service) async {
@@ -91,6 +91,7 @@ void main() {
   var capabilities = const CloudPluginCapabilities();
   var probeCalls = 0;
   var failProbe = false;
+  var failInventory = false;
 
   Future<void> create({
     bool grouped = false,
@@ -103,6 +104,7 @@ void main() {
   }) async {
     probeCalls = 0;
     failProbe = false;
+    failInventory = false;
     temp = await Directory.systemTemp.createTemp('cloud760-ui-');
     final paths = AppPaths(p.join(temp.path, 'app'));
     await paths.initialize();
@@ -170,6 +172,9 @@ void main() {
       worker: NativeInventoryWorker(() async => inventory()),
       steam760Runner: ({required steamPath, required request, context}) async {
         requests?.add(Map<String, dynamic>.from(request));
+        if (request['operation'] == 'list' && failInventory) {
+          throw StateError('Fixture inventory load failed');
+        }
         final accountId = signedInAccount?.call() ?? '123';
         if (request['operation'] != 'list' &&
             request['operation'] != 'quota' &&
@@ -277,6 +282,77 @@ void main() {
       }
     });
   }
+
+  testWidgets(
+    '760 load failures use the empty state and preserve loaded files',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.runAsync(() => create());
+      failInventory = true;
+      final texts = localizationsFor('en');
+      try {
+        await tester.pumpWidget(_app(CloudSteam760Page(service: service)));
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('cloud760-refresh')));
+        });
+        await _flush(tester, service);
+        await tester.pumpAndSettle();
+        final errorState = find.byKey(const ValueKey('cloud760-load-error'));
+        expect(errorState, findsOneWidget);
+        expect(
+          find.descendant(
+            of: errorState,
+            matching: find.text(texts.operationFailedDetails),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(texts.operationFailedDetails), findsOneWidget);
+        expect(find.byType(flapp.LogRecordCard), findsNothing);
+        expect(
+          find.textContaining('Fixture inventory load failed'),
+          findsNothing,
+        );
+        await tester.tap(find.text(texts.details));
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('Fixture inventory load failed'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text(texts.confirm));
+        await tester.pumpAndSettle();
+
+        failInventory = false;
+        await tester.runAsync(() async {
+          await tester.tap(find.text(texts.retry));
+        });
+        await _flush(tester, service);
+        await tester.pumpAndSettle();
+        expect(errorState, findsNothing);
+        await tester.tap(find.byKey(const ValueKey('cloud760-expand-440')));
+        await tester.pumpAndSettle();
+        final file = find.widgetWithText(ui.DecorationListItem, 'slot.sav');
+        expect(file, findsOneWidget);
+
+        failInventory = true;
+        await tester.runAsync(() async {
+          await tester.tap(find.byKey(const ValueKey('cloud760-refresh')));
+        });
+        await _flush(tester, service);
+        await tester.pumpAndSettle();
+        expect(file, findsOneWidget);
+        expect(errorState, findsNothing);
+        expect(find.text(texts.operationFailedDetails), findsOneWidget);
+        expect(find.byType(flapp.LogRecordCard), findsNothing);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await close(tester);
+      }
+    },
+  );
 
   testWidgets(
     'removing the plugin preserves 760 details and further requests',
@@ -675,7 +751,12 @@ void main() {
             (request) => request['operation'] == operation,
           );
           expect(mutation['account_id'], 123);
-          expect(find.textContaining('account_mismatch'), findsOneWidget);
+          expect(
+            find.text(localizationsFor('en').operationFailedDetails),
+            findsOneWidget,
+          );
+          expect(find.byType(flapp.LogRecordCard), findsNothing);
+          expect(find.textContaining('account_mismatch'), findsNothing);
           expect(
             find.byWidgetPredicate(
               (widget) =>
@@ -696,6 +777,9 @@ void main() {
             find.byKey(const ValueKey('cloud760-deletion-results')),
             findsNothing,
           );
+          await tester.tap(find.text(localizationsFor('en').details));
+          await tester.pumpAndSettle();
+          expect(find.textContaining('account_mismatch'), findsOneWidget);
           expect(tester.takeException(), isNull);
         } finally {
           await tester.pumpWidget(const SizedBox.shrink());

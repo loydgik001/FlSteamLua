@@ -754,7 +754,6 @@ class _HistoryFormState extends State<_HistoryForm> {
   int _limit = 0;
   bool _force = false;
   final _from = TextEditingController(), _to = TextEditingController();
-  String? _error;
   @override
   void dispose() {
     _from.dispose();
@@ -765,7 +764,7 @@ class _HistoryFormState extends State<_HistoryForm> {
   void _save() {
     final from = _from.text.trim(), to = _to.text.trim();
     if (!validSteamHistoryDates(from, to)) {
-      setState(() => _error = context.l10n.steamVersionInvalidFilter);
+      appui.showAppError(context, context.l10n.steamVersionInvalidFilter);
       return;
     }
     Navigator.of(context).pop((_arch, from, to, _limit, _force));
@@ -775,7 +774,6 @@ class _HistoryFormState extends State<_HistoryForm> {
   Widget build(BuildContext context) => flapp.FormPage(
     title: context.l10n.steamVersionHistory,
     onSave: _save,
-    error: _error,
     children: [
       ui.generateSection(
         footer: context.l10n.steamVersionCacheHint,
@@ -837,7 +835,6 @@ class _WaybackSettingsForm extends StatefulWidget {
 class _WaybackSettingsFormState extends State<_WaybackSettingsForm> {
   late final _address = TextEditingController(text: widget.service.waybackBase);
   bool _saving = false;
-  String? _error;
   @override
   void dispose() {
     _address.dispose();
@@ -845,15 +842,12 @@ class _WaybackSettingsFormState extends State<_WaybackSettingsForm> {
   }
 
   Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() => _saving = true);
     try {
       await widget.service.setWaybackBase(_address.text);
       if (mounted) Navigator.of(context).pop();
     } catch (error) {
-      if (mounted) setState(() => _error = appui.appErrorText(context, error));
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -864,7 +858,6 @@ class _WaybackSettingsFormState extends State<_WaybackSettingsForm> {
     title: context.l10n.steamVersionWaybackSettings,
     onSave: _save,
     saving: _saving,
-    error: _error,
     children: [
       ui.generateSection(
         footer: context.l10n.steamVersionWaybackHint,

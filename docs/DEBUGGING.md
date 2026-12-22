@@ -16,7 +16,7 @@
 | 操作系统 | Windows 10/11 x64 |
 | PowerShell | 7 或更新版本 |
 | 原生工具链 | Visual Studio 2022 Desktop development with C++、Windows SDK、CMake |
-| 局域网引擎 | Go 1.25 |
+| 局域网引擎 | Rust (MSVC) |
 
 从官方仓库克隆 SDK，检出固定 commit，并复制环境配置样例。示例 SDK 路径可替换为本机位置：
 
@@ -38,7 +38,7 @@ Copy-Item -LiteralPath 'build.env.example' -Destination 'build.env'
 | 配置项 | 用途 |
 | --- | --- |
 | `FLUTTER_ROOT` / `FLUTTER_COMMAND` | SDK 根目录，或 `bin/flutter.bat` 入口；Dart 使用同一 SDK。 |
-| `GO_COMMAND`、`CMAKE_COMMAND`、`INNO_COMPILER` | Go、CMake 和 Inno Setup 编译器入口。 |
+| `CARGO_COMMAND`、`CMAKE_COMMAND`、`INNO_COMPILER` | Cargo、CMake 和 Inno Setup 编译器入口。 |
 | `PYTHON_COMMAND`、`NODE_COMMAND` | 发布检查使用的 Python 和 Node.js 入口。 |
 | `VISUAL_STUDIO_ROOT` / `VSWHERE_COMMAND` | Visual Studio 目录或发现工具；不指定时自动查找。 |
 

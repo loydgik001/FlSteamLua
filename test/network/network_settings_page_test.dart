@@ -123,7 +123,7 @@ void main() {
     expect(find.byType(flapp.SideSheetScaffold), findsOneWidget);
     expect(find.byKey(const ValueKey('network-probe-direct')), findsOneWidget);
     expect(find.byKey(const ValueKey('network-probe-auto')), findsNothing);
-    expect(find.textContaining('每次下载前检测直连和镜像'), findsWidgets);
+    expect(find.textContaining('并发探测直连、预置镜像和自定义镜像'), findsWidgets);
     Navigator.of(tester.element(find.byType(flapp.SideSheetScaffold))).pop();
     await tester.pumpAndSettle();
 
@@ -149,6 +149,7 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         locale: resolveAppLocale(settings.language),
+        builder: (_, child) => flapp.StatusManager(child: child!),
         home: NetworkSettingsPage(settings: settings, tasks: tasks),
       ),
     );
@@ -164,6 +165,20 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('https://mirror.example.com/proxy'), findsWidgets);
+    await tester.tap(find.byKey(const ValueKey('custom-github-mirror')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(ui.TextFormField),
+      'http://mirror.example.com',
+    );
+    await tester.tap(find.byType(ui.TextButton).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(ui.InputDialog), findsNothing);
+    expect(find.text(localizationsFor('en').githubMirrorHint), findsOneWidget);
+    expect(
+      settings.get<String>('githubMirrorCustom', ''),
+      'https://mirror.example.com/proxy',
+    );
     expect(tester.takeException(), isNull);
     expect(tasks.tasks, isEmpty);
     await tester.pumpWidget(const SizedBox.shrink());

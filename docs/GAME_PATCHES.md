@@ -32,9 +32,9 @@
 
 Goldberg 与 Steamless 从各自发行历史独立安装，不随应用捆绑。替换工具版本只改工具目录。部署表单可填写游戏目录、AppID、账号、语言和存档路径，并选择 `regular`、`experimental` 或 `steamClient` 布局。
 
-服务检查 PE 架构，安装对应 Steam API DLL 或 loader，读取原始接口版本，记录实际 `steam_settings` 位置与文件摘要。`regular` 是 FlSteamLua 的单人预设，限制 LAN/overlay 类别；这些限制不代表所有上游 regular 二进制都没有 LAN 能力。
+服务检查 PE 架构，安装对应 Steam API DLL 或 loader，读取原始接口版本，记录实际 `steam_settings` 位置与文件摘要。`regular` 与 `experimental` 分别在每个实际 Steam API DLL 旁部署配置；`steamClient` 使用根目录 loader 对应的配置。`regular` 是 FlSteamLua 的单人预设，限制 LAN/overlay 类别；这些限制不代表所有上游 regular 二进制都没有 LAN 能力。
 
-编辑器默认打开游戏根配置，也可选择记录中的 DLL/loader 配置位置。每处独立保存，视觉与原文模式共享草稿，打开不会创建缺失文件或部署示例。保存只验证和写入所选位置的改动，保留未编辑注释、未知属性和原类型；离开或切换位置前确认未保存内容。
+编辑器默认打开记录中的第一个实际 DLL/loader 配置位置；存在多个活动位置时可在其间切换。每处独立保存，视觉与原文模式共享草稿，打开不会创建缺失文件或部署示例。保存只验证和写入所选位置的改动，保留未编辑注释、未知属性和原类型；离开或切换位置前确认未保存内容。
 
 账号、AppID、语言和头像操作都先进入草稿。账号和头像来自本机 Steam 配置与 avatarcache，语言优先读游戏 `UserConfig.language`。选择头像不改变账号或头像开关；保存处理 PNG/JPEG 竞争格式，并使用同一 `.bak` 事务。
 

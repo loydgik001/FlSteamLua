@@ -243,12 +243,17 @@ class _PatchPageState extends State<_PatchPage> {
   Future<void> _refresh({bool loadCatalog = true}) async {
     final generation = ++_generation;
     final game = _game;
+    final loadingCatalog =
+        loadCatalog &&
+        !widget.manager &&
+        _source == PatchAcquisitionSource.catalog &&
+        game != null;
+    Object? loadError;
     setState(() {
       _loading = true;
       _loadError = null;
-      _catalogError = null;
+      if (loadingCatalog) _catalogError = null;
       _target = null;
-      _installations = const [];
     });
 
     try {
@@ -265,11 +270,7 @@ class _PatchPageState extends State<_PatchPage> {
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
-      setState(() {
-        _records = const [];
-        _archiveAvailable = const {};
-        if (widget.manager) _loadError = error;
-      });
+      loadError = error;
     }
 
     PatchTarget? target;
@@ -280,6 +281,7 @@ class _PatchPageState extends State<_PatchPage> {
       for (final installedGame in games.where(
         (game) => game.installPath != null,
       )) {
+        var recovering = false;
         try {
           final gameTarget = await widget.patching!.resolveTarget(
             installedGame,
@@ -287,12 +289,14 @@ class _PatchPageState extends State<_PatchPage> {
           if (game != null) target = gameTarget;
           if (!widget.patching!.isOperating(gameTarget) &&
               _recovered.add(gameTarget.directory)) {
+            recovering = true;
             try {
               await widget.patching!.recover(gameTarget);
             } catch (_) {
               _recovered.remove(gameTarget.directory);
               rethrow;
             }
+            recovering = false;
           }
           final patches = await widget.patching!.installedPatches(
             gameTarget.directory,
@@ -308,7 +312,19 @@ class _PatchPageState extends State<_PatchPage> {
             ),
           );
         } catch (error) {
-          recoveryError ??= error;
+          if (recovering || error is PatchRecoveryRequiredException) {
+            recoveryError ??= error;
+          } else {
+            loadError ??= error;
+            if (game != null) target = null;
+          }
+          installed.addAll(
+            _installations.where(
+              (entry) =>
+                  entry.game.appId == installedGame.appId &&
+                  entry.game.installPath == installedGame.installPath,
+            ),
+          );
         }
       }
     }
@@ -317,12 +333,19 @@ class _PatchPageState extends State<_PatchPage> {
       _target = target;
       _installations = installed;
       _recoveryError = recoveryError;
+      if (widget.manager &&
+          loadError != null &&
+          _records.isEmpty &&
+          installed.isEmpty &&
+          recoveryError == null) {
+        _loadError = loadError;
+      }
     });
+    if (loadError != null && _loadError == null) {
+      appui.showAppError(context, loadError);
+    }
 
-    if (loadCatalog &&
-        !widget.manager &&
-        _source == PatchAcquisitionSource.catalog &&
-        game != null) {
+    if (loadingCatalog) {
       try {
         final catalog = await widget.library.catalog.loadCatalog(game.appId);
         if (!mounted || generation != _generation) return;
@@ -332,10 +355,11 @@ class _PatchPageState extends State<_PatchPage> {
         });
       } catch (error) {
         if (mounted && generation == _generation) {
-          setState(() {
-            _catalog = const GamePatchCatalog();
-            _catalogError = error;
-          });
+          if (_catalog.isEmpty) {
+            setState(() => _catalogError = error);
+          } else {
+            appui.showAppError(context, error);
+          }
         }
       }
     }
@@ -635,15 +659,32 @@ class _PatchPageState extends State<_PatchPage> {
     message: '$error',
   );
 
-  Widget _errorRow({
+  Widget _loadErrorStatus({
     required String label,
     required Object error,
-    required String retryLabel,
     required VoidCallback onRetry,
-  }) => ui.DecorationListItem(
+  }) => ui.NullStatus(
+    label: label,
+    description: appui.appErrorText(context, error),
+    illustration: flapp.AppIllustration.error,
+    action: ui.TonalButtonGroup(
+      children: [
+        ui.TonalButton(
+          label: context.l10n.retry,
+          glyph: flapp.AppGlyphs.refresh,
+          onPressed: _busy || _loading ? null : onRetry,
+        ),
+        ui.TonalButton(
+          label: context.l10n.details,
+          onPressed: () => unawaited(_showErrorDetails(error)),
+        ),
+      ],
+    ),
+  );
+
+  Widget _recoveryStatus(Object error) => ui.DecorationListItem(
     leading: const ui.GlyphIcon(flapp.AppGlyphs.warning, size: 20),
-    title: Text(label),
-    subtitle: Text(appui.appErrorText(context, error)),
+    title: Text(context.l10n.patchRecoveryRequired),
     trailing: ui.TonalButtonGroup(
       size: ui.TonalButtonSize.compact,
       children: [
@@ -654,9 +695,9 @@ class _PatchPageState extends State<_PatchPage> {
         ),
         ui.TonalButton(
           size: ui.TonalButtonSize.compact,
-          label: retryLabel,
+          label: context.l10n.patchRecoveryRetry,
           glyph: flapp.AppGlyphs.refresh,
-          onPressed: _busy ? null : onRetry,
+          onPressed: _busy || _loading ? null : () => unawaited(_refresh()),
         ),
       ],
     ),
@@ -1129,14 +1170,10 @@ class _PatchPageState extends State<_PatchPage> {
       return const Center(child: ui.ActivityIndicator.page());
     }
     if (_catalogError != null) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: _errorRow(
-          label: context.l10n.patchCatalogFailed,
-          error: _catalogError!,
-          retryLabel: context.l10n.retry,
-          onRetry: () => unawaited(_refresh()),
-        ),
+      return _loadErrorStatus(
+        label: context.l10n.patchCatalogFailed,
+        error: _catalogError!,
+        onRetry: () => unawaited(_refresh()),
       );
     }
     final options = _catalog.patches
@@ -1283,31 +1320,8 @@ class _PatchPageState extends State<_PatchPage> {
       }
     }
 
-    if (_loadError != null) {
-      section('load-error', context.l10n.patchArchives, [
-        (
-          key: 'load-error',
-          child: _errorRow(
-            label: context.l10n.operationFailed,
-            error: _loadError!,
-            retryLabel: context.l10n.retry,
-            onRetry: () => unawaited(_refresh()),
-          ),
-        ),
-      ]);
-    }
     if (_recoveryError != null) {
-      section('recovery', context.l10n.patchRecoveryRequired, [
-        (
-          key: 'recovery',
-          child: _errorRow(
-            label: context.l10n.operationFailed,
-            error: _recoveryError!,
-            retryLabel: context.l10n.patchRecoveryRetry,
-            onRetry: () => unawaited(_refresh()),
-          ),
-        ),
-      ]);
+      rows.add((key: 'recovery', child: _recoveryStatus(_recoveryError!)));
     }
     section('installed', context.l10n.installedPatches, [
       for (final installation in installations)
@@ -1326,6 +1340,13 @@ class _PatchPageState extends State<_PatchPage> {
         (key: record.id, child: _archiveRow(record)),
     ]);
     if (rows.isEmpty) {
+      if (_loadError != null && !_loading) {
+        return _loadErrorStatus(
+          label: context.l10n.operationFailed,
+          error: _loadError!,
+          onRetry: () => unawaited(_refresh()),
+        );
+      }
       return _loading
           ? const Center(child: ui.ActivityIndicator.page())
           : ui.NullStatus(

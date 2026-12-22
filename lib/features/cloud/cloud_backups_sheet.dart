@@ -450,7 +450,6 @@ class _RetentionFormState extends State<_RetentionForm> {
   late final _size = TextEditingController(
     text: '${widget.maxBytes ~/ (1024 * 1024)}',
   );
-  String? _error;
   @override
   void dispose() {
     _keep.dispose();
@@ -461,7 +460,7 @@ class _RetentionFormState extends State<_RetentionForm> {
   void _save() {
     final keep = int.tryParse(_keep.text), size = int.tryParse(_size.text);
     if (keep == null || size == null || keep < 0 || size < 0) {
-      setState(() => _error = context.l10n.cloudInvalidRetention);
+      appui.showAppError(context, context.l10n.cloudInvalidRetention);
       return;
     }
     Navigator.of(context).pop((keep, size * 1024 * 1024));
@@ -471,7 +470,6 @@ class _RetentionFormState extends State<_RetentionForm> {
   Widget build(BuildContext context) => flapp.FormPage(
     title: context.l10n.cloudRetention,
     onSave: _save,
-    error: _error,
     children: [
       ui.generateSection(
         footer: context.l10n.cloudRetentionHint,

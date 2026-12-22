@@ -864,8 +864,8 @@ class _CloudMigrationPageState extends State<CloudMigrationPage> {
                   ),
                   if (!_busy && _phase == _MigrationPhase.choose) ...[
                     if (visible.isEmpty)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
+                      flapp.RemainingContentSliver(
+                        padding: const EdgeInsets.only(bottom: 12),
                         child: ui.NullStatus(
                           label: _failed
                               ? context.l10n.cloudMigrationScanFailed
@@ -926,7 +926,8 @@ class _CloudMigrationPageState extends State<CloudMigrationPage> {
                       ),
                     ],
                   ],
-                  const SliverToBoxAdapter(child: SizedBox(height: 12)),
+                  if (_busy || !choosing || visible.isNotEmpty)
+                    const SliverToBoxAdapter(child: SizedBox(height: 12)),
                 ],
               ),
             ),

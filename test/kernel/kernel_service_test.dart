@@ -258,7 +258,7 @@ void main() {
     await expectLater(service.importLocal(archive), throwsFormatException);
   });
 
-  test('switches known DLLs and only one injection entry', () async {
+  test('switches known DLLs with one primary entry and backup entry', () async {
     final package = await importFull('full.zip', 'v1');
     final result = await service.switchTo(package);
     expect(result.success, isTrue);
@@ -266,19 +266,115 @@ void main() {
     expect(service.activePackageId, package.id);
     expect(service.installed.installed, isTrue);
     expect(service.installed.enabled, isTrue);
-    expect(service.installed.entryState, InjectionEntryState.dwmapi);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(service.installed.injectionEntry, InjectionEntry.dwmapi);
+    expect(service.installed.availableInjectionEntries, [
+      InjectionEntry.dwmapi,
+      InjectionEntry.version,
+      InjectionEntry.xinput1_4,
+    ]);
+    expect(service.installed.backupEntryEnabled, isTrue);
+    expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isTrue);
     expect(await File(p.join(steam.path, 'version.dll')).exists(), isFalse);
     expect(
       await File(p.join(steam.path, 'version.dll.disabled')).readAsString(),
       'version-v1',
     );
     expect(await File(p.join(steam.path, 'README.md')).exists(), isFalse);
-    await service.setInjectionMode(InjectionMode.version);
-    expect(service.installed.entryState, InjectionEntryState.version);
+    await service.setInjectionEntry(InjectionEntry.version);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(service.installed.injectionEntry, InjectionEntry.version);
+    expect(service.installed.backupEntryEnabled, isTrue);
+    expect(await File(p.join(steam.path, 'version.dll')).exists(), isTrue);
+    expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isTrue);
     expect(
       await File(p.join(steam.path, 'dwmapi.dll.disabled')).readAsString(),
       'dwm-v1',
     );
+  });
+
+  test('only exposes injection entries present in the package', () async {
+    final package = await service.importLocal(
+      await zip('primary-only.zip', {
+        'Release/OpenSteamTool.dll': 'core',
+        'Release/dwmapi.dll': 'dwm',
+      }),
+    );
+    expect((await service.switchTo(package)).success, isTrue);
+    expect(service.installed.availableInjectionEntries, [
+      InjectionEntry.dwmapi,
+    ]);
+    expect(service.installed.injectionEntry, InjectionEntry.dwmapi);
+    expect(service.installed.backupEntryEnabled, isFalse);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(await File(p.join(steam.path, 'version.dll')).exists(), isFalse);
+    expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isFalse);
+  });
+
+  test(
+    'backup entry toggles independently and can be the only entry',
+    () async {
+      final package = await importFull('full.zip', 'v1');
+      await service.switchTo(package);
+      await service.setBackupEntryEnabled(false);
+      expect(service.installed.injectionEntry, InjectionEntry.dwmapi);
+      expect(service.installed.backupEntryEnabled, isFalse);
+      expect(service.installed.entryState, InjectionEntryState.active);
+      expect(await File(p.join(steam.path, 'dwmapi.dll')).exists(), isTrue);
+      expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isFalse);
+      expect(
+        await File(p.join(steam.path, 'xinput1_4.dll.disabled')).exists(),
+        isTrue,
+      );
+      await service.setBackupEntryEnabled(true);
+      expect(service.installed.backupEntryEnabled, isTrue);
+      expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isTrue);
+
+      final backupOnly = await service.importLocal(
+        await zip('backup-only.zip', {
+          'Release/OpenSteamTool.dll': 'core',
+          'Release/xinput1_4.dll': 'backup',
+        }),
+      );
+      expect((await service.switchTo(backupOnly)).success, isTrue);
+      expect(service.installed.availableInjectionEntries, [
+        InjectionEntry.xinput1_4,
+      ]);
+      expect(service.installed.injectionEntry, isNull);
+      expect(service.installed.backupEntryEnabled, isTrue);
+      expect(service.installed.entryState, InjectionEntryState.active);
+      expect(service.installed.enabled, isTrue);
+      expect(await service.setEnabled(false), 2);
+      expect(await service.setEnabled(true), 2);
+      expect(service.installed.entryState, InjectionEntryState.active);
+    },
+  );
+
+  test('reports conflicting primary entries and resolves to one', () async {
+    await File(p.join(steam.path, 'OpenSteamTool.dll')).writeAsString('core');
+    await File(p.join(steam.path, 'dwmapi.dll')).writeAsString('dwm');
+    await File(p.join(steam.path, 'version.dll')).writeAsString('version');
+    await File(p.join(steam.path, 'xinput1_4.dll')).writeAsString('backup');
+    await service.loadLocal();
+
+    expect(service.installed.availableInjectionEntries, [
+      InjectionEntry.dwmapi,
+      InjectionEntry.version,
+      InjectionEntry.xinput1_4,
+    ]);
+    expect(service.installed.entryState, InjectionEntryState.conflict);
+    expect(service.installed.enabled, isFalse);
+
+    await service.setInjectionEntry(InjectionEntry.version);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(service.installed.injectionEntry, InjectionEntry.version);
+    expect(service.installed.backupEntryEnabled, isTrue);
+    expect(
+      await File(p.join(steam.path, 'dwmapi.dll.disabled')).exists(),
+      isTrue,
+    );
+    expect(await File(p.join(steam.path, 'version.dll')).exists(), isTrue);
+    expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isTrue);
   });
 
   test(
@@ -412,7 +508,13 @@ void main() {
 
     expect(service.installed.installed, isTrue);
     expect(service.installed.enabled, isTrue);
-    expect(service.installed.entryState, InjectionEntryState.dwmapi);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(service.installed.injectionEntry, InjectionEntry.dwmapi);
+    expect(service.installed.availableInjectionEntries, [
+      InjectionEntry.dwmapi,
+      InjectionEntry.xinput1_4,
+    ]);
+    expect(service.installed.backupEntryEnabled, isTrue);
     expect(service.installed.files, contains(p.join('bin', 'dwmapi.dll')));
 
     await service.setEnabled(false);
@@ -424,13 +526,19 @@ void main() {
       await File(p.join(steam.path, 'bin', 'dwmapi.dll.off')).exists(),
       isTrue,
     );
+    expect(
+      await File(p.join(steam.path, 'xinput1_4.dll.off')).exists(),
+      isTrue,
+    );
 
     await service.setEnabled(true);
     expect(
       await File(p.join(steam.path, 'bin', 'dwmapi.dll')).exists(),
       isTrue,
     );
-    expect(service.installed.entryState, InjectionEntryState.dwmapi);
+    expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isTrue);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(service.installed.injectionEntry, InjectionEntry.dwmapi);
   });
 
   test(
@@ -514,13 +622,15 @@ void main() {
   test('disable and enable preserve chosen version entry', () async {
     final package = await importFull('full.zip', 'one');
     await service.switchTo(package);
-    await service.setInjectionMode(InjectionMode.version);
+    await service.setInjectionEntry(InjectionEntry.version);
     expect(await service.setEnabled(false), 3);
     expect(service.installed.enabled, isFalse);
     expect(await File(p.join(steam.path, 'version.dll.off')).exists(), isTrue);
     expect(await service.setEnabled(true), 3);
     expect(service.installed.enabled, isTrue);
-    expect(service.installed.entryState, InjectionEntryState.version);
+    expect(service.installed.entryState, InjectionEntryState.active);
+    expect(service.installed.injectionEntry, InjectionEntry.version);
+    expect(service.installed.backupEntryEnabled, isTrue);
   });
 
   test(
@@ -528,7 +638,7 @@ void main() {
     () async {
       final package = await importFull('full.zip', 'one');
       await service.switchTo(package);
-      await service.setInjectionMode(InjectionMode.version);
+      await service.setInjectionEntry(InjectionEntry.version);
       await File(p.join(steam.path, 'dwmapi.dll.disabled'))
           .rename(p.join(steam.path, 'dwmapi.dll'));
 
@@ -542,11 +652,13 @@ void main() {
 
       expect(await service.setEnabled(true), 3);
       expect(await File(p.join(steam.path, 'version.dll')).exists(), isTrue);
+      expect(await File(p.join(steam.path, 'xinput1_4.dll')).exists(), isTrue);
       expect(
         await File(p.join(steam.path, 'dwmapi.dll.disabled')).exists(),
         isTrue,
       );
-      expect(service.installed.entryState, InjectionEntryState.version);
+      expect(service.installed.entryState, InjectionEntryState.active);
+      expect(service.installed.injectionEntry, InjectionEntry.version);
     },
   );
 
@@ -1044,6 +1156,8 @@ void main() {
     await service.loadLocal();
     expect(service.installed.entryState, InjectionEntryState.none);
     expect(service.installed.enabled, isFalse);
+    expect(service.installed.injectionEntry, isNull);
+    expect(service.installed.availableInjectionEntries, isEmpty);
   });
 
   test('local TOML build delegates only after Steam is stopped', () async {

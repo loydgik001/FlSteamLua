@@ -14,7 +14,11 @@
 
 ## GitHub 公开下载
 
-`githubMirror` 默认直连，可选择 `gh-proxy.com`、`ghfast.top` 或 `gh-proxy.org`。仅匿名 HTTPS GET/HEAD 的 GitHub release 和 raw 文件可重写到镜像，失败回到原公开地址。
+`githubMirror` 默认使用智能模式，也可固定选择 GitHub 直连、预置镜像或自定义镜像。仅当未检测到 Windows 系统代理或承载活动路由的 VPN 虚拟网卡，且当前公网 IP 位于中国时，智能模式才并发探测 GitHub 直连、预置镜像和有效的自定义镜像，并选用耗时最短的来源。下载期间会记录最优来源，后续请求优先复用；若实际下载失败，或初始传输持续低于约 64 KiB/s（以 4 秒、256 KiB 采样窗口计），则清除记录并在下次请求重新并发探测。其他网络环境下直接访问原始 GitHub 地址。
+
+预置镜像包括 `gh-proxy.com`、`ghfast.top`、`gh-proxy.org`、`github.moeyy.xyz`、`ghps.cc`、`gh.api.99988866.xyz` 和 `fastly.jsdelivr.net`。后者的 `gh` 规则只支持 GitHub raw 文件，不处理 release 资产；其他普通镜像将原始地址追加在镜像地址之后。仅匿名 HTTPS GET/HEAD 的 GitHub release 和 raw 文件可重写到镜像，实际下载失败时回到原公开地址。
+
+“Dart HTTP 代理”只作用于本应用内由 Dart `HttpClient` 发起的请求，不修改浏览器、Steam 或其他进程的代理设置。系统模式读取 Windows 静态系统代理配置，手动模式指定单个 HTTP 代理，直连模式绕过代理；这些模式仍会套用于智能探测和实际 GitHub 下载。
 
 带查询、用户信息、Authorization、Cookie、未知自定义头、非标准端口、POST 以及 GitHub API 请求保持直连。镜像不处理 Steam、业务 API 或云凭据。应用默认网络客户端和脚本 HTTP 宿主遵守设置，明确注入的专用客户端保持自己的策略。
 

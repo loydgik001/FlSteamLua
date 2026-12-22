@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/download_manager.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
+import 'package:fl_steam_lua/features/network/github_download_environment.dart';
 import 'package:fl_steam_lua/features/network/network_preferences.dart';
 import 'package:fl_steam_lua/features/network/network_proxy.dart';
 import 'package:fl_steam_lua/features/store/store_service.dart';
@@ -22,6 +23,24 @@ void main() {
   tearDown(() async {
     settings.dispose();
     await root.delete(recursive: true);
+  });
+
+  test('preset GitHub mirrors include the configured public proxies', () {
+    expect(
+      NetworkPreferences.mirrorHosts,
+      containsAll([
+        'ghfast.top',
+        'github.moeyy.xyz',
+        'gh-proxy.com',
+        'ghps.cc',
+        'gh.api.99988866.xyz',
+        'fastly.jsdelivr.net',
+      ]),
+    );
+    expect(
+      NetworkPreferences.mirrorHosts.toSet(),
+      hasLength(NetworkPreferences.mirrorHosts.length),
+    );
   });
 
   test('Gitee API, release and raw requests bypass GitHub mirrors', () async {
@@ -104,8 +123,7 @@ void main() {
     await preferences.setCoverSource('direct');
     final urls = await preferences.coverUrls(
       440,
-      fallback:
-          'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/440/header.jpg',
+      fallback: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/440/header.jpg',
     );
     expect(Uri.parse(urls.first).host, 'shared.fastly.steamstatic.com');
     expect(
@@ -355,42 +373,80 @@ void main() {
     },
   );
 
-  test(
-    'authorization cookies queries API endpoints and private headers stay direct',
-    () async {
-      final seen = <Uri>[];
-      final client = NetworkHttpClient(
-        settings: settings,
-        inner: MockClient((request) async {
-          seen.add(request.url);
-          return http.Response('ok', 200);
-        }),
+  test('jsDelivr maps raw files and skips release assets', () async {
+    final preferences = NetworkPreferences(settings);
+    final raw = Uri.parse(
+      'https://raw.githubusercontent.com/owner/repo/main/scripts/file.lua',
+    );
+    expect(
+      preferences
+          .downloadUriFor(NetworkPreferences.jsdelivrMirrorHost, raw)
+          .toString(),
+      'https://fastly.jsdelivr.net/gh/owner/repo@main/scripts/file.lua',
+    );
+    final release = Uri.parse(
+      'https://github.com/owner/repo/releases/download/v1/asset.zip',
+    );
+    expect(
+      preferences.downloadUriFor(
+        NetworkPreferences.jsdelivrMirrorHost,
+        release,
+      ),
+      isNull,
+    );
+
+    await settings.set('githubMirror', NetworkPreferences.jsdelivrMirrorHost);
+    final seen = <Uri>[];
+    final client = NetworkHttpClient(
+      settings: settings,
+      inner: MockClient((request) async {
+        seen.add(request.url);
+        return http.Response('asset', 200);
+      }),
+    );
+    addTearDown(client.close);
+    await client.get(release);
+    expect(seen, [release]);
+    seen.clear();
+    await client.get(raw);
+    expect(seen.single.toString(), contains('fastly.jsdelivr.net/gh/'));
+    expect(seen.single.path, '/gh/owner/repo@main/scripts/file.lua');
+    preferences.dispose();
+  });
+
+  test('authorization cookies queries API endpoints and private headers stay direct', () async {
+    final seen = <Uri>[];
+    final client = NetworkHttpClient(
+      settings: settings,
+      inner: MockClient((request) async {
+        seen.add(request.url);
+        return http.Response('ok', 200);
+      }),
+    );
+    final asset = Uri.parse(
+      'https://github.com/owner/repo/releases/download/v1/asset.zip',
+    );
+    for (final mode in [NetworkPreferences.smartMirrorId, 'ghfast.top']) {
+      await settings.set('githubMirror', mode);
+      seen.clear();
+      await client.get(asset, headers: {'Authorization': 'Bearer secret'});
+      await client.get(asset, headers: {'Cookie': 'session=secret'});
+      await client.get(asset, headers: {'X-Api-Key': 'secret'});
+      await client.get(asset.replace(query: 'token=secret'));
+      await client.get(
+        Uri.parse('https://api.github.com/repos/owner/repo/releases'),
       );
-      final asset = Uri.parse(
-        'https://github.com/owner/repo/releases/download/v1/asset.zip',
+      await client.post(asset);
+      expect(seen, hasLength(6));
+      expect(
+        seen.every(
+          (url) => {'github.com', 'api.github.com'}.contains(url.host),
+        ),
+        isTrue,
       );
-      for (final mode in [NetworkPreferences.smartMirrorId, 'ghfast.top']) {
-        await settings.set('githubMirror', mode);
-        seen.clear();
-        await client.get(asset, headers: {'Authorization': 'Bearer secret'});
-        await client.get(asset, headers: {'Cookie': 'session=secret'});
-        await client.get(asset, headers: {'X-Api-Key': 'secret'});
-        await client.get(asset.replace(query: 'token=secret'));
-        await client.get(
-          Uri.parse('https://api.github.com/repos/owner/repo/releases'),
-        );
-        await client.post(asset);
-        expect(seen, hasLength(6));
-        expect(
-          seen.every(
-            (url) => {'github.com', 'api.github.com'}.contains(url.host),
-          ),
-          isTrue,
-        );
-      }
-      client.close();
-    },
-  );
+    }
+    client.close();
+  });
 
   test(
     'raw public download keeps abort trigger across mirror transport',
@@ -471,91 +527,253 @@ void main() {
   );
 
   test(
-    'smart downloads probe again and skip unavailable or HTML sources',
+    'smart downloads probe concurrently, select the fastest, and reuse it',
     () async {
-      var directAvailable = false;
-      final seen = <Uri>[];
+      final url = Uri.parse(
+        'https://raw.githubusercontent.com/owner/repo/main/file.lua',
+      );
+      final gates = <String, Completer<http.Response>>{};
+      final allStarted = Completer<void>();
+      final actualDownloads = <Uri>[];
+      final expectedProbes = NetworkPreferences.mirrorHosts.length;
+      final runtime = GithubSmartDownloadRuntime(
+        environment: _FixedEnvironment(forceDirect: false),
+      );
       final client = NetworkHttpClient(
         settings: settings,
         inner: MockClient((request) async {
-          seen.add(request.url);
           if (request.url.path.endsWith('/LICENSE')) {
             expect(request.headers['Range'], 'bytes=0-127');
-            return switch (request.url.host) {
-              'raw.githubusercontent.com' when directAvailable => http.Response(
-                'GNU GENERAL PUBLIC LICENSE',
-                206,
-              ),
-              'gh-proxy.com' => http.Response(
-                '<html>Mirror unavailable</html>',
-                200,
-              ),
-              'ghfast.top' => http.Response('GNU GENERAL PUBLIC LICENSE', 206),
-              _ => http.Response('Unavailable', 503),
-            };
+            final gate = Completer<http.Response>();
+            gates[request.url.host] = gate;
+            if (gates.length == expectedProbes) allStarted.complete();
+            return gate.future;
           }
+          actualDownloads.add(request.url);
           return http.Response('asset', 200);
         }),
+        smartRuntime: runtime,
       );
       addTearDown(client.close);
-      final url = Uri.parse(
-        'https://github.com/owner/repo/releases/download/v1/asset.zip',
+      final pending = client.get(url);
+      await allStarted.future;
+      expect(gates, hasLength(expectedProbes));
+      expect(gates.keys, contains('fastly.jsdelivr.net'));
+      gates['ghps.cc']!.complete(
+        http.Response('GNU GENERAL PUBLIC LICENSE', 206),
       );
-      expect((await client.get(url)).body, 'asset');
-      expect(seen.map((uri) => uri.host), [
-        'raw.githubusercontent.com',
-        'gh-proxy.com',
-        'ghfast.top',
-        'ghfast.top',
-      ]);
-      directAvailable = true;
-      seen.clear();
-      expect((await client.get(url)).body, 'asset');
-      expect(seen.map((uri) => uri.host), [
-        'raw.githubusercontent.com',
-        'github.com',
-      ]);
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      for (final entry in gates.entries) {
+        if (!entry.value.isCompleted) {
+          entry.value.complete(http.Response('Unavailable', 503));
+        }
+      }
+      expect((await pending).body, 'asset');
+      expect(actualDownloads.single.host, 'ghps.cc');
+      expect(actualDownloads.single.path, '/$url');
+
+      final secondDownloads = <Uri>[];
+      final secondClient = NetworkHttpClient(
+        settings: settings,
+        inner: MockClient((request) async {
+          secondDownloads.add(request.url);
+          return http.Response('asset', 200);
+        }),
+        smartRuntime: runtime,
+      );
+      addTearDown(secondClient.close);
+      expect((await secondClient.get(url)).body, 'asset');
+      expect(gates, hasLength(expectedProbes));
+      expect(secondDownloads.single.host, 'ghps.cc');
       expect(NetworkPreferences.mirrorSelectionFor(settings), 'auto');
     },
   );
 
+  test('smart mode includes a valid custom base', () async {
+    await settings.set('githubMirrorCustom', 'https://mirror.example/proxy/');
+    var probes = 0;
+    final actualDownloads = <Uri>[];
+    final client = NetworkHttpClient(
+      settings: settings,
+      inner: MockClient((request) async {
+        if (request.url.path.endsWith('/LICENSE')) {
+          probes++;
+          return http.Response(
+            request.url.host == 'mirror.example'
+                ? 'GNU GENERAL PUBLIC LICENSE'
+                : 'Unavailable',
+            request.url.host == 'mirror.example' ? 200 : 503,
+          );
+        }
+        actualDownloads.add(request.url);
+        return http.Response('asset', 200);
+      }),
+      smartRuntime: GithubSmartDownloadRuntime(
+        environment: _FixedEnvironment(forceDirect: false),
+      ),
+    );
+    addTearDown(client.close);
+    final url = Uri.parse(
+      'https://raw.githubusercontent.com/owner/repo/main/file.lua',
+    );
+    expect((await client.get(url)).body, 'asset');
+    expect(probes, NetworkPreferences.mirrorHosts.length + 1);
+    expect(
+      actualDownloads.single.toString(),
+      'https://mirror.example/proxy/$url',
+    );
+  });
+
   test(
-    'smart mode includes a valid custom base and retains direct fallback',
+    'environment gate forces public downloads direct without probing',
     () async {
-      await settings.set('githubMirrorCustom', 'https://mirror.example/proxy/');
-      var customAvailable = true;
       final seen = <Uri>[];
+      final environment = _FixedEnvironment(forceDirect: true);
       final client = NetworkHttpClient(
         settings: settings,
         inner: MockClient((request) async {
           seen.add(request.url);
-          if (request.url.path.endsWith('/LICENSE')) {
-            return http.Response(
-              customAvailable && request.url.host == 'mirror.example'
-                  ? 'GNU GENERAL PUBLIC LICENSE'
-                  : 'Unavailable',
-              customAvailable && request.url.host == 'mirror.example'
-                  ? 200
-                  : 503,
-            );
-          }
           return http.Response('asset', 200);
         }),
+        smartRuntime: GithubSmartDownloadRuntime(environment: environment),
       );
       addTearDown(client.close);
       final url = Uri.parse(
         'https://raw.githubusercontent.com/owner/repo/main/file.lua',
       );
-      await client.get(url);
-      expect(seen.last.toString(), 'https://mirror.example/proxy/$url');
-      expect(seen.where((uri) => uri.path.endsWith('/LICENSE')), hasLength(5));
-      customAvailable = false;
-      seen.clear();
       expect((await client.get(url)).body, 'asset');
-      expect(seen.where((uri) => uri.path.endsWith('/LICENSE')), hasLength(5));
-      expect(seen.last, url);
+      expect(seen, [url]);
+      expect(environment.checks, 1);
     },
   );
+
+  test(
+    'a slow cached download clears the best source for the next request',
+    () async {
+      final url = Uri.parse(
+        'https://raw.githubusercontent.com/owner/repo/main/file.lua',
+      );
+      var probes = 0;
+      var downloads = 0;
+      final client = NetworkHttpClient(
+        settings: settings,
+        inner: _InspectClient((request) async {
+          await request.finalize().drain<void>();
+          if (request.url.path.endsWith('/LICENSE')) {
+            probes++;
+            return http.StreamedResponse(
+              Stream.value(
+                utf8.encode(
+                  request.url.host == 'ghfast.top'
+                      ? 'GNU GENERAL PUBLIC LICENSE'
+                      : 'Unavailable',
+                ),
+              ),
+              request.url.host == 'ghfast.top' ? 206 : 503,
+            );
+          }
+          downloads++;
+          if (downloads == 2) {
+            return http.StreamedResponse(
+              Stream<List<int>>.fromFuture(
+                Future<List<int>>.delayed(
+                  const Duration(milliseconds: 80),
+                  () => List<int>.filled(16, 1),
+                ),
+              ),
+              200,
+            );
+          }
+          return http.StreamedResponse(Stream.value(utf8.encode('asset')), 200);
+        }),
+        smartRuntime: GithubSmartDownloadRuntime(
+          environment: _FixedEnvironment(forceDirect: false),
+          slowDownloadWindow: const Duration(milliseconds: 40),
+          minimumSampleBytes: 1024,
+        ),
+      );
+      addTearDown(client.close);
+      expect((await client.get(url)).body, 'asset');
+      expect(probes, NetworkPreferences.mirrorHosts.length);
+      expect((await client.get(url)).body, hasLength(16));
+      expect(probes, NetworkPreferences.mirrorHosts.length);
+      expect((await client.get(url)).body, 'asset');
+      expect(probes, NetworkPreferences.mirrorHosts.length * 2);
+      expect(downloads, 3);
+    },
+  );
+
+  test('a failed cached direct source triggers fresh probing', () async {
+    final url = Uri.parse(
+      'https://github.com/owner/repo/releases/download/v1/asset.zip',
+    );
+    final expectedProbes = NetworkPreferences.mirrorHosts.length - 1;
+    var probes = 0;
+    var downloads = 0;
+    final client = NetworkHttpClient(
+      settings: settings,
+      inner: MockClient((request) async {
+        if (request.url.path.endsWith('/LICENSE')) {
+          probes++;
+          return request.url.host == 'raw.githubusercontent.com'
+              ? http.Response('GNU GENERAL PUBLIC LICENSE', 206)
+              : http.Response('Unavailable', 503);
+        }
+        downloads++;
+        if (downloads == 2) {
+          throw http.ClientException('offline', request.url);
+        }
+        return http.Response('asset', 200);
+      }),
+      smartRuntime: GithubSmartDownloadRuntime(
+        environment: _FixedEnvironment(forceDirect: false),
+      ),
+    );
+    addTearDown(client.close);
+    expect((await client.get(url)).body, 'asset');
+    expect(probes, expectedProbes);
+    await expectLater(client.get(url), throwsA(isA<http.ClientException>()));
+    expect(probes, expectedProbes);
+    expect((await client.get(url)).body, 'asset');
+    expect(probes, expectedProbes * 2);
+    expect(downloads, 3);
+  });
+
+  test('smart download cancellation aborts every concurrent probe', () async {
+    final abort = Completer<void>();
+    final allStarted = Completer<void>();
+    final expectedProbes = NetworkPreferences.mirrorHosts.length;
+    var requests = 0;
+    final client = NetworkHttpClient(
+      settings: settings,
+      inner: _InspectClient((request) async {
+        final requestNumber = ++requests;
+        await request.finalize().drain<void>();
+        if (requestNumber == expectedProbes) allStarted.complete();
+        await (request as http.Abortable).abortTrigger;
+        throw http.RequestAbortedException(request.url);
+      }),
+      smartRuntime: GithubSmartDownloadRuntime(
+        environment: _FixedEnvironment(forceDirect: false),
+      ),
+    );
+    addTearDown(client.close);
+    final result = client.send(
+      http.AbortableRequest(
+        'GET',
+        Uri.parse('https://raw.githubusercontent.com/owner/repo/main/file.lua'),
+        abortTrigger: abort.future,
+      ),
+    );
+    final rejected = expectLater(
+      result,
+      throwsA(isA<http.RequestAbortedException>()),
+    );
+    await allStarted.future;
+    abort.complete();
+    await rejected;
+    expect(requests, expectedProbes);
+  });
 
   test(
     'explicit direct skips smart probes and keeps the original URL',
@@ -579,44 +797,7 @@ void main() {
   );
 
   test(
-    'smart download cancellation aborts probing without trying another node',
-    () async {
-      final abort = Completer<void>();
-      final started = Completer<void>();
-      var requests = 0;
-      final client = NetworkHttpClient(
-        settings: settings,
-        inner: _InspectClient((request) async {
-          requests++;
-          await request.finalize().drain<void>();
-          started.complete();
-          await (request as http.Abortable).abortTrigger;
-          throw http.RequestAbortedException(request.url);
-        }),
-      );
-      addTearDown(client.close);
-      final result = client.send(
-        http.AbortableRequest(
-          'GET',
-          Uri.parse(
-            'https://raw.githubusercontent.com/owner/repo/main/file.lua',
-          ),
-          abortTrigger: abort.future,
-        ),
-      );
-      final rejected = expectLater(
-        result,
-        throwsA(isA<http.RequestAbortedException>()),
-      );
-      await started.future;
-      abort.complete();
-      await rejected;
-      expect(requests, 1);
-    },
-  );
-
-  test(
-    'streamed download probes once regardless of the number of chunks',
+    'streamed download reuses the best source without probing again',
     () async {
       var probes = 0;
       var downloads = 0;
@@ -641,6 +822,9 @@ void main() {
             200,
           );
         }),
+        smartRuntime: GithubSmartDownloadRuntime(
+          environment: _FixedEnvironment(forceDirect: false),
+        ),
       );
       addTearDown(client.close);
       final manager = DownloadManager(client);
@@ -648,10 +832,10 @@ void main() {
         'https://raw.githubusercontent.com/owner/repo/main/file.lua',
       );
       expect(await manager.bytes(url), [1, 2, 3, 4, 5]);
-      expect(probes, 1);
+      expect(probes, NetworkPreferences.mirrorHosts.length);
       expect(downloads, 1);
       expect(await manager.bytes(url), [1, 2, 3, 4, 5]);
-      expect(probes, 2);
+      expect(probes, NetworkPreferences.mirrorHosts.length);
       expect(downloads, 2);
     },
   );
@@ -735,4 +919,20 @@ class _InspectClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) =>
       handle(request);
+}
+
+class _FixedEnvironment implements GithubDownloadEnvironment {
+  _FixedEnvironment({required this.forceDirect});
+
+  final bool forceDirect;
+  int checks = 0;
+
+  @override
+  Future<bool> shouldForceDirect(
+    http.Client client, {
+    Future<void>? cancelled,
+  }) async {
+    checks++;
+    return forceDirect;
+  }
 }

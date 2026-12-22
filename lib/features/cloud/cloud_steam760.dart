@@ -152,6 +152,20 @@ extension CloudSteam760 on CloudService {
     }
   }
 
+  Future<String> _ensureSteam760ProviderInit() async {
+    final init = File(p.join(configDirectory, 'host-provider.json'));
+    final initBytes = utf8.encode(
+      jsonEncode({'steam_path': settings.steamPath}),
+    );
+    if (!await init.exists() ||
+        !listEquals(await init.readAsBytes(), initBytes)) {
+      await coordinator.run([
+        ResourceAccess.write(_providerInitScope),
+      ], () => atomicWrite(init, initBytes));
+    }
+    return init.path;
+  }
+
   Future<Map<String, dynamic>> runSteam760(
     Map<String, dynamic> request, {
     TaskContext? context,
@@ -198,7 +212,101 @@ extension CloudSteam760 on CloudService {
   Future<List<Cloud760File>> listSteam760({TaskContext? context}) async =>
       (await readSteam760Inventory(context: context)).files;
 
+  Map<String, dynamic> _parseProviderSteam760Quota(Map<String, dynamic> value) {
+    final capabilities = CloudProviderCapabilities.fromJson(value);
+    if (capabilities.provider != 'steam760' ||
+        !capabilities.fileLayout ||
+        !capabilities.requiresSteamSession) {
+      throw const FormatException('Invalid Steam 760 provider quota');
+    }
+    final identity = value['identity'];
+    final account = identity is String ? int.tryParse(identity) : null;
+    if (identity is! String ||
+        !RegExp(r'^[1-9][0-9]*$').hasMatch(identity) ||
+        account == null ||
+        account > 0xffffffff) {
+      throw const FormatException('Invalid Steam 760 quota identity');
+    }
+    int number(String key, {bool positive = false}) {
+      final current = value[key];
+      if (current is! int || current < 0 || (positive && current == 0)) {
+        throw const FormatException('Invalid Steam 760 quota value');
+      }
+      return current;
+    }
+
+    final usedBytes = number('used_bytes');
+    final usedFiles = number('used_files');
+    final maxBytes = number('max_bytes', positive: true);
+    final maxFiles = number('max_files');
+    final accountEnabled = value['account_enabled'];
+    final appEnabled = value['app_enabled'];
+    if ((accountEnabled != null && accountEnabled is! bool) ||
+        (appEnabled != null && appEnabled is! bool) ||
+        ((accountEnabled == null) != (appEnabled == null))) {
+      throw const FormatException('Invalid Steam 760 quota state');
+    }
+    return {
+      'account_id': identity,
+      'total_bytes': maxBytes,
+      'available_bytes': usedBytes >= maxBytes ? 0 : maxBytes - usedBytes,
+      'used_bytes': usedBytes,
+      'used_files': usedFiles,
+      'max_bytes': maxBytes,
+      'max_files': maxFiles,
+      if (accountEnabled is bool && appEnabled is bool) ...{
+        'account_enabled': accountEnabled,
+        'app_enabled': appEnabled,
+      },
+    };
+  }
+
+  Future<Map<String, dynamic>?> _providerSteam760Quota({
+    TaskContext? context,
+  }) async {
+    try {
+      await refreshPluginCapabilities();
+      if (_cloudClosed) throw const TaskCancelled();
+      if (!supportsSteam760) return null;
+      final plugin = await inspectPlugin();
+      if (!plugin.installed) return null;
+      final initPath = await _ensureSteam760ProviderInit();
+      context?.checkCancelled();
+      final result = await _coordinate(
+        [
+          ResourceAccess.read(_pluginScope),
+          ResourceAccess.read(_providerInitScope),
+          ResourceAccess.read(ResourceScope.file(plugin.path)),
+        ],
+        () async {
+          if (_cloudClosed) throw const TaskCancelled();
+          return _worker.providerQuota(
+            library: plugin.path,
+            provider: 'steam760',
+            initPath: initPath,
+            requiresSteamSession: true,
+            context: context,
+          );
+        },
+      );
+      context?.checkCancelled();
+      return _parseProviderSteam760Quota(result);
+    } on TaskCancelled {
+      rethrow;
+    } catch (_) {
+      if (_cloudClosed) throw const TaskCancelled();
+      return null;
+    }
+  }
+
   Future<Map<String, dynamic>> quotaSteam760({TaskContext? context}) async {
+    if (_cloudClosed) throw const TaskCancelled();
+    await _requireSteam760Running();
+    context?.report(_l10n.cloud760Connecting);
+    final providerQuota = await _providerSteam760Quota(context: context);
+    if (providerQuota != null) return providerQuota;
+    if (_cloudClosed) throw const TaskCancelled();
+    context?.checkCancelled();
     final result = await runSteam760({'operation': 'quota'}, context: context);
     final value = result['quota'];
     if (value is! Map ||

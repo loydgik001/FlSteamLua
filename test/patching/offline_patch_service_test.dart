@@ -92,8 +92,7 @@ void main() {
           jsonEncode(releaseData),
           200,
           headers: {
-            'link':
-                '<https://api.github.com/repos/test/test/releases?page=3>; rel="next"',
+            'link': '<https://api.github.com/repos/test/test/releases?page=3>; rel="next"',
           },
         );
       }
@@ -127,19 +126,35 @@ void main() {
     if (await temporary.exists()) await temporary.delete(recursive: true);
   });
 
-  test('unpack preferences persist independently without touching game files', () async {
-    expect((await service.loadSteamlessOptions()).toJson(), const SteamlessOptions().toJson());
-    const selected = SteamlessOptions(keepBind: false, keepStub: true, realign: true);
-    await service.saveSteamlessOptions(selected);
-    final reopened = OfflinePatchService(paths: paths, settings: service.settings);
-    try {
-      expect((await reopened.loadSteamlessOptions()).toJson(), selected.toJson());
-      expect(await game.list().isEmpty, isTrue);
-      expect(processCalls, 0);
-    } finally {
-      reopened.close();
-    }
-  });
+  test(
+    'unpack preferences persist independently without touching game files',
+    () async {
+      expect(
+        (await service.loadSteamlessOptions()).toJson(),
+        const SteamlessOptions().toJson(),
+      );
+      const selected = SteamlessOptions(
+        keepBind: false,
+        keepStub: true,
+        realign: true,
+      );
+      await service.saveSteamlessOptions(selected);
+      final reopened = OfflinePatchService(
+        paths: paths,
+        settings: service.settings,
+      );
+      try {
+        expect(
+          (await reopened.loadSteamlessOptions()).toJson(),
+          selected.toJson(),
+        );
+        expect(await game.list().isEmpty, isTrue);
+        expect(processCalls, 0);
+      } finally {
+        reopened.close();
+      }
+    },
+  );
 
   test(
     'release history uses the official repository for each independent tool',
@@ -162,14 +177,12 @@ void main() {
               },
             {
               'name': 'emu-linux-release.7z',
-              'browser_download_url':
-                  'https://github.com/Detanup01/gbe_fork/releases/download/v1/emu-linux-release.7z',
+              'browser_download_url': 'https://github.com/Detanup01/gbe_fork/releases/download/v1/emu-linux-release.7z',
               'size': 1,
             },
             {
               'name': 'emu-win-debug.7z',
-              'browser_download_url':
-                  'https://github.com/Detanup01/gbe_fork/releases/download/v1/emu-win-debug.7z',
+              'browser_download_url': 'https://github.com/Detanup01/gbe_fork/releases/download/v1/emu-win-debug.7z',
               'size': 1,
             },
           ],
@@ -207,53 +220,49 @@ void main() {
     },
   );
 
-  test(
-    'cache installs selected versions directly and keeps tool downloads independent',
-    () async {
-      await install('v1');
-      expect((await service.inspect())!.executable, isNull);
-      expect(
-        await File(
-          p.join(service.goldbergTemplateDirectory, 'configs.user.EXAMPLE.ini'),
-        ).exists(),
-        isTrue,
-      );
+  test('cache installs selected versions directly and keeps tool downloads independent', () async {
+    await install('v1');
+    expect((await service.inspect())!.executable, isNull);
+    expect(
       await File(
-        p.join(service.installDirectory, 'obsolete.txt'),
-      ).writeAsString('old');
-      await install('v2');
-      expect((await service.inspect())!.version, 'v2');
-      expect(
-        await File(p.join(service.installDirectory, 'obsolete.txt')).exists(),
-        isFalse,
-      );
-      final steamless = release(
-        '3.1',
-        tool: OfflinePatchTool.steamless,
-        payload: {
-          'Steamless.CLI.exe': _pe(x64: false),
-          'Steamless.Unpacker.dll': [1, 2, 3],
-        },
-      );
-      await service.install(
-        steamless,
-        steamless.assets.single,
-        tool: OfflinePatchTool.steamless,
-      );
-      expect(
-        (await service.inspect(tool: OfflinePatchTool.steamless))!.executable,
-        endsWith('Steamless.CLI.exe'),
-      );
-      expect((await service.inspect())!.version, 'v2');
-      expect(
-        await Directory(service.dataDirectory)
-            .list(recursive: true)
-            .where((entity) => entity.path.endsWith('.bak'))
-            .isEmpty,
-        isTrue,
-      );
-    },
-  );
+        p.join(service.goldbergTemplateDirectory, 'configs.user.EXAMPLE.ini'),
+      ).exists(),
+      isTrue,
+    );
+    await File(p.join(service.installDirectory, 'obsolete.txt'))
+        .writeAsString('old');
+    await install('v2');
+    expect((await service.inspect())!.version, 'v2');
+    expect(
+      await File(p.join(service.installDirectory, 'obsolete.txt')).exists(),
+      isFalse,
+    );
+    final steamless = release(
+      '3.1',
+      tool: OfflinePatchTool.steamless,
+      payload: {
+        'Steamless.CLI.exe': _pe(x64: false),
+        'Steamless.Unpacker.dll': [1, 2, 3],
+      },
+    );
+    await service.install(
+      steamless,
+      steamless.assets.single,
+      tool: OfflinePatchTool.steamless,
+    );
+    expect(
+      (await service.inspect(tool: OfflinePatchTool.steamless))!.executable,
+      endsWith('Steamless.CLI.exe'),
+    );
+    expect((await service.inspect())!.version, 'v2');
+    expect(
+      await Directory(service.dataDirectory)
+          .list(recursive: true)
+          .where((entity) => entity.path.endsWith('.bak'))
+          .isEmpty,
+      isTrue,
+    );
+  });
 
   test('invalid release payload cannot replace an installed cache', () async {
     await install('v1');
@@ -269,311 +278,329 @@ void main() {
     expect(service.busy, isFalse);
   });
 
-  test(
-    'native deployment recursively uses PE architecture and original DLL interfaces',
-    () async {
-      await install('v1');
-      final original32 = _pe(
-        x64: false,
-        marker: 'SteamClient020\x00SteamFriends017\x00SteamClient020\x00',
+  test('native deployment recursively uses PE architecture and original DLL interfaces', () async {
+    await install('v1');
+    final original32 = _pe(
+      x64: false,
+      marker: 'SteamClient020\x00SteamFriends017\x00SteamClient020\x00',
+    );
+    final original64 = _pe(
+      x64: true,
+      marker: 'STEAMAPPS_INTERFACE_VERSION008\x00STEAMCONTROLLER_INTERFACE_VERSION\x00',
+    );
+    final first = await gameFile('steam_api.dll', original32);
+    // Deliberately misleading filename: the PE header is authoritative.
+    final nested = await gameFile(
+      p.join('Plugins', 'steam_api.dll'),
+      original64,
+    );
+    final settingsLocations = [
+      p.join('steam_settings'),
+      p.join('Plugins', 'steam_settings'),
+    ];
+    for (final location in settingsLocations) {
+      await gameFile(
+        p.join(location, 'configs.main.ini'),
+        utf8.encode(
+          '# Preserve advanced settings.\n[main::connectivity]\ndisable_networking=0\n'
+          '[main::stats]\nallow_unknown_stats=1\n',
+        ),
       );
-      final original64 = _pe(
-        x64: true,
-        marker:
-            'STEAMAPPS_INTERFACE_VERSION008\x00STEAMCONTROLLER_INTERFACE_VERSION\x00',
+      await gameFile(
+        p.join(location, 'configs.overlay.ini'),
+        utf8.encode(
+          '# Preserve overlay settings.\n[overlay::general]\n'
+          'enable_experimental_overlay=1\nhook_delay_sec=4\n',
+        ),
       );
-      final first = await gameFile('steam_api.dll', original32);
-      // Deliberately misleading filename: the PE header is authoritative.
-      final nested = await gameFile(
-        p.join('Plugins', 'steam_api.dll'),
-        original64,
-      );
-      final settingsLocations = [
-        p.join('steam_settings'),
-        p.join('Plugins', 'steam_settings'),
-      ];
+    }
+    Future<void> checkBuildPreset({required bool singlePlayer}) async {
       for (final location in settingsLocations) {
-        await gameFile(
-          p.join(location, 'configs.main.ini'),
-          utf8.encode(
-            '# Preserve advanced settings.\n[main::connectivity]\ndisable_networking=0\n'
-            '[main::stats]\nallow_unknown_stats=1\n',
-          ),
+        final main = await File(p.join(game.path, location, 'configs.main.ini'))
+            .readAsString();
+        final overlay = await File(
+          p.join(game.path, location, 'configs.overlay.ini'),
+        ).readAsString();
+        expect(
+          readPatchIniEntries(main)
+              .singleWhere(
+                (entry) =>
+                    entry.section == 'main::connectivity' &&
+                    entry.key == 'disable_networking',
+              )
+              .value,
+          singlePlayer ? '1' : '0',
         );
-        await gameFile(
-          p.join(location, 'configs.overlay.ini'),
-          utf8.encode(
-            '# Preserve overlay settings.\n[overlay::general]\n'
-            'enable_experimental_overlay=1\nhook_delay_sec=4\n',
-          ),
+        expect(
+          readPatchIniEntries(overlay)
+              .singleWhere(
+                (entry) =>
+                    entry.section == 'overlay::general' &&
+                    entry.key == 'enable_experimental_overlay',
+              )
+              .value,
+          singlePlayer ? '0' : '1',
         );
+        expect(main, contains('# Preserve advanced settings.'));
+        expect(main, contains('allow_unknown_stats=1'));
+        expect(overlay, contains('# Preserve overlay settings.'));
+        expect(overlay, contains('hook_delay_sec=4'));
       }
-      Future<void> checkBuildPreset({required bool singlePlayer}) async {
-        for (final location in settingsLocations) {
-          final main = await File(
-            p.join(game.path, location, 'configs.main.ini'),
-          ).readAsString();
-          final overlay = await File(
-            p.join(game.path, location, 'configs.overlay.ini'),
-          ).readAsString();
-          expect(
-            readPatchIniEntries(main)
-                .singleWhere(
-                  (entry) =>
-                      entry.section == 'main::connectivity' &&
-                      entry.key == 'disable_networking',
-                )
-                .value,
-            singlePlayer ? '1' : '0',
-          );
-          expect(
-            readPatchIniEntries(overlay)
-                .singleWhere(
-                  (entry) =>
-                      entry.section == 'overlay::general' &&
-                      entry.key == 'enable_experimental_overlay',
-                )
-                .value,
-            singlePlayer ? '0' : '1',
-          );
-          expect(main, contains('# Preserve advanced settings.'));
-          expect(main, contains('allow_unknown_stats=1'));
-          expect(overlay, contains('# Preserve overlay settings.'));
-          expect(overlay, contains('hook_delay_sec=4'));
-        }
-      }
+    }
 
-      final exe = await gameFile('Game.exe', _pe(x64: true));
-      final config = OfflinePatchConfig(
-        language: 'schinese',
-        accountName: '玩家',
-        useSteamSavePath: true,
-        steamSavePath: r'D:\Steam\userdata\123',
-      );
-      await service.deploy(
-        game.path,
-        config,
-        appId: '728880',
-        executable: exe.path,
-      );
-      await checkBuildPreset(singlePlayer: true);
-      expect(await first.readAsBytes(), _pe(x64: false, marker: 'regular-v1'));
-      expect(await nested.readAsBytes(), _pe(x64: true, marker: 'regular-v1'));
-      expect(await File('${first.path}.bak').readAsBytes(), original32);
-      expect(await File('${nested.path}.bak').readAsBytes(), original64);
-      expect(
-        await File(
-          p.join(game.path, 'steam_settings', 'steam_interfaces.txt'),
-        ).readAsLines(),
-        ['SteamClient020', 'SteamFriends017'],
-      );
-      expect(
-        await File(
-          p.join(
-            game.path,
-            'Plugins',
-            'steam_settings',
-            'steam_interfaces.txt',
-          ),
-        ).readAsLines(),
-        ['STEAMAPPS_INTERFACE_VERSION008', 'STEAMCONTROLLER_INTERFACE_VERSION'],
-      );
-      final user = readPatchIniEntries(
-        await File(
-          p.join(game.path, 'steam_settings', 'configs.user.ini'),
-        ).readAsString(),
-      );
-      expect(
-        user.singleWhere((entry) => entry.key == 'language').value,
-        'schinese',
-      );
-      expect(
-        user.singleWhere((entry) => entry.key == 'local_save_path').value,
-        config.steamSavePath,
-      );
-      expect(
-        await File(
-          p.join(game.path, 'steam_settings', 'supported_languages.txt'),
-        ).readAsString(),
-        'schinese\n',
-      );
-      expect(await exe.readAsBytes(), _pe(x64: true));
-      expect(await File('${exe.path}.bak').exists(), isFalse);
-      expect(processCalls, 0);
-      final state = (await service.inspectGame(game.path))!;
-      expect(state.build, OfflinePatchBuild.regular);
-      expect(
-        state.settingsLocations,
-        containsAll([
-          p.join(game.path, 'steam_settings'),
-          p.join(game.path, 'Plugins', 'steam_settings'),
-        ]),
-      );
-      await install('v2');
-      await service.deploy(
-        game.path,
-        config..build = OfflinePatchBuild.experimental,
-        appId: '728880',
-        executable: exe.path,
-      );
-      await checkBuildPreset(singlePlayer: false);
-      expect(
-        await first.readAsBytes(),
-        _pe(x64: false, marker: 'experimental-v2'),
-      );
-      expect(await File('${first.path}.bak').readAsBytes(), original32);
-      expect(
-        await File(
-          p.join(game.path, 'steam_settings', 'steam_interfaces.txt'),
-        ).readAsLines(),
-        ['SteamClient020', 'SteamFriends017'],
-      );
-      expect((await service.inspectGame(game.path))!.version, 'v2');
-      await service.deploy(
-        game.path,
-        config..build = OfflinePatchBuild.regular,
-        appId: '728880',
-        executable: exe.path,
-      );
-      await checkBuildPreset(singlePlayer: true);
-    },
-  );
+    final exe = await gameFile('Game.exe', _pe(x64: true));
+    final config = OfflinePatchConfig(
+      language: 'schinese',
+      accountName: '玩家',
+      useSteamSavePath: true,
+      steamSavePath: r'D:\Steam\userdata\123',
+    );
+    await service.deploy(
+      game.path,
+      config,
+      appId: '728880',
+      executable: exe.path,
+    );
+    await checkBuildPreset(singlePlayer: true);
+    expect(await first.readAsBytes(), _pe(x64: false, marker: 'regular-v1'));
+    expect(await nested.readAsBytes(), _pe(x64: true, marker: 'regular-v1'));
+    expect(await File('${first.path}.bak').readAsBytes(), original32);
+    expect(await File('${nested.path}.bak').readAsBytes(), original64);
+    expect(
+      await File(p.join(game.path, 'steam_settings', 'steam_interfaces.txt'))
+          .readAsLines(),
+      ['SteamClient020', 'SteamFriends017'],
+    );
+    expect(
+      await File(
+        p.join(game.path, 'Plugins', 'steam_settings', 'steam_interfaces.txt'),
+      ).readAsLines(),
+      ['STEAMAPPS_INTERFACE_VERSION008', 'STEAMCONTROLLER_INTERFACE_VERSION'],
+    );
+    final user = readPatchIniEntries(
+      await File(p.join(game.path, 'steam_settings', 'configs.user.ini'))
+          .readAsString(),
+    );
+    expect(
+      user.singleWhere((entry) => entry.key == 'language').value,
+      'schinese',
+    );
+    expect(
+      user.singleWhere((entry) => entry.key == 'local_save_path').value,
+      config.steamSavePath,
+    );
+    expect(
+      await File(p.join(game.path, 'steam_settings', 'supported_languages.txt'))
+          .readAsString(),
+      'schinese\n',
+    );
+    expect(await exe.readAsBytes(), _pe(x64: true));
+    expect(await File('${exe.path}.bak').exists(), isFalse);
+    expect(processCalls, 0);
+    final state = (await service.inspectGame(game.path))!;
+    expect(state.build, OfflinePatchBuild.regular);
+    expect(state.settingsLocations, [
+      p.join(game.path, 'steam_settings'),
+      p.join(game.path, 'Plugins', 'steam_settings'),
+    ]);
+    await install('v2');
+    await service.deploy(
+      game.path,
+      config..build = OfflinePatchBuild.experimental,
+      appId: '728880',
+      executable: exe.path,
+    );
+    await checkBuildPreset(singlePlayer: false);
+    expect(
+      await first.readAsBytes(),
+      _pe(x64: false, marker: 'experimental-v2'),
+    );
+    expect(await File('${first.path}.bak').readAsBytes(), original32);
+    expect(
+      await File(p.join(game.path, 'steam_settings', 'steam_interfaces.txt'))
+          .readAsLines(),
+      ['SteamClient020', 'SteamFriends017'],
+    );
+    expect((await service.inspectGame(game.path))!.version, 'v2');
+    await service.deploy(
+      game.path,
+      config..build = OfflinePatchBuild.regular,
+      appId: '728880',
+      executable: exe.path,
+    );
+    await checkBuildPreset(singlePlayer: true);
+  });
 
-  test(
-    'steamclient installs a real architecture-matched loader and preserves the original API',
-    () async {
-      await install('v1');
-      final original = _pe(x64: true, marker: 'SteamClient020');
-      final api = await gameFile(p.join('bin', 'steam_api64.dll'), original);
-      final exe = await gameFile(p.join('bin', 'Game.exe'), _pe(x64: false));
-      await service.deploy(
-        game.path,
-        OfflinePatchConfig(),
-        appId: '123',
-        executable: exe.path,
-      );
-      final config = OfflinePatchConfig(build: OfflinePatchBuild.steamClient);
-      await service.deploy(
-        game.path,
-        config,
-        appId: '123',
-        executable: exe.path,
-      );
-      expect(await api.readAsBytes(), original);
-      expect(
-        await File(p.join(game.path, 'steamclient_loader.exe')).readAsBytes(),
-        _pe(x64: false, marker: 'loader-v1'),
-      );
-      final ini = readPatchIniEntries(
-        await File(p.join(game.path, 'ColdClientLoader.ini')).readAsString(),
-      );
-      String value(String section, String key) => ini
-          .singleWhere((entry) => entry.section == section && entry.key == key)
-          .value;
-      expect(value('SteamClient', 'Exe'), p.join('bin', 'Game.exe'));
-      expect(value('SteamClient', 'AppId'), '123');
-      expect(value('SteamClient', 'SteamClient64Dll'), 'steamclient64.dll');
-      expect(value('Injection', 'ForceInjectSteamClient'), '1');
-      expect(value('Injection', 'DllsToInjectFolder'), isEmpty);
-      expect(value('Persistence', 'Mode'), '0');
-      expect(
-        (await service.inspectGame(game.path))!.launcherPath,
-        p.join(game.path, 'steamclient_loader.exe'),
-      );
-      expect(processCalls, 0);
-      await service.deploy(
-        game.path,
-        config..build = OfflinePatchBuild.regular,
-        appId: '123',
-        executable: exe.path,
-      );
-      expect(
-        await File(p.join(game.path, 'steamclient_loader.exe')).exists(),
-        isFalse,
-      );
-      expect(
-        await File(p.join(game.path, 'ColdClientLoader.ini')).exists(),
-        isFalse,
-      );
-      await service.restore(game.path);
-      expect(await api.readAsBytes(), original);
-      expect(await File('${api.path}.bak').exists(), isFalse);
-      expect(await service.hasBackup(game.path), isFalse);
-    },
-  );
+  test('nested Steam API DLLs receive settings only beside each DLL', () async {
+    await install('v1');
+    final first = await gameFile(
+      p.join('Alpha', 'steam_api.dll'),
+      _pe(x64: false, marker: 'alpha'),
+    );
+    final second = await gameFile(
+      p.join('Beta', 'Plugins', 'steam_api64.dll'),
+      _pe(x64: true, marker: 'beta'),
+    );
 
-  test(
-    'external DLL replacement invalidates deployment status while preserving restore',
-    () async {
-      await install('v1');
-      final original = _pe(x64: true, marker: 'SteamClient020');
-      final api = await gameFile('steam_api64.dll', original);
-      await service.deploy(game.path, OfflinePatchConfig(), appId: '123');
-      expect(await service.inspectGame(game.path), isNotNull);
-      await api.writeAsBytes(original);
-      expect(await service.inspectGame(game.path), isNull);
-      expect(await service.hasBackup(game.path), isTrue);
-      await service.restore(game.path);
-      expect(await api.readAsBytes(), original);
-    },
-  );
+    await service.deploy(game.path, OfflinePatchConfig(), appId: '728880');
 
-  test(
-    'restore touches only tracked files and preserves saves and unrelated backups',
-    () async {
-      await install('v1');
-      final api = await gameFile('steam_api64.dll', _pe(x64: true));
-      final existing = await gameFile(
-        p.join('steam_settings', 'configs.user.ini'),
-        utf8.encode('[custom]\nvalue=keep\n'),
-      );
-      final save = await gameFile(
-        p.join('steam_settings', 'saves', 'slot.bin'),
-        [7, 8],
-      );
-      final unrelated = await gameFile('other.txt.bak', [9]);
-      await service.deploy(game.path, OfflinePatchConfig(), appId: '123');
-      final newUserFile = await gameFile(
-        p.join('steam_settings', 'manual.json'),
-        [5],
-      );
-      await service.restore(game.path);
-      expect(await api.readAsBytes(), _pe(x64: true));
-      expect(await existing.readAsString(), '[custom]\nvalue=keep\n');
-      expect(await save.readAsBytes(), [7, 8]);
-      expect(await unrelated.readAsBytes(), [9]);
-      expect(await newUserFile.readAsBytes(), [5]);
+    final state = (await service.inspectGame(game.path))!;
+    final locations = [
+      p.join(game.path, 'Alpha', 'steam_settings'),
+      p.join(game.path, 'Beta', 'Plugins', 'steam_settings'),
+    ];
+    expect(state.settingsLocations, locations);
+    for (final location in locations) {
       expect(
-        await File(
-          p.join(game.path, 'steam_settings', 'configs.app.ini'),
-        ).exists(),
-        isFalse,
+        await File(p.join(location, 'steam_appid.txt'))
+            .readAsString(encoding: utf8),
+        '728880',
       );
       expect(
-        await File(
-          p.join(game.path, OfflinePatchBackupStore.manifestName),
-        ).exists(),
-        isFalse,
+        await File(p.join(location, 'configs.overlay.ini'))
+            .readAsString(encoding: utf8),
+        contains('enable_experimental_overlay=0'),
       );
-    },
-  );
+    }
+    expect(
+      await Directory(p.join(game.path, 'steam_settings')).exists(),
+      isFalse,
+    );
+    expect(
+      await File(p.join(game.path, 'steam_appid.txt')).readAsString(),
+      '728880',
+    );
+    expect(await File('${first.path}.bak').exists(), isTrue);
+    expect(await File('${second.path}.bak').exists(), isTrue);
+  });
 
-  test(
-    'existing API and same-directory executable .bak files restore without a manifest',
-    () async {
-      final api = await gameFile(p.join('bin', 'steam_api.dll'), [99]);
-      await gameFile(p.join('bin', 'steam_api.dll.bak'), [1, 2]);
-      final exe = await gameFile(p.join('bin', 'Game.exe'), [88]);
-      await gameFile(p.join('bin', 'Game.exe.bak'), [3, 4]);
-      final unrelated = await gameFile(p.join('data', 'other.exe.bak'), [7]);
-      expect(await service.hasBackup(game.path), isTrue);
-      await service.restore(game.path);
-      expect(await api.readAsBytes(), [1, 2]);
-      expect(await exe.readAsBytes(), [3, 4]);
-      expect(await unrelated.readAsBytes(), [7]);
-      expect(await service.hasBackup(game.path), isFalse);
-    },
-  );
+  test('steamclient installs a real architecture-matched loader and preserves the original API', () async {
+    await install('v1');
+    final original = _pe(x64: true, marker: 'SteamClient020');
+    final api = await gameFile(p.join('bin', 'steam_api64.dll'), original);
+    final exe = await gameFile(p.join('bin', 'Game.exe'), _pe(x64: false));
+    await service.deploy(
+      game.path,
+      OfflinePatchConfig(),
+      appId: '123',
+      executable: exe.path,
+    );
+    final config = OfflinePatchConfig(build: OfflinePatchBuild.steamClient);
+    await service.deploy(game.path, config, appId: '123', executable: exe.path);
+    expect(await api.readAsBytes(), original);
+    expect(
+      await File(p.join(game.path, 'steamclient_loader.exe')).readAsBytes(),
+      _pe(x64: false, marker: 'loader-v1'),
+    );
+    final ini = readPatchIniEntries(
+      await File(p.join(game.path, 'ColdClientLoader.ini')).readAsString(),
+    );
+    String value(String section, String key) => ini
+        .singleWhere((entry) => entry.section == section && entry.key == key)
+        .value;
+    expect(value('SteamClient', 'Exe'), p.join('bin', 'Game.exe'));
+    expect(value('SteamClient', 'AppId'), '123');
+    expect(value('SteamClient', 'SteamClient64Dll'), 'steamclient64.dll');
+    expect(value('Injection', 'ForceInjectSteamClient'), '1');
+    expect(value('Injection', 'DllsToInjectFolder'), isEmpty);
+    expect(value('Persistence', 'Mode'), '0');
+    expect(
+      (await service.inspectGame(game.path))!.launcherPath,
+      p.join(game.path, 'steamclient_loader.exe'),
+    );
+    expect(processCalls, 0);
+    await service.deploy(
+      game.path,
+      config..build = OfflinePatchBuild.regular,
+      appId: '123',
+      executable: exe.path,
+    );
+    expect(
+      await File(p.join(game.path, 'steamclient_loader.exe')).exists(),
+      isFalse,
+    );
+    expect(
+      await File(p.join(game.path, 'ColdClientLoader.ini')).exists(),
+      isFalse,
+    );
+    expect(
+      await File(p.join(game.path, 'steam_settings', 'configs.overlay.ini'))
+          .exists(),
+      isFalse,
+    );
+    expect(
+      await File(
+        p.join(game.path, 'bin', 'steam_settings', 'configs.overlay.ini'),
+      ).exists(),
+      isTrue,
+    );
+    await service.restore(game.path);
+    expect(await api.readAsBytes(), original);
+    expect(await File('${api.path}.bak').exists(), isFalse);
+    expect(await service.hasBackup(game.path), isFalse);
+  });
+
+  test('external DLL replacement invalidates deployment status while preserving restore', () async {
+    await install('v1');
+    final original = _pe(x64: true, marker: 'SteamClient020');
+    final api = await gameFile('steam_api64.dll', original);
+    await service.deploy(game.path, OfflinePatchConfig(), appId: '123');
+    expect(await service.inspectGame(game.path), isNotNull);
+    await api.writeAsBytes(original);
+    expect(await service.inspectGame(game.path), isNull);
+    expect(await service.hasBackup(game.path), isTrue);
+    await service.restore(game.path);
+    expect(await api.readAsBytes(), original);
+  });
+
+  test('restore touches only tracked files and preserves saves and unrelated backups', () async {
+    await install('v1');
+    final api = await gameFile('steam_api64.dll', _pe(x64: true));
+    final existing = await gameFile(
+      p.join('steam_settings', 'configs.user.ini'),
+      utf8.encode('[custom]\nvalue=keep\n'),
+    );
+    final save = await gameFile(p.join('steam_settings', 'saves', 'slot.bin'), [
+      7,
+      8,
+    ]);
+    final unrelated = await gameFile('other.txt.bak', [9]);
+    await service.deploy(game.path, OfflinePatchConfig(), appId: '123');
+    final newUserFile = await gameFile(
+      p.join('steam_settings', 'manual.json'),
+      [5],
+    );
+    await service.restore(game.path);
+    expect(await api.readAsBytes(), _pe(x64: true));
+    expect(await existing.readAsString(), '[custom]\nvalue=keep\n');
+    expect(await save.readAsBytes(), [7, 8]);
+    expect(await unrelated.readAsBytes(), [9]);
+    expect(await newUserFile.readAsBytes(), [5]);
+    expect(
+      await File(p.join(game.path, 'steam_settings', 'configs.app.ini'))
+          .exists(),
+      isFalse,
+    );
+    expect(
+      await File(p.join(game.path, OfflinePatchBackupStore.manifestName))
+          .exists(),
+      isFalse,
+    );
+  });
+
+  test('existing API and same-directory executable .bak files restore without a manifest', () async {
+    final api = await gameFile(p.join('bin', 'steam_api.dll'), [99]);
+    await gameFile(p.join('bin', 'steam_api.dll.bak'), [1, 2]);
+    final exe = await gameFile(p.join('bin', 'Game.exe'), [88]);
+    await gameFile(p.join('bin', 'Game.exe.bak'), [3, 4]);
+    final unrelated = await gameFile(p.join('data', 'other.exe.bak'), [7]);
+    expect(await service.hasBackup(game.path), isTrue);
+    await service.restore(game.path);
+    expect(await api.readAsBytes(), [1, 2]);
+    expect(await exe.readAsBytes(), [3, 4]);
+    expect(await unrelated.readAsBytes(), [7]);
+    expect(await service.hasBackup(game.path), isFalse);
+  });
 
   test(
     'failed transactions roll back this operation and retain an older .bak',
@@ -626,39 +653,36 @@ void main() {
     },
   );
 
-  test(
-    'deployment rejects invalid PE and missing executable before modifying the game',
-    () async {
-      await install('v1');
-      final file = await gameFile('steam_api.dll', [1, 2]);
-      await expectLater(
-        service.deploy(game.path, OfflinePatchConfig(), appId: '123'),
-        throwsA(
-          isA<OfflinePatchException>().having(
-            (error) => error.code,
-            'code',
-            'invalidPe',
-          ),
+  test('deployment rejects invalid PE and missing executable before modifying the game', () async {
+    await install('v1');
+    final file = await gameFile('steam_api.dll', [1, 2]);
+    await expectLater(
+      service.deploy(game.path, OfflinePatchConfig(), appId: '123'),
+      throwsA(
+        isA<OfflinePatchException>().having(
+          (error) => error.code,
+          'code',
+          'invalidPe',
         ),
-      );
-      expect(await File('${file.path}.bak').exists(), isFalse);
-      await expectLater(
-        service.deploy(
-          game.path,
-          OfflinePatchConfig(build: OfflinePatchBuild.steamClient),
-          appId: '123',
+      ),
+    );
+    expect(await File('${file.path}.bak').exists(), isFalse);
+    await expectLater(
+      service.deploy(
+        game.path,
+        OfflinePatchConfig(build: OfflinePatchBuild.steamClient),
+        appId: '123',
+      ),
+      throwsA(
+        isA<OfflinePatchException>().having(
+          (error) => error.code,
+          'code',
+          'executableRequired',
         ),
-        throwsA(
-          isA<OfflinePatchException>().having(
-            (error) => error.code,
-            'code',
-            'executableRequired',
-          ),
-        ),
-      );
-      expect(await service.hasBackup(game.path), isFalse);
-    },
-  );
+      ),
+    );
+    expect(await service.hasBackup(game.path), isFalse);
+  });
 
   test(
     'manifest traversal is rejected without changing files outside the game',

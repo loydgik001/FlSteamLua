@@ -89,6 +89,7 @@ void main() {
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
+        builder: (_, child) => flapp.StatusManager(child: child!),
         home: Builder(
           builder: (context) {
             host = context;

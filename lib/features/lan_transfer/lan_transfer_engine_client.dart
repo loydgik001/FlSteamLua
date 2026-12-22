@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
+import 'lan_transfer_models.dart';
+
 class LanTransferEngineEvent {
   const LanTransferEngineEvent(this.name, this.data);
 
@@ -129,7 +131,19 @@ class LanTransferEngineClient implements LanTransferEngineTransport {
       }),
     );
     try {
-      await request('hello', const {}, timeout: const Duration(seconds: 20));
+      final hello = await request(
+        'hello',
+        const {},
+        timeout: const Duration(seconds: 20),
+      );
+      if (hello is! Map ||
+          hello['engineProtocol'] != lanTransferEngineProtocol ||
+          hello['lanProtocol'] != lanTransferProtocol ||
+          hello['implementation'] != 'rust') {
+        throw StateError(
+          'Unsupported LAN transfer engine. Rebuild the Rust transfer engine.',
+        );
+      }
       _lastError = null;
     } catch (_) {
       if (identical(_process, process)) _process = null;
@@ -246,8 +260,12 @@ class LanTransferEngineClient implements LanTransferEngineTransport {
     _process = null;
     _failPending(StateError('LAN transfer engine client is closed'));
     if (process != null) {
-      process.kill();
-      await process.exitCode;
+      try {
+        await process.exitCode.timeout(const Duration(seconds: 5));
+      } on TimeoutException {
+        process.kill();
+        await process.exitCode;
+      }
       await process.stdin.close().catchError((_) {});
     }
     await _stdoutSubscription?.cancel();

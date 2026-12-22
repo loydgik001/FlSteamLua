@@ -30,7 +30,7 @@ Backups bind storage, account, location and target identity, and validate all fi
 
 Installation includes `cloud_sync_worker.exe` and independent `cloud760_tool.exe`, following application → worker → helper. Management requires no CloudRedirect installation and loads no plugin DLL. The helper binds AppID 760 and verifies the signed-in account; Steam must remain running.
 
-Files group by exact `st/<AppID>/` prefixes, with other paths separate. Operations include search, details, shared quota, filtered selection, per-game and full cleanup. Select-all toggles filtered results while retaining selections outside the filter. Deletion binds the account that supplied the inventory and confirms server results and absence in a refreshed list; failed items can be selected again.
+Files group by exact `st/<AppID>/` prefixes, with other paths separate. Operations include search, details, shared quota, filtered selection, per-game and full cleanup. Shared quota uses `provider-quota steam760` when the installed plugin supports it; an unavailable, unsupported or invalid provider result falls back to bundled `cloud760_tool.exe`. Select-all toggles filtered results while retaining selections outside the filter. Deletion binds the account that supplied the inventory and confirms server results and absence in a refreshed list; failed items can be selected again.
 
 CloudRedirect's `steam760` automatic synchronization provider is a separate plugin capability. Path or DLL changes trigger probing. Losing support cancels related plugin work while independent management remains available. An active `steam760` profile does not switch automatically; changing to an incompatible DLL first requires an explicit synchronization target change.
 

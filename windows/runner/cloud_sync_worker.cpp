@@ -273,6 +273,7 @@ bool ProviderSessionCommand(const wchar_t* command) {
   // The selected provider validates its own session requirements. File access
   // through this generic bridge can require Steam to be running.
   return std::wcscmp(command, L"provider-info") == 0 ||
+         std::wcscmp(command, L"provider-quota") == 0 ||
          std::wcscmp(command, L"provider-files") == 0;
 }
 

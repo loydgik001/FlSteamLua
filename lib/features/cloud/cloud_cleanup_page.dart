@@ -223,34 +223,41 @@ class _CloudCleanupPageState extends State<CloudCleanupPage> {
         context: context,
         builder: (sheet) => flapp.SideSheetScaffold(
           title: sheet.l10n.cloudCleanupRestoreBackup,
-          body: ListView(
-            padding: ui.Scrollbar.pageContentPadding(
-              context,
-              top: flapp.SideSheetScaffold.headerHeight + 16,
-              bottom: 24,
-            ),
-            children: [
+          body: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: ui.Scrollbar.pageContentPadding(
+                  context,
+                  top: flapp.SideSheetScaffold.headerHeight + 16,
+                  bottom: backups.isEmpty ? 0 : 24,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    if (backups.isNotEmpty)
+                      ui.generateSection(
+                        items: [
+                          for (final backup in backups)
+                            ui.DecorationListItem(
+                              title: Text('${backup.createdAt.toLocal()}'),
+                              subtitle: Text(
+                                '${backup.files.length} ${sheet.l10n.files} · ${formatStorageBytes(backup.size)}\n${backup.path}',
+                              ),
+                              onPressed: () => Navigator.of(sheet).pop(backup),
+                            ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
               if (backups.isEmpty)
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 260),
+                flapp.RemainingContentSliver(
+                  padding: ui.Scrollbar.pageContentPadding(context, bottom: 24),
                   child: ui.NullStatus(
                     label: sheet.l10n.noBackupsYet,
                     scrollable: false,
                     illustration: flapp.AppIllustration.data,
                   ),
                 ),
-              ui.generateSection(
-                items: [
-                  for (final backup in backups)
-                    ui.DecorationListItem(
-                      title: Text('${backup.createdAt.toLocal()}'),
-                      subtitle: Text(
-                        '${backup.files.length} ${sheet.l10n.files} · ${formatStorageBytes(backup.size)}\n${backup.path}',
-                      ),
-                      onPressed: () => Navigator.of(sheet).pop(backup),
-                    ),
-                ],
-              ),
             ],
           ),
         ),
@@ -415,6 +422,7 @@ class _CloudCleanupPageState extends State<CloudCleanupPage> {
   @override
   Widget build(BuildContext context) {
     final groups = _groups;
+    final showEmpty = groups.isEmpty && !_busy;
     final suspects = _suspects;
     final games = _scan?.items.map((item) => item.appId).toSet().length ?? 0;
     final affected = suspects.map((item) => item.appId).toSet().length;
@@ -450,78 +458,102 @@ class _CloudCleanupPageState extends State<CloudCleanupPage> {
       ],
       body: ui.Scrollbar(
         controller: _scroll,
-        child: ListView(
+        child: CustomScrollView(
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(16, flapp.pageContentTopInset, 16, 24),
-          children: [
-            if (_scan != null)
-              ui.generateSection(
-                items: [
-                  ui.DecorationListItem(
-                    title: Text(
-                      context.l10n.cloudCleanupScanSummary(
-                        games,
-                        affected,
-                        suspects.length,
-                      ),
-                    ),
-                    subtitle: Text(
-                      context.l10n.cloudCleanupSelectedCount(_selected.length),
-                    ),
-                  ),
-                  if (suspects.isNotEmpty)
-                    ui.DecorationListItem(
-                      key: const ValueKey('cloud-cleanup-clean-all'),
-                      leading: const ui.GlyphIcon(flapp.AppGlyphs.delete),
-                      title: Text(
-                        context.l10n.cloudCleanupCleanAll,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                      subtitle: Text(
-                        context.l10n.cloudCleanupSuspectFiles(
-                          suspects.length,
-                          formatStorageBytes(
-                            suspects.fold<int>(
-                              0,
-                              (sum, item) => sum + item.size,
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                flapp.pageContentTopInset,
+                16,
+                showEmpty ? 0 : 24,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  if (_scan != null)
+                    ui.generateSection(
+                      items: [
+                        ui.DecorationListItem(
+                          title: Text(
+                            context.l10n.cloudCleanupScanSummary(
+                              games,
+                              affected,
+                              suspects.length,
+                            ),
+                          ),
+                          subtitle: Text(
+                            context.l10n.cloudCleanupSelectedCount(
+                              _selected.length,
                             ),
                           ),
                         ),
-                      ),
-                      trailing: const ui.GlyphIcon(
-                        flapp.AppGlyphs.chevronForward,
-                      ),
-                      onPressed: _busy
-                          ? null
-                          : () =>
-                                _clean(suspects.map((item) => item.id).toSet()),
+                        if (suspects.isNotEmpty)
+                          ui.DecorationListItem(
+                            key: const ValueKey('cloud-cleanup-clean-all'),
+                            leading: const ui.GlyphIcon(flapp.AppGlyphs.delete),
+                            title: Text(
+                              context.l10n.cloudCleanupCleanAll,
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              ),
+                            ),
+                            subtitle: Text(
+                              context.l10n.cloudCleanupSuspectFiles(
+                                suspects.length,
+                                formatStorageBytes(
+                                  suspects.fold<int>(
+                                    0,
+                                    (sum, item) => sum + item.size,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            trailing: const ui.GlyphIcon(
+                              flapp.AppGlyphs.chevronForward,
+                            ),
+                            onPressed: _busy
+                                ? null
+                                : () => _clean(
+                                    suspects.map((item) => item.id).toSet(),
+                                  ),
+                          ),
+                      ],
+                    ),
+                  if (_backup != null)
+                    ui.generateSection(
+                      items: [
+                        ui.DecorationListItem(
+                          title: Text(context.l10n.cloudCleanupBackupVerified),
+                          subtitle: SelectableText(_backup!.path),
+                          leading: const ui.GlyphIcon(flapp.AppGlyphs.undo),
+                          onPressed: _busy ? null : () => _restore(_backup!),
+                        ),
+                      ],
+                    ),
+                  if (_scan?.unresolved.isNotEmpty == true)
+                    ui.generateSection(
+                      footer: context.l10n.cloudCleanupSkippedPaths,
+                      items: [
+                        for (final path in _scan!.unresolved)
+                          ui.DecorationListItem(
+                            title: Text(path),
+                            invalid: true,
+                          ),
+                      ],
+                    ),
+                  if (groups.isNotEmpty)
+                    ui.AnimatedEntries(
+                      children: [
+                        for (final group in groups)
+                          _gameGroup(group.key, group.value),
+                      ],
                     ),
                 ],
               ),
-            if (_backup != null)
-              ui.generateSection(
-                items: [
-                  ui.DecorationListItem(
-                    title: Text(context.l10n.cloudCleanupBackupVerified),
-                    subtitle: SelectableText(_backup!.path),
-                    leading: const ui.GlyphIcon(flapp.AppGlyphs.undo),
-                    onPressed: _busy ? null : () => _restore(_backup!),
-                  ),
-                ],
-              ),
-            if (_scan?.unresolved.isNotEmpty == true)
-              ui.generateSection(
-                footer: context.l10n.cloudCleanupSkippedPaths,
-                items: [
-                  for (final path in _scan!.unresolved)
-                    ui.DecorationListItem(title: Text(path), invalid: true),
-                ],
-              ),
-            if (groups.isEmpty && !_busy)
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 280),
+            ),
+            if (showEmpty)
+              flapp.RemainingContentSliver(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                 child: ui.NullStatus(
                   scrollable: false,
                   label: _scan == null
@@ -544,11 +576,6 @@ class _CloudCleanupPageState extends State<CloudCleanupPage> {
                         ),
                 ),
               ),
-            ui.AnimatedEntries(
-              children: [
-                for (final group in groups) _gameGroup(group.key, group.value),
-              ],
-            ),
           ],
         ),
       ),

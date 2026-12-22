@@ -1,4 +1,5 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
+import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
 import 'package:fl_steam_lua/l10n/localization.dart';
 
@@ -16,7 +17,7 @@ import 'package:path/path.dart' as p;
 import '../helpers/prism_test_app.dart';
 
 void main() {
-  testWidgets('embedded 760 connection status uses only the page scrollbar', (
+  testWidgets('760 connection status centers in the page and uses one scroll', (
     tester,
   ) async {
     tester.view.devicePixelRatio = 1;
@@ -68,6 +69,22 @@ void main() {
         findsNothing,
       );
       expect(find.byType(Scrollable), findsOneWidget);
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      expect(
+        tester.getCenter(status).dy,
+        closeTo(
+          (viewport.top + flapp.pageContentTopInset + viewport.bottom - 24) / 2,
+          1,
+        ),
+      );
+      expect(tester.getCenter(status).dx, closeTo(viewport.center.dx, 1));
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
+        0,
+      );
       final connect = find.descendant(
         of: status,
         matching: find.byType(ui.TonalButton),

@@ -45,11 +45,13 @@ FlSteamLua 以 GNU GPL v3 分发。界面、功能与原生组件使用不同上
 
 Markdown 来源参考 [flutter_markdown_plus](https://github.com/foresightmobile/flutter_markdown_plus) 与 [dart-lang/markdown](https://github.com/dart-lang/markdown)，BSD 3-Clause。许可通过 Flutter 注册及应用许可页展示，用于发行说明的 GitHub-flavored Markdown 呈现。
 
-## Go 与 LZ4
+## LocalSend 与 Rust 局域网引擎
 
-[Go](https://go.dev/)，Copyright (c) 2009 The Go Authors，BSD 3-Clause 文本在 `assets/licenses/Go-BSD-3-Clause.txt`。独立 LAN 引擎包含 Go runtime 与标准库，传输协议为 FlSteamLua 自有实现。
+[LocalSend](https://github.com/localsend/localsend/tree/c9c3e3fc01fbf96a835838b067a30f51787344bc)，固定修订 `c9c3e3fc01fbf96a835838b067a30f51787344bc`，Copyright 2022–2026 Tien Nam Do，使用 Apache-2.0。原始许可在 `assets/licenses/LocalSend-Apache-2.0.txt`。它提供设备发现、HTTPS 身份、接收确认、文件令牌和取消生命周期参考。协议参考、游戏扩展和实现边界见[上游记录](docs/UPSTREAMS.md)。
 
-[LZ4 for Go](https://github.com/pierrec/lz4) 模块 `github.com/pierrec/lz4/v4`，版本 `v4.1.35` 固定在 go.mod/go.sum。Copyright (c) 2015, Pierre Curto。BSD 3-Clause 原文位于 `assets/licenses/LZ4-Go-BSD-3-Clause.txt`。它提供可选块压缩与有界解压，编码后各接收端仍独立 TLS 加密，Zstandard 不属于运行依赖。
+独立 `lan_transfer_engine.exe` 使用 Rust 运行时。Copyright (c) The Rust Project Contributors，MIT 与 Apache-2.0 原始许可分别保留在 `assets/licenses/Rust-MIT.txt` 和 `assets/licenses/Rust-Apache-2.0.txt`。依赖由 `native/lan_transfer_engine/Cargo.lock` 锁定，原始版权、许可和 NOTICE 收录在 `assets/licenses/Rust-LAN-Third-Party.txt` 并进入应用许可页。
+
+Tokio 提供异步任务与 I/O，Axum/Reqwest 提供并行 HTTPS 传输，Rustls/ring 处理 TLS，`lz4_flex` 提供可选块压缩和有界解压，SHA1/SHA256 用于 Steam 数据与安装文件校验。依赖许可产物由 `scripts/collect-lan-licenses.py` 从 Cargo 包原始文件生成。
 
 ## Inno Setup 中文翻译
 

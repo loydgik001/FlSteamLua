@@ -1464,10 +1464,6 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(flapp.FormPage), findsOneWidget);
-      expect(
-        tester.widget<flapp.FormPage>(find.byType(flapp.FormPage)).error,
-        isNull,
-      );
       final feedback = find
           .text(localizationsFor('en').cloudPluginRepositoryHint)
           .evaluate()

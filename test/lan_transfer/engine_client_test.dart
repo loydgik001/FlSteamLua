@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_steam_lua/features/lan_transfer/lan_transfer_engine_client.dart';
+import 'package:fl_steam_lua/features/lan_transfer/lan_transfer_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -18,11 +19,22 @@ void main() {
     final client = LanTransferEngineClient(executablePathOverride: executable);
     Socket? socket;
     try {
+      final listener = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = listener.port;
+      await listener.close();
+      final discovery = await RawDatagramSocket.bind(
+        InternetAddress.loopbackIPv4,
+        0,
+      );
+      final discoveryPort = discovery.port;
+      discovery.close();
       await client.start(directory.path);
       await client.request('configure', {
         'dataDir': directory.path,
         'displayName': 'Close fixture',
         'receiveEnabled': false,
+        'port': port,
+        'discoveryPort': discoveryPort,
       });
       final pending = expectLater(
         client.request('peer.probe', {
@@ -34,9 +46,9 @@ void main() {
       socket = await connected.future.timeout(const Duration(seconds: 2));
       final closing = client.close();
       expect(identical(closing, client.close()), isTrue);
-      await closing.timeout(const Duration(seconds: 4));
-      expect(client.isRunning, isFalse);
       await pending.timeout(const Duration(seconds: 1));
+      await closing.timeout(const Duration(seconds: 7));
+      expect(client.isRunning, isFalse);
     } finally {
       socket?.destroy();
       await listener.cancel();
@@ -46,7 +58,7 @@ void main() {
     }
   });
 
-  test('native engine process completes JSON-RPC handshake', () async {
+  test('Rust engine process completes JSON-RPC handshake', () async {
     final executable = p.join(
       Directory.current.path,
       'build',
@@ -73,9 +85,10 @@ void main() {
       expect(hello, isA<Map<Object?, Object?>>());
       expect(
         (hello as Map<Object?, Object?>)['lanProtocol'],
-        'flsteamlua-lan/8',
+        lanTransferProtocol,
       );
-      expect((hello)['engineProtocol'], 'flsteamlua-engine/1');
+      expect((hello)['engineProtocol'], lanTransferEngineProtocol);
+      expect((hello)['implementation'], 'rust');
       await subscription.cancel();
     } finally {
       await client.close();

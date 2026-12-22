@@ -48,7 +48,7 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
   final _selected = <String>{};
   var _scanning = true;
   var _cleaning = false;
-  String? _error;
+  Object? _scanError;
 
   @override
   void initState() {
@@ -59,7 +59,7 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
   Future<void> _scan() async {
     setState(() {
       _scanning = true;
-      _error = null;
+      _scanError = null;
     });
     try {
       final result = await widget.service.scanResiduals();
@@ -71,7 +71,13 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
         );
       });
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) {
+        if (_result == null) {
+          setState(() => _scanError = error);
+        } else {
+          appui.showAppError(context, error);
+        }
+      }
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -113,7 +119,6 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
     if (steam != null && !await confirmAndStopSteam(context, steam)) return;
     setState(() {
       _cleaning = true;
-      _error = null;
     });
     try {
       final result = await widget.tasks.run(
@@ -122,8 +127,9 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
       );
       if (!mounted) return;
       if (!result.success) {
-        setState(
-          () => _error = localeText.kernelResidualCleanupPartial(
+        appui.showAppError(
+          context,
+          localeText.kernelResidualCleanupPartial(
             result.deletedCount,
             result.failedCount,
           ),
@@ -140,7 +146,7 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
         appui.showAppFeedback(context, localeText.operationCancelled);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _cleaning = false);
     }
@@ -270,11 +276,22 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
               side: flapp.FadeEdgeSide.bottom,
               extent: 24,
               child: ui.NullStatusSwitcher(
-                isLoading: _scanning,
+                isLoading: _scanning && result == null,
                 isEmpty: result?.hasResiduals != true,
                 nullStatus: ui.NullStatus(
-                  label: context.l10n.kernelResidualNoResults,
-                  illustration: flapp.AppIllustration.data,
+                  label: _scanError == null
+                      ? context.l10n.kernelResidualNoResults
+                      : context.l10n.operationFailed,
+                  description: _scanError?.toString(),
+                  illustration: _scanError == null
+                      ? flapp.AppIllustration.data
+                      : flapp.AppIllustration.error,
+                  action: _scanError == null
+                      ? null
+                      : ui.TonalButton(
+                          label: context.l10n.retry,
+                          onPressed: _scanning ? null : _scan,
+                        ),
                 ),
                 child: ListView(
                   padding: EdgeInsets.fromLTRB(
@@ -364,16 +381,6 @@ class _KernelResidualSheetState extends State<_KernelResidualSheet> {
                                 ),
                           ],
                         ),
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
                   ],
                 ),
               ),

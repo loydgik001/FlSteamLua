@@ -270,7 +270,6 @@ void main() {
         expect(find.byType(ui.AlertDialog), findsNothing);
         final form = tester.widget<flapp.FormPage>(find.byType(flapp.FormPage));
         expect(form.saving, isFalse);
-        expect(form.error, isNull);
         expect(tester.widget<Slider>(buffer).value, 44);
         final redirect = Uri.parse(
           authorization!.queryParameters['redirect_uri']!,

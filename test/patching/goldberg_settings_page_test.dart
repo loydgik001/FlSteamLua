@@ -629,10 +629,9 @@ void main() {
       Directory(p.join(game.path, 'steam_settings')).existsSync(),
       isFalse,
     );
-    expect(
-      find.textContaining('The text is not valid for this setting.'),
-      findsOneWidget,
-    );
+    final texts = tester.element(find.byType(GoldbergGameSettingsPage)).l10n;
+    expect(find.text(texts.invalidInputHint), findsOneWidget);
+    expect(find.text(texts.details), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
   testWidgets('location selector saves raw edits only to nested settings', (
@@ -782,10 +781,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(service.saving, isNull);
     expect(appSettings.existsSync(), isFalse);
-    expect(
-      find.textContaining('The text is not valid for this setting.'),
-      findsOneWidget,
-    );
+    final texts = tester.element(find.byType(GoldbergGameSettingsPage)).l10n;
+    expect(find.text(texts.invalidInputHint), findsOneWidget);
+    expect(find.text(texts.details), findsOneWidget);
 
     await tester.ensureVisible(port);
     await tester.enterText(portInput, '47585');
@@ -972,7 +970,7 @@ void main() {
   );
 
   testWidgets(
-    'game root is the default with nested supplied locations still selectable',
+    'supplied active location is the default and the game root mirror is omitted',
     (tester) async {
       final nested = Directory(p.join(game.path, 'Game_Data', 'Plugins'))
         ..createSync(recursive: true);
@@ -982,6 +980,12 @@ void main() {
       rootFile.parent.createSync(recursive: true);
       const rootText = '[main::general]\nsteam_deck=0\n';
       rootFile.writeAsStringSync(rootText, encoding: utf8);
+      final nestedFile = File(
+        p.join(nested.path, 'steam_settings', 'configs.main.ini'),
+      );
+      nestedFile.parent.createSync(recursive: true);
+      const nestedText = '[main::general]\nsteam_deck=1\n';
+      nestedFile.writeAsStringSync(nestedText, encoding: utf8);
       await tester.runAsync(() async {
         await service.prepare(game.path);
         await service.prepare(nested.path);
@@ -990,38 +994,51 @@ void main() {
       await openPage(tester, configurationLocations: [nested.path]);
       expect(
         find.byKey(const ValueKey('goldberg-location-selector')),
-        findsOneWidget,
+        findsNothing,
       );
       await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
       final editor = tester
           .widget<flapp.CommonCodeEditor>(find.byType(flapp.CommonCodeEditor))
           .controller;
-      expect(editor.text, rootText);
-      await tester.tap(
-        find.byKey(const ValueKey('goldberg-location-selector')),
+      expect(editor.text, nestedText);
+      expect(rootFile.readAsStringSync(encoding: utf8), rootText);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'a discovered nested API location becomes the default without a root mirror',
+    (tester) async {
+      final nested = Directory(p.join(game.path, 'Game_Data', 'Plugins'))
+        ..createSync(recursive: true);
+      final nestedFile = File(
+        p.join(nested.path, 'steam_settings', 'configs.main.ini'),
       );
-      await tester.pumpAndSettle();
-      final menu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
-      expect(menu.items.first.label, game.path);
-      expect(menu.items.first.checked, isTrue);
-      expect(menu.items.length, 2);
-      await tester.tap(find.text(p.relative(nested.path, from: game.path)));
-      await tester.pumpAndSettle();
+      nestedFile.parent.createSync(recursive: true);
+      const nestedText = '[main::general]\nsteam_deck=1\n';
+      nestedFile.writeAsStringSync(nestedText, encoding: utf8);
+      File(p.join(nested.path, 'steam_api.dll')).writeAsBytesSync([0]);
+      await tester.runAsync(() async {
+        await service.prepare(nested.path);
+        await service.prepareLocations(game.path);
+      });
+
+      await openPage(tester, preferredLanguage: null, steamLanguage: null);
       await tester.tap(find.text('Text'));
       await tester.pumpAndSettle();
-      final nestedEditor = tester
+      final editor = tester
           .widget<flapp.CommonCodeEditor>(find.byType(flapp.CommonCodeEditor))
           .controller;
-      expect(nestedEditor.text, isEmpty);
-      nestedEditor.text = '[main::general]\nsteam_deck=1\n';
-      await tester.pump();
-      await save(tester);
-      expect(rootFile.readAsStringSync(encoding: utf8), rootText);
+      expect(editor.text, nestedText);
       expect(
-        File(p.join(nested.path, 'steam_settings', 'configs.main.ini'))
-            .readAsStringSync(encoding: utf8),
-        '[main::general]\nsteam_deck=1\n',
+        find.byKey(const ValueKey('goldberg-location-selector')),
+        findsNothing,
+      );
+      expect(
+        Directory(p.join(game.path, 'steam_settings')).existsSync(),
+        isFalse,
       );
       expect(tester.takeException(), isNull);
     },

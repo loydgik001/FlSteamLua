@@ -63,6 +63,17 @@ class SettingsStore extends ChangeNotifier {
   bool get appLogCaptureEnabled => get<bool>('appLogCaptureEnabled', true);
   bool get autoCheckKernelUpdate => get<bool>('autoCheckKernelUpdate', true);
   bool get lanTransferEnabled => get<bool>('lanTransferEnabled', false);
+  int get lanTransferPort => get<int>('lanTransferPort', 47821);
+  int get lanTransferDiscoveryPort =>
+      get<int>('lanTransferDiscoveryPort', 53317);
+  String get lanTransferMulticastAddress =>
+      get<String>('lanTransferMulticastAddress', '224.0.0.167');
+  int get lanTransferParallelStreams =>
+      get<int>('lanTransferParallelStreams', 8);
+  bool get lanTransferAutoAcceptTrusted =>
+      get<bool>('lanTransferAutoAcceptTrusted', false);
+  bool get lanTransferReportEnabled =>
+      get<bool>('lanTransferReportEnabled', false);
   RepositoryHost get appUpdateSource =>
       get<String>('appUpdateSource', 'gitee') == 'github'
       ? RepositoryHost.github
@@ -99,6 +110,9 @@ class SettingsStore extends ChangeNotifier {
 
   Future<void> set(String key, Object? value) => _writeValue(key, (_) => value);
 
+  Future<void> setValues(Map<String, Object?> values) =>
+      _writeValues((_) => values);
+
   // Only the next launch consumes this value. Navigation updates its own UI.
   Future<void> saveLastTab(String tab) =>
       _writeValue('lastTab', (_) => tab, notify: false);
@@ -132,6 +146,11 @@ class SettingsStore extends ChangeNotifier {
     String key,
     Object? Function(Map<String, dynamic> current) value, {
     bool notify = true,
+  }) => _writeValues((current) => {key: value(current)}, notify: notify);
+
+  Future<void> _writeValues(
+    Map<String, Object?> Function(Map<String, dynamic> current) values, {
+    bool notify = true,
   }) {
     final write = ResourceCoordinator.shared.run(
       [ResourceAccess.write(ResourceScope.file(_file.path))],
@@ -139,7 +158,7 @@ class SettingsStore extends ChangeNotifier {
         final current = await _file.exists()
             ? jsonDecode(await _file.readAsString()) as Map<String, dynamic>
             : _values;
-        final updated = {...current, key: value(current)}
+        final updated = {...current, ...values(current)}
           ..remove('storageLocations');
         await Directory(paths.defaultRoot).create(recursive: true);
         final temp = File(p.join(paths.defaultRoot, 'settings.json.tmp'));

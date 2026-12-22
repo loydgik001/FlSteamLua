@@ -1206,7 +1206,6 @@ class _AchievementTimeForm extends StatefulWidget {
 class _AchievementTimeFormState extends State<_AchievementTimeForm> {
   late final TextEditingController _date;
   late final TextEditingController _time;
-  String? _error;
 
   @override
   void initState() {
@@ -1241,7 +1240,7 @@ class _AchievementTimeFormState extends State<_AchievementTimeForm> {
         ? null
         : parsed.toUtc().millisecondsSinceEpoch ~/ 1000;
     if (seconds == null || seconds <= 0 || seconds > 0xffffffff) {
-      setState(() => _error = context.l10n.achievementInvalidTime);
+      appui.showAppError(context, context.l10n.achievementInvalidTime);
       return;
     }
     Navigator.pop(context, _AchievementTimeEdit(parsed!.toUtc()));
@@ -1252,7 +1251,6 @@ class _AchievementTimeFormState extends State<_AchievementTimeForm> {
     title: context.l10n.achievementEditTime,
     saveLabel: context.l10n.stageChange,
     onSave: _save,
-    error: _error,
     actions: [
       flapp.FormPageAction(
         glyph: flapp.AppGlyphs.clearField,
@@ -1301,7 +1299,6 @@ class _StatEditDialog extends StatefulWidget {
 
 class _StatEditDialogState extends State<_StatEditDialog> {
   late final TextEditingController _controller;
-  String? _validation;
 
   @override
   void initState() {
@@ -1325,7 +1322,7 @@ class _StatEditDialogState extends State<_StatEditDialog> {
         (stat.type == StatType.integer && parsed != parsed.round()) ||
         (stat.minimum != null && parsed < stat.minimum!) ||
         (stat.maximum != null && parsed > stat.maximum!)) {
-      setState(() => _validation = context.l10n.enterAValidValueInRange);
+      appui.showAppError(context, context.l10n.enterAValidValueInRange);
       return;
     }
     Navigator.pop(context, parsed);
@@ -1339,7 +1336,6 @@ class _StatEditDialogState extends State<_StatEditDialog> {
       title: stat.name,
       onSave: _submit,
       saveLabel: localeText.stageChange,
-      error: _validation,
       children: [
         ui.generateSection(
           title: localeText.editStatistic,

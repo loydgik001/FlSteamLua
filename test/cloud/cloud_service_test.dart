@@ -410,6 +410,26 @@ void main() {
   });
 
   test(
+    'core readiness accepts backup-only entries and rejects conflicts',
+    () async {
+      final steam = settings.steamPath;
+      await File(p.join(steam, 'OpenSteamTool.dll')).writeAsString('kernel');
+      await File(p.join(steam, 'xinput1_4.dll')).writeAsString('backup');
+      await service.refresh(includeRemote: false);
+      expect(service.status.coreReady, isTrue);
+
+      await File(p.join(steam, 'dwmapi.dll')).writeAsString('dwmapi');
+      await File(p.join(steam, 'version.dll')).writeAsString('version');
+      await service.refresh(includeRemote: false);
+      expect(service.status.coreReady, isFalse);
+
+      await File(p.join(steam, 'version.dll')).delete();
+      await service.refresh(includeRemote: false);
+      expect(service.status.coreReady, isTrue);
+    },
+  );
+
+  test(
     'removing an externally deleted plugin refreshes its saved status once',
     () async {
       final plugin = File(p.join(settings.steamPath, 'cloud_redirect.dll'));

@@ -3,6 +3,7 @@ import 'package:prism_ui/prism_ui.dart';
 import 'package:prism_ui/icons/icons.dart';
 import 'package:flutter/services.dart';
 
+import 'feedback.dart';
 import 'form_page.dart';
 import 'form_row.dart';
 import 'icons.dart';
@@ -78,7 +79,6 @@ class _PageJumpSheet extends StatefulWidget {
 
 class _PageJumpSheetState extends State<_PageJumpSheet> {
   late final TextEditingController _controller;
-  String? _error;
 
   @override
   void initState() {
@@ -95,10 +95,9 @@ class _PageJumpSheetState extends State<_PageJumpSheet> {
   void _save() {
     final page = int.tryParse(_controller.text.trim());
     if (page == null || page < 1 || page > widget.totalPages) {
-      setState(
-        () =>
-            _error = FlappLocalizations.of(context)
-                .pageOutOfRange(widget.totalPages),
+      context.showFeedback(
+        FlappLocalizations.of(context).pageOutOfRange(widget.totalPages),
+        level: MessageLevel.error,
       );
       return;
     }
@@ -110,7 +109,6 @@ class _PageJumpSheetState extends State<_PageJumpSheet> {
     title: FlappLocalizations.of(context).goToPage,
     saveLabel: FlappLocalizations.of(context).goToPage,
     onSave: _save,
-    error: _error,
     children: [
       generateSection(
         items: [
@@ -125,7 +123,6 @@ class _PageJumpSheetState extends State<_PageJumpSheet> {
                 textInputAction: TextInputAction.done,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 hintText: '1 - ${widget.totalPages}',
-                onChanged: (_) => setState(() => _error = null),
                 onFieldSubmitted: (_) => _save(),
               ),
             ),

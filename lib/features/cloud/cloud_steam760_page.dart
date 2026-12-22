@@ -2,6 +2,7 @@ import 'package:prism_ui/prism_ui.dart' as ui;
 import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/feedback.dart' as appui;
+import 'package:fl_steam_lua/app/presentation/dialogs.dart' as appui;
 
 import 'dart:async';
 
@@ -61,7 +62,7 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
   Map<String, dynamic>? _quota, _deletion;
   TaskContext? _activeTask;
   String _query = '';
-  String? _error;
+  Object? _loadError;
   String? _accountId;
   DateTime? _checkedAt;
   int? _game;
@@ -97,12 +98,13 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
 
   Future<void> _run(
     String title,
-    Future<void> Function(TaskContext) action,
-  ) async {
+    Future<void> Function(TaskContext) action, {
+    bool isRefresh = false,
+  }) async {
     if (_busy) return;
     setState(() {
       _busy = true;
-      _error = null;
+      if (isRefresh) _loadError = null;
     });
     Future<void> execute(TaskContext task) async {
       _activeTask = task;
@@ -126,7 +128,12 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
     } on _PartialDeletion {
       // Individual cloud deletion failures remain visible in the result list.
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (!mounted) return;
+      if (isRefresh && _files.isEmpty) {
+        setState(() => _loadError = error);
+      } else {
+        appui.showAppError(context, error);
+      }
     } finally {
       _activeTask = null;
       if (mounted) setState(() => _busy = false);
@@ -135,15 +142,13 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
 
   Future<void> _refresh() async {
     final accountChanged = context.l10n.cloud760AccountChanged;
-    final steam = widget.steamProcess;
-    if (steam != null && !await steam.isRunning()) {
-      if (mounted) {
-        appui.showAppFeedback(context, context.l10n.cloud760SteamRequired);
-      }
-      return;
-    }
-    if (!mounted) return;
+    final steamRequired = context.l10n.cloud760SteamRequired;
     await _run(context.l10n.cloud760Connect, (task) async {
+      final steam = widget.steamProcess;
+      if (steam != null && !await steam.isRunning()) {
+        throw StateError(steamRequired);
+      }
+      task.checkCancelled();
       final inventory = await service.readSteam760Inventory(context: task);
       if (widget.accountId != null && inventory.accountId != widget.accountId) {
         throw StateError(accountChanged);
@@ -151,6 +156,10 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
       task.checkCancelled();
       final quota = await service.quotaSteam760(context: task);
       task.checkCancelled();
+      final quotaAccount = quota['account_id'];
+      if (quotaAccount is String && quotaAccount != inventory.accountId) {
+        throw StateError(accountChanged);
+      }
       if (!mounted) return;
       setState(() {
         if (_accountId != inventory.accountId) {
@@ -166,7 +175,7 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
         _selected.retainAll(files.map((file) => file.name));
         _expanded.retainAll(files.map((file) => file.gameAppId));
       });
-    });
+    }, isRefresh: true);
   }
 
   List<Cloud760File> get _visible => _files
@@ -635,18 +644,20 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
     final total = quota['total_bytes'] as int;
     final available = quota['available_bytes'] as int;
     final used = total - available;
+    final accountEnabled = quota['account_enabled'];
+    final appEnabled = quota['app_enabled'];
     final scheme = Theme.of(context).colorScheme;
     return ui.DecorationListItem(
       key: const ValueKey('cloud760-quota'),
       title: Row(
         children: [
           Expanded(child: Text(context.l10n.cloud760SharedQuota)),
-          ui.MetaChip(
-            label:
-                quota['account_enabled'] == true && quota['app_enabled'] == true
-                ? context.l10n.configurationEnabled
-                : context.l10n.disabled,
-          ),
+          if (accountEnabled is bool && appEnabled is bool)
+            ui.MetaChip(
+              label: accountEnabled && appEnabled
+                  ? context.l10n.configurationEnabled
+                  : context.l10n.disabled,
+            ),
         ],
       ),
       subtitle: Column(
@@ -689,9 +700,62 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
     final visible = _visible;
     final quota = _quota;
     final deletion = _deletion;
+    final loadError = _loadError;
     final allVisibleSelected =
         visible.isNotEmpty &&
         visible.every((file) => _selected.contains(file.name));
+    final ui.NullStatus? emptyStatus;
+    if (_busy) {
+      emptyStatus = null;
+    } else if (loadError != null) {
+      emptyStatus = ui.NullStatus(
+        key: const ValueKey('cloud760-load-error'),
+        scrollable: false,
+        label: context.l10n.cloudLoadFailed,
+        description: appui.appErrorText(context, loadError),
+        illustration: flapp.AppIllustration.error,
+        action: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          runSpacing: 8,
+          children: [
+            ui.TonalButton(label: context.l10n.retry, onPressed: _refresh),
+            ui.TonalButton(
+              label: context.l10n.details,
+              onPressed: () => appui.AppDialogs.alert(
+                context,
+                title: context.l10n.cloudLoadFailed,
+                message: '$loadError',
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (_checkedAt == null) {
+      emptyStatus = ui.NullStatus(
+        scrollable: false,
+        label: context.l10n.cloud760Connect,
+        description: context.l10n.cloud760SteamRequired,
+        illustration: flapp.AppIllustration.steam,
+        action: ui.TonalButton(
+          label: context.l10n.cloud760Connect,
+          glyph: flapp.AppGlyphs.cloudSync,
+          onPressed: _refresh,
+        ),
+      );
+    } else if (visible.isEmpty) {
+      emptyStatus = ui.NullStatus(
+        scrollable: false,
+        label: _query.isNotEmpty || _game != null
+            ? context.l10n.noSearchResults
+            : context.l10n.cloudNoFiles,
+        illustration: _query.isNotEmpty || _game != null
+            ? flapp.AppIllustration.search
+            : flapp.AppIllustration.data,
+      );
+    } else {
+      emptyStatus = null;
+    }
     return flapp.AppScaffold(
       title: context.l10n.cloud760Title,
       titleWidget: Column(
@@ -766,80 +830,66 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
       ],
       body: ui.Scrollbar(
         controller: _scroll,
-        child: ListView(
+        child: CustomScrollView(
           controller: _scroll,
-          padding: EdgeInsets.fromLTRB(16, flapp.pageContentTopInset, 16, 24),
-          children: [
-            if (quota != null)
-              ui.generateSection(
-                footer: context.l10n.cloud760InventoryHint,
-                last: true,
-                items: [_accountOverview(), _quotaOverview(quota)],
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                16,
+                flapp.pageContentTopInset,
+                16,
+                0,
               ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: flapp.LogRecordCard(
-                  time: DateTime.now().toLocal().toString().split('.').first,
-                  level: context.l10n.failed,
-                  message: _error!,
-                  tone: flapp.RecordTone.error,
-                ),
-              ),
-            if (deletion != null)
-              ui.generateSection(
-                items: [
-                  ui.DecorationListItem(
-                    key: const ValueKey('cloud760-deletion-results'),
-                    leading: const ui.GlyphIcon(flapp.AppGlyphs.logs),
-                    title: Text(
-                      context.l10n.cloud760DeleteResult(
-                        deletion['accepted'] as int? ?? 0,
-                        deletion['failed'] as int? ?? 0,
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    if (quota != null)
+                      ui.generateSection(
+                        footer: context.l10n.cloud760InventoryHint,
+                        last: true,
+                        items: [_accountOverview(), _quotaOverview(quota)],
                       ),
-                    ),
-                    subtitle: Text(context.l10n.cloud760AcceptedHint),
-                    trailing: const ui.GlyphIcon(
-                      flapp.AppGlyphs.chevronForward,
-                    ),
-                    onPressed: _deletionDetails,
-                  ),
-                ],
-              ),
-            if (_checkedAt == null && !_busy)
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 320),
-                child: ui.NullStatus(
-                  scrollable: false,
-                  label: context.l10n.cloud760Connect,
-                  description: context.l10n.cloud760SteamRequired,
-                  illustration: flapp.AppIllustration.steam,
-                  action: ui.TonalButton(
-                    label: context.l10n.cloud760Connect,
-                    glyph: flapp.AppGlyphs.cloudSync,
-                    onPressed: _refresh,
-                  ),
-                ),
-              )
-            else if (visible.isEmpty && !_busy)
-              ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 280),
-                child: ui.NullStatus(
-                  scrollable: false,
-                  label: _query.isNotEmpty || _game != null
-                      ? context.l10n.noSearchResults
-                      : context.l10n.cloudNoFiles,
-                  illustration: _query.isNotEmpty || _game != null
-                      ? flapp.AppIllustration.search
-                      : flapp.AppIllustration.data,
+                    if (deletion != null)
+                      ui.generateSection(
+                        items: [
+                          ui.DecorationListItem(
+                            key: const ValueKey('cloud760-deletion-results'),
+                            leading: const ui.GlyphIcon(flapp.AppGlyphs.logs),
+                            title: Text(
+                              context.l10n.cloud760DeleteResult(
+                                deletion['accepted'] as int? ?? 0,
+                                deletion['failed'] as int? ?? 0,
+                              ),
+                            ),
+                            subtitle: Text(context.l10n.cloud760AcceptedHint),
+                            trailing: const ui.GlyphIcon(
+                              flapp.AppGlyphs.chevronForward,
+                            ),
+                            onPressed: _deletionDetails,
+                          ),
+                        ],
+                      ),
+                  ],
                 ),
               ),
-            ui.AnimatedEntries(
-              children: [
-                for (final group in _groups(visible))
-                  _gameGroup(group.key, group.value),
-              ],
             ),
+            if (emptyStatus case final status?)
+              flapp.RemainingContentSliver(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                child: status,
+              ),
+            if (visible.isNotEmpty)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                sliver: SliverToBoxAdapter(
+                  child: ui.AnimatedEntries(
+                    children: [
+                      for (final group in _groups(visible))
+                        _gameGroup(group.key, group.value),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),

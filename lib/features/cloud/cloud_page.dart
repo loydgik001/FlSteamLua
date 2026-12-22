@@ -439,43 +439,52 @@ class _CloudPageState extends State<CloudPage> {
               : null,
         ),
       ),
-      body: ListView(
-        padding: ui.Scrollbar.pageContentPadding(
-          context,
-          top: flapp.pageContentTopInset,
-          bottom: 24,
-        ),
-        children: [
-          ui.generateSection(
-            items: [
-              ui.DecorationListItem(
-                key: const ValueKey('cloud-storage-status'),
-                leading: const ui.GlyphIcon(flapp.AppGlyphs.cloudDownload),
-                title: Text(
-                  '${context.l10n.cloudBrowsing} · ${service.browsingStorage.name}',
-                ),
-                subtitle: Text(
-                  [
-                    '${context.l10n.cloudActiveTarget} · ${service.storage(service.activeStorageId).name}',
-                    if (service.checkedAt != null)
-                      '${context.l10n.cloudLastChecked} · ${_formatCloudSaveAt(context, service.checkedAt)}',
-                  ].join('\n'),
-                ),
-                onPressed: _storages,
-                trailing: ui.MetaChip(
-                  label: status.pendingRestart
-                      ? context.l10n.cloudPendingRestart
-                      : status.enabled
-                      ? context.l10n.configurationEnabled
-                      : context.l10n.disabled,
-                ),
+      body: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: ui.Scrollbar.pageContentPadding(
+              context,
+              top: flapp.pageContentTopInset,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                children: [
+                  ui.generateSection(
+                    items: [
+                      ui.DecorationListItem(
+                        key: const ValueKey('cloud-storage-status'),
+                        leading: const ui.GlyphIcon(
+                          flapp.AppGlyphs.cloudDownload,
+                        ),
+                        title: Text(
+                          '${context.l10n.cloudBrowsing} · ${service.browsingStorage.name}',
+                        ),
+                        subtitle: Text(
+                          [
+                            '${context.l10n.cloudActiveTarget} · ${service.storage(service.activeStorageId).name}',
+                            if (service.checkedAt != null)
+                              '${context.l10n.cloudLastChecked} · ${_formatCloudSaveAt(context, service.checkedAt)}',
+                          ].join('\n'),
+                        ),
+                        onPressed: _storages,
+                        trailing: ui.MetaChip(
+                          label: status.pendingRestart
+                              ? context.l10n.cloudPendingRestart
+                              : status.enabled
+                              ? context.l10n.configurationEnabled
+                              : context.l10n.disabled,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const ui.ListSectionGap(),
+                ],
               ),
-            ],
+            ),
           ),
-          const ui.ListSectionGap(),
           if (rows.isEmpty && !service.loading)
-            ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 300),
+            flapp.RemainingContentSliver(
+              padding: ui.Scrollbar.pageContentPadding(context, bottom: 24),
               child: ui.NullStatus(
                 key: const ValueKey('cloud-empty-status'),
                 scrollable: false,
@@ -511,40 +520,48 @@ class _CloudPageState extends State<CloudPage> {
                       ),
               ),
             ),
-          ui.AnimatedEntries(
-            grouped: true,
-            children: [
-              for (final row in rows)
-                ui.DecorationListItem(
-                  key: ValueKey('cloud-game-${row.key.$1}-${row.key.$2}'),
-                  leading: ClipRRect(
-                    key: ValueKey(
-                      'cloud-game-cover-${row.key.$1}-${row.key.$2}',
-                    ),
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
-                      width: 72,
-                      height: 48,
-                      child: GameCoverImage(
-                        game: _game(row.key.$1),
-                        settings: service.settings,
+          if (rows.isNotEmpty)
+            SliverPadding(
+              padding: ui.Scrollbar.pageContentPadding(context, bottom: 24),
+              sliver: SliverToBoxAdapter(
+                child: ui.AnimatedEntries(
+                  grouped: true,
+                  children: [
+                    for (final row in rows)
+                      ui.DecorationListItem(
+                        key: ValueKey('cloud-game-${row.key.$1}-${row.key.$2}'),
+                        leading: ClipRRect(
+                          key: ValueKey(
+                            'cloud-game-cover-${row.key.$1}-${row.key.$2}',
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            width: 72,
+                            height: 48,
+                            child: GameCoverImage(
+                              game: _game(row.key.$1),
+                              settings: service.settings,
+                            ),
+                          ),
+                        ),
+                        title: Text(_gameName(row.key.$1)),
+                        subtitle: Text(
+                          [
+                            _accountLabel(row.key.$2) == row.key.$2
+                                ? row.key.$2
+                                : '${_accountLabel(row.key.$2)} · ${row.key.$2}',
+                            '${context.l10n.cloudLastSaved} · ${_formatCloudSaveAt(context, _latestCloudSaveAt(row.value))}',
+                          ].join('\n'),
+                        ),
+                        trailing: const ui.GlyphIcon(
+                          flapp.AppGlyphs.chevronForward,
+                        ),
+                        onPressed: () => _showGame(row.key.$1, row.key.$2),
                       ),
-                    ),
-                  ),
-                  title: Text(_gameName(row.key.$1)),
-                  subtitle: Text(
-                    [
-                      _accountLabel(row.key.$2) == row.key.$2
-                          ? row.key.$2
-                          : '${_accountLabel(row.key.$2)} · ${row.key.$2}',
-                      '${context.l10n.cloudLastSaved} · ${_formatCloudSaveAt(context, _latestCloudSaveAt(row.value))}',
-                    ].join('\n'),
-                  ),
-                  trailing: const ui.GlyphIcon(flapp.AppGlyphs.chevronForward),
-                  onPressed: () => _showGame(row.key.$1, row.key.$2),
+                  ],
                 ),
-            ],
-          ),
+              ),
+            ),
         ],
       ),
     );

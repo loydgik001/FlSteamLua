@@ -24,7 +24,7 @@
 | `packages/prism_ui` | Package analysis and source/provenance comparison; focused existing package or application tests for affected important behavior. Visual checks follow the conditional rule below. |
 | `packages/flapp_ui` | Package analysis; focused existing package or application tests where the extension changes important behavior. |
 | `lib/l10n/*.arb`, `l10n.yaml` | `flutter gen-l10n`, generator diagnostics, and analysis. Existing localization tests when keys, placeholders, or localization behavior change; wording-only edits need no dedicated test. |
-| `native/lan_transfer_engine` | Tests of the affected Go packages and Dart protocol/client consumers when the interface changes. |
+| `native/lan_transfer_engine` | Rust tests and Clippy checks, plus Dart protocol/client consumers when the interface changes. |
 | `native/steam_bridge`, `native/cloud760_tool`, `native/store_native_host` | The affected native build and existing bridge/protocol/worker checks; Dart consumers when their contract changes. |
 | `windows/` or desktop integration | The relevant Windows build and targeted lifecycle/interaction checks. |
 | `scripts/` or packaging configuration | Existing affected script tests and the corresponding build/package result. |

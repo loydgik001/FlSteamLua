@@ -52,11 +52,17 @@ jobs:
         with:
           node-version: 24
 
-      - name: Set up Go
-        uses: actions/setup-go@v7
-        with:
-          go-version: '1.25.x'
-          cache-dependency-path: native/lan_transfer_engine/go.mod
+      - name: Set up Rust
+        shell: pwsh
+        run: |
+          $rustTemp = Join-Path $env:GITHUB_WORKSPACE '.temp/rust-bootstrap'
+          New-Item -ItemType Directory -Path $rustTemp -Force | Out-Null
+          $env:TEMP = $rustTemp
+          $env:TMP = $rustTemp
+          rustup toolchain install stable --profile minimal --component clippy --component rustfmt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup default stable
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Inno Setup
         shell: pwsh

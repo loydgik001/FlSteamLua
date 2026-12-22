@@ -21,7 +21,7 @@ To build only the Windows application and its adjacent runtime files, use:
 
 The default configuration is `Release`. Output goes to `build/windows/x64/runner/Debug` or `build/windows/x64/runner/Release`, without requiring Inno Setup. Use `debug-windows.ps1` to start a debugging session with hot reload; see the [debugging guide](DEBUGGING.en.md).
 
-Complete release packages require PowerShell 7, the pinned Flutter SDK, Go, Git, Visual Studio C++ and Inno Setup. Default checks also use Python and Node.js. Once these are available, run:
+Complete release packages require PowerShell 7, the pinned Flutter SDK, Rust, Git, Visual Studio C++ and Inno Setup. Default checks also use Python and Node.js. Once these are available, run:
 
 ```powershell
 ./scripts/build-release.ps1

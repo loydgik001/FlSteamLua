@@ -211,6 +211,8 @@ void main() {
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
+        builder: (_, child) =>
+            flapp.StatusManager(topOffset: pageToolbarHeight, child: child!),
         home: TestPage(
           child: AchievementsPage(
             service: service,
@@ -811,6 +813,13 @@ void main() {
       await tester.runAsync(() => offlineFiles(withCache: false));
       await mount(tester, selectedGame: games.first, steamPath: temp.path);
       expect(service.data, isNull);
+      await tester.drag(
+        find.text(
+          lookupAppLocalizations(const Locale('en')).operationFailedDetails,
+        ),
+        const Offset(500, 0),
+      );
+      await tester.pumpAndSettle();
       await chooseMode(tester, AchievementEditMode.offline);
       await waitForLoad(tester);
       expect(service.mode, AchievementEditMode.offline);

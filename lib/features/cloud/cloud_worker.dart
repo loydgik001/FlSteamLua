@@ -219,6 +219,27 @@ class CloudWorker {
     ),
   );
 
+  Future<Map<String, dynamic>> providerQuota({
+    required String library,
+    required String provider,
+    required String initPath,
+    required bool requiresSteamSession,
+    TaskContext? context,
+  }) async => _object(
+    await _run(
+      (output) => [
+        '--cli',
+        library,
+        output,
+        'provider-quota',
+        provider,
+        initPath,
+      ],
+      context: context,
+      requiresPluginSession: requiresSteamSession,
+    ),
+  );
+
   Future<Map<String, dynamic>> providerFiles({
     required String library,
     required String provider,

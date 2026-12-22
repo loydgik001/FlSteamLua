@@ -4,7 +4,7 @@ $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $fixtureRoot = Join-Path $projectRoot '.temp/build-scripts-test'
 $fixture = Join-Path $fixtureRoot "$([Guid]::NewGuid().ToString('N'))/checkout 中文 space"
 $previousEnvironment = @{}
-foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'GO_COMMAND', 'CMAKE_COMMAND', 'INNO_COMPILER', 'PYTHON_COMMAND', 'NODE_COMMAND', 'FLSL_BUILD_TEST_VALUE', 'FLSL_BUILD_TEST_PYTHON', 'FLSL_BUILD_TEST_RECORDER', 'FLSL_BUILD_TEST_ROOT', 'FLSL_BUILD_TEST_FAIL')) {
+foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'CARGO_COMMAND', 'CARGO_HOME', 'RUSTUP_HOME', 'CMAKE_COMMAND', 'INNO_COMPILER', 'PYTHON_COMMAND', 'NODE_COMMAND', 'FLSL_BUILD_TEST_VALUE', 'FLSL_BUILD_TEST_PYTHON', 'FLSL_BUILD_TEST_RECORDER', 'FLSL_BUILD_TEST_ROOT', 'FLSL_BUILD_TEST_FAIL')) {
     $previousEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
 }
 $initialLocation = (Get-Location).Path
@@ -24,7 +24,7 @@ function Read-Calls {
 }
 
 function Assert-Restored {
-    foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'GO_COMMAND', 'FLSL_BUILD_TEST_VALUE')) {
+    foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'CARGO_COMMAND', 'CARGO_HOME', 'RUSTUP_HOME', 'FLSL_BUILD_TEST_VALUE')) {
         Assert ([Environment]::GetEnvironmentVariable($name, 'Process') -eq $script:expectedEnvironment[$name]) "$name was not restored."
     }
     Assert ((Get-Location).Path -eq $initialLocation) 'The working directory was not restored.'
@@ -42,7 +42,8 @@ try {
     foreach ($name in @('LICENSE', 'README.md', 'README.en.md', 'THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.en.md', 'CHANGELOG.md')) {
         Write-FixtureText $name "Fixture $name`n"
     }
-    Write-FixtureText 'native/lan_transfer_engine/go.mod' "module fixture`n"
+    Write-FixtureText 'native/lan_transfer_engine/Cargo.toml' "[package]`nname = `"lan_transfer_engine`"`nversion = `"0.1.0`"`nedition = `"2024`"`n"
+    Write-FixtureText 'native/lan_transfer_engine/Cargo.lock' "version = 4`n"
     Write-FixtureText '.temp/record.py' @'
 import json
 import os
@@ -54,6 +55,8 @@ tool, *args = sys.argv[1:]
 with (root / '.temp/calls.jsonl').open('a', encoding='utf-8') as output:
     output.write(json.dumps({'tool': tool, 'args': args, 'cwd': str(Path.cwd()),
                              'temp': os.environ['TEMP'], 'tmp': os.environ['TMP'],
+                             'cargoHome': os.environ.get('CARGO_HOME'),
+                             'rustupHome': os.environ.get('RUSTUP_HOME'),
                              'localValue': os.environ.get('FLSL_BUILD_TEST_VALUE')}) + '\n')
 if os.environ.get('FLSL_BUILD_TEST_FAIL') == tool:
     sys.exit(7)
@@ -77,8 +80,9 @@ if tool == 'flutter' and 'build' in args:
 elif tool == 'dart' and 'build' in args:
     destination = next(value.split('=', 1)[1] for value in args if value.startswith('--output='))
     put(Path(destination) / 'bundle/bin/steam_worker.exe')
-elif tool == 'go' and 'build' in args:
-    put(Path(args[args.index('-o') + 1]))
+elif tool == 'cargo' and 'build' in args:
+    profile = 'release' if '--release' in args else 'debug'
+    put(Path(args[args.index('--target-dir') + 1]) / profile / 'lan_transfer_engine.exe')
 elif tool == 'cmake' and '--build' in args:
     put(Path(args[args.index('--build') + 1]) / args[args.index('--config') + 1] / 'steam_bridge.dll')
 elif tool == 'inno':
@@ -89,13 +93,15 @@ elif tool == 'inno':
     $env:FLSL_BUILD_TEST_PYTHON = (Get-Command python -CommandType Application | Select-Object -First 1).Source
     $env:FLSL_BUILD_TEST_RECORDER = Join-Path $fixture '.temp/record.py'
     $env:FLSL_BUILD_TEST_ROOT = $fixture
-    foreach ($tool in @('flutter', 'dart', 'go', 'cmake', 'inno', 'node')) {
+    foreach ($tool in @('flutter', 'dart', 'cargo', 'cmake', 'inno', 'node')) {
         $relative = if ($tool -in @('flutter', 'dart')) { ".temp/sdk/bin/$tool.bat" } else { ".temp/tools/$tool.bat" }
         Write-FixtureText $relative "@echo off`r`n`"%FLSL_BUILD_TEST_PYTHON%`" `"%FLSL_BUILD_TEST_RECORDER%`" $tool %*`r`nexit /b %errorlevel%`r`n"
     }
     Write-FixtureText 'build.env' (@(
         'FLUTTER_ROOT=".temp/sdk"',
-        'GO_COMMAND=.temp/tools/go.bat',
+        'CARGO_COMMAND=.temp/tools/cargo.bat',
+        'CARGO_HOME=".temp/cargo home"',
+        'RUSTUP_HOME=".temp/rustup home"',
         'CMAKE_COMMAND=.temp/tools/cmake.bat',
         'INNO_COMPILER=.temp/tools/inno.bat',
         'NODE_COMMAND=.temp/tools/node.bat',
@@ -115,7 +121,7 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
     $env:TMP = $env:TEMP
     $env:PATH = (Join-Path $fixture '.temp/tools') + [IO.Path]::PathSeparator + $env:PATH
     $script:expectedEnvironment = @{}
-    foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'GO_COMMAND', 'FLSL_BUILD_TEST_VALUE')) { $script:expectedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+    foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'CARGO_COMMAND', 'CARGO_HOME', 'RUSTUP_HOME', 'FLSL_BUILD_TEST_VALUE')) { $script:expectedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
     & git -C $fixture init -q
     Assert ($LASTEXITCODE -eq 0) 'Cannot initialize the source fixture.'
     $cmake = Join-Path $fixture '.temp/tools/cmake.bat'
@@ -132,6 +138,13 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
         Assert ($build.Count -eq 1 -and $build[0].args -contains "--$($mode.ToLowerInvariant())") 'The requested Flutter configuration was not forwarded.'
         Assert ($build[0].args -contains '--dart-define=APP_VERSION=1.2.3') 'The pubspec version was not forwarded.'
         Assert ($build[0].localValue -eq '$(literal value; not executed)') 'Project environment values were evaluated or omitted.'
+        $engine = @($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'build' })
+        Assert ($engine.Count -eq 1 -and $engine[0].args -contains '--locked') 'The Rust engine did not use the locked dependencies.'
+        Assert (($engine[0].args -contains '--release') -eq ($mode -eq 'Release')) 'The Rust engine used the wrong build profile.'
+        Assert ($engine[0].args -contains (Join-Path $fixture 'build/lan_transfer_engine')) 'The Rust engine used the wrong target directory.'
+        Assert ($engine[0].cwd -eq (Join-Path $fixture 'native/lan_transfer_engine')) 'The Rust engine used the wrong manifest directory.'
+        Assert ($engine[0].cargoHome -eq (Join-Path $fixture '.temp/cargo home')) 'The relative Cargo home was not resolved from the checkout.'
+        Assert ($engine[0].rustupHome -eq (Join-Path $fixture '.temp/rustup home')) 'The relative Rustup home was not resolved from the checkout.'
         Assert (@($calls | Where-Object { $_.tool -eq 'cmake' -and $_.args -contains $mode }).Count -eq 1) 'The bridge used the wrong build configuration.'
         Assert (@($calls | Where-Object { $_.tool -eq 'inno' }).Count -eq 0) 'Executable-only builds invoked Inno Setup.'
         Assert (!(Test-Path -LiteralPath (Join-Path $fixture 'dist'))) 'Executable-only builds created release packages.'
@@ -149,6 +162,12 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
     catch { if ($_.Exception.Message -notlike '*failed with exit code 7') { throw } }
     Assert-Restored
     Assert (@(Read-Calls | Where-Object { $_.tool -ne 'flutter' }).Count -eq 0) 'Build continued after a failed command.'
+    [IO.File]::WriteAllText((Join-Path $fixture '.temp/calls.jsonl'), '')
+    $env:FLSL_BUILD_TEST_FAIL = 'cargo'
+    try { & $builder -CMake $cmake; throw 'Expected Rust build failure.' }
+    catch { if ($_.Exception.Message -notlike '*failed with exit code 7') { throw } }
+    Assert-Restored
+    Assert (@(Read-Calls | Where-Object { $_.tool -in @('dart', 'cmake') }).Count -eq 0) 'Build continued after a failed Rust command.'
     $env:FLSL_BUILD_TEST_FAIL = $null
 
     foreach ($skip in @($true, $false)) {
@@ -156,9 +175,13 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
         & $packager -SkipChecks:$skip -FullTests
         Assert-Restored
         $calls = Read-Calls
-        $checks = @($calls | Where-Object { $_.tool -in @('runner-check', 'native-check', 'flutter-check') -or $_.args -contains 'analyze' -or $_.args -contains 'test' -or $_.args -contains 'vet' })
+        $checks = @($calls | Where-Object { $_.tool -in @('runner-check', 'native-check', 'flutter-check') -or $_.args -contains 'analyze' -or $_.args -contains 'test' -or $_.args -contains 'clippy' })
         Assert (($checks.Count -eq 0) -eq $skip) 'Release check selection was not respected.'
-        if (!$skip) { Assert (@($calls | Where-Object { $_.tool -eq 'flutter-check' -and $_.args -contains 'True' }).Count -eq 1) 'FullTests was not forwarded.' }
+        if (!$skip) {
+            Assert (@($calls | Where-Object { $_.tool -eq 'flutter-check' -and $_.args -contains 'True' }).Count -eq 1) 'FullTests was not forwarded.'
+            Assert (@($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'test' -and $_.args -contains '--locked' }).Count -eq 1) 'Rust tests did not use the locked dependencies.'
+            Assert (@($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'clippy' -and $_.args -contains '--locked' -and $_.args -contains '-D' -and $_.args -contains 'warnings' }).Count -eq 1) 'Rust warning checks were not run.'
+        }
         $artifacts = @(Get-ChildItem -LiteralPath (Join-Path $fixture 'dist') -File)
         Assert ($artifacts.Count -eq 6) 'The packager did not create six release artifacts.'
         foreach ($artifact in ($artifacts | Where-Object { $_.Extension -ne '.sha256' })) {
@@ -167,7 +190,7 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
         }
         $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $fixture 'dist/FlSteamLua-1.2.3-source.zip'))
         try {
-            foreach ($name in @('scripts/build-windows.ps1', 'scripts/build-environment.ps1', 'build.env.example', 'README.en.md', 'THIRD-PARTY-NOTICES.en.md')) { Assert ($null -ne $archive.GetEntry($name)) "Source archive missing $name" }
+            foreach ($name in @('scripts/build-windows.ps1', 'scripts/build-environment.ps1', 'build.env.example', 'README.en.md', 'THIRD-PARTY-NOTICES.en.md', 'native/lan_transfer_engine/Cargo.toml', 'native/lan_transfer_engine/Cargo.lock')) { Assert ($null -ne $archive.GetEntry($name)) "Source archive missing $name" }
             Assert ($null -eq $archive.GetEntry('build.env')) 'The local environment file leaked into the source archive.'
         } finally { $archive.Dispose() }
     }
@@ -185,7 +208,10 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
     & (Join-Path $fixture 'scripts/build-environment.ps1') flutter --version
     Assert ((Read-Calls)[0].args -contains '--version') 'Flutter was not discovered from PATH without build.env.'
     Write-FixtureText 'build.env' $config
-    Write-Output 'PASS: Debug/Release builds, packages and SHA-256, local configuration and PATH discovery, source exclusion, failure boundaries and environment restoration.'
+    [IO.File]::WriteAllText((Join-Path $fixture '.temp/calls.jsonl'), '')
+    & (Join-Path $fixture 'scripts/build-environment.ps1') cargo --version
+    Assert ((Read-Calls)[0].tool -eq 'cargo' -and (Read-Calls)[0].args -contains '--version') 'The configured Cargo command was not used.'
+    Write-Output 'PASS: Debug/Release Rust builds, packages and SHA-256, local configuration and PATH discovery, source exclusion, failure boundaries and environment restoration.'
 } finally {
     foreach ($name in $previousEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $previousEnvironment[$name], 'Process') }
     $resolved = [IO.Path]::GetFullPath($fixture)

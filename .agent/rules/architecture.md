@@ -38,7 +38,7 @@ The package contract and selection examples are in [UI_ARCHITECTURE](../../docs/
 
 ## Native and protocol changes
 
-- Keep protocol parsing and validation at the Dart/Go/C++ process or FFI boundary. Pass parsed typed data internally.
+- Keep protocol parsing and validation at the Dart/Rust/C++ process or FFI boundary. Pass parsed typed data internally.
 - A protocol change checks its producer and consumer together: field names and types, encoding, errors, cancellation, completion, and ownership. Do not change only one end or double-encode JSON values.
 - Verify the affected existing protocol tests and native build, in addition to Dart tests that consume the changed interface. A portable test cannot establish real Windows process, registry, Steam, or device behavior.
 - Live Steam/game checks are low-frequency: one isolated smoke when needed, with another run only after a new change or concrete failure justifies it.

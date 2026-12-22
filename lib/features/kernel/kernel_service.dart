@@ -100,14 +100,6 @@ const _installNames = {
   'version.dll.disabled': 'version.dll.disabled',
 };
 
-const _baseNames = [
-  'OpenSteamTool.dll',
-  'xinput1_4.dll',
-  'dwmapi.dll',
-  'version.dll',
-  'bin/dwmapi.dll',
-  'bin/version.dll',
-];
 const _tomlTargets = [
   ('pattern', 'steamclient'),
   ('pattern', 'steamui'),
@@ -123,8 +115,6 @@ const _foreignKernelFiles = {
   'CaigamerQ.dll': 'TB/BIAO',
   'bin/winmm.dll': 'TB/BIAO',
 };
-const _dwmapiEntryNames = ['bin/dwmapi.dll', 'dwmapi.dll'];
-const _versionEntryNames = ['version.dll', 'bin/version.dll'];
 const _suffixes = ['', '.disabled', '.off'];
 const _maxPackageBytes = 200 * 1024 * 1024;
 const _maxUncompressedBytes = 512 * 1024 * 1024;
@@ -1161,11 +1151,7 @@ class KernelService extends ChangeNotifier {
     await _writeMeta(package);
     _replacePackage(package);
     final entryNames = entries.keys.map(_managedPath).toSet();
-    if (!entryNames.contains('dwmapi.dll') &&
-        !entryNames.contains(p.join('bin', 'dwmapi.dll')) &&
-        !entryNames.contains('version.dll') &&
-        !entryNames.contains('dwmapi.dll.disabled') &&
-        !entryNames.contains('version.dll.disabled')) {
+    if (_availableInjectionEntries(entryNames).isEmpty) {
       _warnings.add(
         'Imported package has no injection entry; switching requires an existing compatible entry.',
       );
@@ -1241,7 +1227,10 @@ class KernelService extends ChangeNotifier {
       final steam = await _requireStoppedSteam();
       final install = installRoot;
       context?.checkCancelled();
-      final priorMode = _currentInjectionMode(install);
+      final priorEntry = _currentInjectionEntry(install);
+      final priorBackup = _backupEntryPresentOnDisk(install)
+          ? _backupEntryEnabledOnDisk(install)
+          : null;
       await _ensureSteamSignatures(steam, context: context);
       final backup = await _createBackup(
         install,
@@ -1281,7 +1270,26 @@ class KernelService extends ChangeNotifier {
           await _fileWriter(File(p.join(install, entry.key)), entry.value);
         }
         if (installMode == KernelInstallMode.steamDirectory) {
-          await _normalizeEntry(install, priorMode);
+          final available = _availableInjectionEntries(
+            entries.keys.map(_managedPath),
+          );
+          final mainEntries = available
+              .where((entry) => !entry.isBackup)
+              .toList();
+          final targetEntry =
+              priorEntry != null && mainEntries.contains(priorEntry)
+              ? priorEntry
+              : mainEntries.firstOrNull;
+          final backupAvailable = available.contains(InjectionEntry.xinput1_4);
+          if (targetEntry == null && !backupAvailable) {
+            throw StateError('Package is missing all supported entries');
+          }
+          final backupEnabled = backupAvailable ? (priorBackup ?? true) : false;
+          await _normalizeEntry(
+            install,
+            targetEntry,
+            backupEntryEnabled: backupEnabled,
+          );
         }
         await _syncInstallationModeFlag();
         await _writeState(package.id);
@@ -1423,15 +1431,20 @@ class KernelService extends ChangeNotifier {
   Future<int> setEnabled(bool enabled) async => _exclusive(() async {
     await _requireStoppedSteam();
     final install = installRoot;
-    final mode = _currentInjectionMode(install);
-    final entryNames = mode == InjectionMode.version
-        ? _versionEntryNames
-        : _dwmapiEntryNames;
-    final allEntryNames = {
-      ...entryNames,
-      ..._versionEntryNames,
-      ..._dwmapiEntryNames,
-    }.toList();
+    final mainEntry = _currentInjectionEntry(install);
+    final backupEnabled = _backupEntryEnabledOnDisk(install);
+    if (enabled && mainEntry == null && !backupEnabled) {
+      throw StateError('No injection entry is available');
+    }
+    final activeEntryNames = {
+      for (final entry in InjectionEntry.values)
+        if (_entryActiveOnDisk(install, entry))
+          ...entry.files.map(_managedPath),
+    };
+    final selectedEntryNames = {
+      if (mainEntry != null) ...mainEntry.files.map(_managedPath),
+      if (backupEnabled) ...InjectionEntry.xinput1_4.files.map(_managedPath),
+    };
     final backup = await _createBackup(
       install,
       enabled ? 'Enable kernel' : 'Disable kernel',
@@ -1439,14 +1452,8 @@ class KernelService extends ChangeNotifier {
     var changed = 0;
     try {
       final targets = enabled
-          ? ['OpenSteamTool.dll', 'xinput1_4.dll', ...entryNames]
-          : [
-              'OpenSteamTool.dll',
-              'xinput1_4.dll',
-              for (final name in allEntryNames)
-                if (File(p.join(install, _managedPath(name))).existsSync())
-                  name,
-            ];
+          ? ['OpenSteamTool.dll', ...selectedEntryNames]
+          : ['OpenSteamTool.dll', ...activeEntryNames];
       for (final name in targets) {
         final path = _managedPath(name);
         final from = File(p.join(install, '$path${enabled ? '.off' : ''}'));
@@ -1470,7 +1477,11 @@ class KernelService extends ChangeNotifier {
         );
       }
       if (enabled && installMode != KernelInstallMode.dedicatedDirectory) {
-        await _normalizeEntry(install, mode);
+        await _normalizeEntry(
+          install,
+          mainEntry,
+          backupEntryEnabled: backupEnabled,
+        );
       }
     } catch (_) {
       await _applyBackup(install, backup);
@@ -1482,30 +1493,73 @@ class KernelService extends ChangeNotifier {
     return changed;
   });
 
-  Future<void> setInjectionMode(InjectionMode mode) async =>
-      _exclusive(() async {
-        await _requireStoppedSteam();
-        final install = installRoot;
-        if (installMode == KernelInstallMode.dedicatedDirectory) {
-          throw StateError(
-            'FlSteamLua directory installation uses external injection',
-          );
-        }
-        if (!_installed.installed ||
-            !File(p.join(install, 'OpenSteamTool.dll')).existsSync()) {
-          throw StateError('Enable the kernel before changing injection entry');
-        }
-        final backup = await _createBackup(install, 'Change injection entry');
-        try {
-          await _normalizeEntry(install, mode);
-        } catch (_) {
-          await _applyBackup(install, backup);
-          rethrow;
-        }
-        await _detectInstalled();
-        await _completeBackup(backup);
-        notifyListeners();
-      });
+  Future<void> setInjectionEntry(
+    InjectionEntry entry,
+  ) async => _exclusive(() async {
+    await _requireStoppedSteam();
+    final install = installRoot;
+    if (entry.isBackup) {
+      throw ArgumentError.value(entry, 'entry', 'Expected a primary entry');
+    }
+    if (installMode == KernelInstallMode.dedicatedDirectory) {
+      throw StateError(
+        'FlSteamLua directory installation uses external injection',
+      );
+    }
+    if (!_installed.installed ||
+        !File(p.join(install, 'OpenSteamTool.dll')).existsSync()) {
+      throw StateError('Enable the kernel before changing injection entry');
+    }
+    if (!_entryPresentOnDisk(install, entry)) {
+      throw StateError('Injection entry ${entry.fileName} is not installed');
+    }
+    final backupEnabled = _backupEntryEnabledOnDisk(install);
+    final backup = await _createBackup(install, 'Change injection entry');
+    try {
+      await _normalizeEntry(install, entry, backupEntryEnabled: backupEnabled);
+    } catch (_) {
+      await _applyBackup(install, backup);
+      rethrow;
+    }
+    await _detectInstalled();
+    await _completeBackup(backup);
+    notifyListeners();
+  });
+
+  Future<void> setBackupEntryEnabled(bool enabled) async => _exclusive(
+    () async {
+      await _requireStoppedSteam();
+      final install = installRoot;
+      if (installMode == KernelInstallMode.dedicatedDirectory) {
+        throw StateError(
+          'FlSteamLua directory installation uses external injection',
+        );
+      }
+      if (!_installed.installed ||
+          !File(p.join(install, 'OpenSteamTool.dll')).existsSync()) {
+        throw StateError('Enable the kernel before changing injection entry');
+      }
+      if (!_entryPresentOnDisk(install, InjectionEntry.xinput1_4)) {
+        throw StateError('Backup injection entry is not installed');
+      }
+      final mainEntry = _currentInjectionEntry(install);
+      final backup = await _createBackup(
+        install,
+        enabled
+            ? 'Enable backup injection entry'
+            : 'Disable backup injection entry',
+      );
+      try {
+        await _normalizeEntry(install, mainEntry, backupEntryEnabled: enabled);
+      } catch (_) {
+        await _applyBackup(install, backup);
+        rethrow;
+      }
+      await _detectInstalled();
+      await _completeBackup(backup);
+      notifyListeners();
+    },
+  );
 
   Future<List<ForeignKernelFile>> scanForeignKernels() async {
     final steam = settings.steamPath;
@@ -2753,7 +2807,10 @@ class KernelService extends ChangeNotifier {
   }
 
   List<String> get _managedNames => [
-    for (final base in _baseNames)
+    for (final base in [
+      'OpenSteamTool.dll',
+      for (final entry in InjectionEntry.values) ...entry.files,
+    ])
       for (final suffix in _suffixes) '${_managedPath(base)}$suffix',
   ];
 
@@ -2820,45 +2877,107 @@ class KernelService extends ChangeNotifier {
     return result;
   }
 
-  InjectionMode _currentInjectionMode(String steam) {
-    for (final name in _versionEntryNames) {
-      if (File(p.join(steam, _managedPath(name))).existsSync()) {
-        return InjectionMode.version;
-      }
-    }
-    for (final name in _dwmapiEntryNames) {
-      if (File(p.join(steam, _managedPath(name))).existsSync()) {
-        return InjectionMode.dwmapi;
-      }
-    }
-    final stored = settings.get<String>('kernelInjectionMode', '');
-    if (stored == InjectionMode.version.name) {
-      return InjectionMode.version;
-    }
-    if (stored == InjectionMode.dwmapi.name) {
-      return InjectionMode.dwmapi;
-    }
-    for (final name in _versionEntryNames) {
-      if (File(p.join(steam, '${_managedPath(name)}.off')).existsSync()) {
-        return InjectionMode.version;
-      }
-    }
-    return InjectionMode.dwmapi;
+  List<InjectionEntry> _availableInjectionEntries(Iterable<String> files) {
+    final normalized = files.map(_managedPath).toSet();
+    return [
+      for (final entry in InjectionEntry.values)
+        if (entry.files.any((name) {
+          final path = _managedPath(name);
+          return _suffixes.any((suffix) => normalized.contains('$path$suffix'));
+        }))
+          entry,
+    ];
   }
 
-  Future<void> _normalizeEntry(String steam, InjectionMode mode) async {
-    final entries = mode == InjectionMode.version
-        ? _versionEntryNames
-        : _dwmapiEntryNames;
-    final otherEntries = mode == InjectionMode.version
-        ? _dwmapiEntryNames
-        : _versionEntryNames;
-    final active = await _activateEntry(steam, entries);
-    if (active == null) {
-      throw StateError('Package is missing required entry ${entries.first}');
+  bool _entryPresentOnDisk(String steam, InjectionEntry entry) =>
+      entry.files.any((name) {
+        final path = _managedPath(name);
+        return _suffixes.any(
+          (suffix) => File(p.join(steam, '$path$suffix')).existsSync(),
+        );
+      });
+
+  bool _entryActiveOnDisk(String steam, InjectionEntry entry) => entry.files
+      .any((name) => File(p.join(steam, _managedPath(name))).existsSync());
+
+  bool _backupEntryPresentOnDisk(String steam) =>
+      _entryPresentOnDisk(steam, InjectionEntry.xinput1_4);
+
+  bool _backupEntryEnabledOnDisk(String steam) {
+    if (_entryActiveOnDisk(steam, InjectionEntry.xinput1_4)) return true;
+    return InjectionEntry.xinput1_4.files.any(
+      (name) => File(p.join(steam, '${_managedPath(name)}.off')).existsSync(),
+    );
+  }
+
+  InjectionEntry? _currentInjectionEntry(String steam) {
+    final available = [
+      for (final entry in InjectionEntry.values)
+        if (!entry.isBackup && _entryPresentOnDisk(steam, entry)) entry,
+    ];
+    if (available.isEmpty) return null;
+    final active = available
+        .where((entry) => _entryActiveOnDisk(steam, entry))
+        .toList();
+    if (active.length == 1) return active.single;
+    final stored = settings.get<String>('kernelInjectionMode', '');
+    final storedEntry = InjectionEntry.values
+        .where((entry) => !entry.isBackup && entry.name == stored)
+        .firstOrNull;
+    if (storedEntry != null && available.contains(storedEntry)) {
+      return storedEntry;
     }
-    await _deactivateEntries(steam, otherEntries);
-    await settings.set('kernelInjectionMode', mode.name);
+    if (active.isNotEmpty) return active.first;
+    final off = available.where(
+      (entry) => entry.files.any(
+        (name) => File(p.join(steam, '${_managedPath(name)}.off')).existsSync(),
+      ),
+    );
+    return off.firstOrNull ?? available.first;
+  }
+
+  Future<void> _normalizeEntry(
+    String steam,
+    InjectionEntry? mainEntry, {
+    required bool backupEntryEnabled,
+  }) async {
+    if (mainEntry != null) {
+      if (mainEntry.isBackup) {
+        throw ArgumentError.value(
+          mainEntry,
+          'mainEntry',
+          'Expected a primary entry',
+        );
+      }
+      final active = await _activateEntry(
+        steam,
+        mainEntry.files.map(_managedPath).toList(),
+      );
+      if (active == null) {
+        throw StateError(
+          'Package is missing required entry ${mainEntry.fileName}',
+        );
+      }
+    }
+    for (final entry in InjectionEntry.values) {
+      if (entry.isBackup || entry == mainEntry) continue;
+      await _deactivateEntries(steam, entry.files.map(_managedPath).toList());
+    }
+    if (backupEntryEnabled) {
+      final active = await _activateEntry(
+        steam,
+        InjectionEntry.xinput1_4.files.map(_managedPath).toList(),
+      );
+      if (active == null) {
+        throw StateError('Package is missing backup entry xinput1_4.dll');
+      }
+    } else {
+      await _deactivateEntries(
+        steam,
+        InjectionEntry.xinput1_4.files.map(_managedPath).toList(),
+      );
+    }
+    await settings.set('kernelInjectionMode', mainEntry?.name ?? '');
   }
 
   Future<String?> _activateEntry(String steam, List<String> names) async {
@@ -3085,14 +3204,32 @@ class KernelService extends ChangeNotifier {
       return;
     }
     final files = await _existingManaged(root);
-    final dwm = _hasActiveEntry(files, _dwmapiEntryNames);
-    final version = _hasActiveEntry(files, _versionEntryNames);
+    final available = _availableInjectionEntries(files);
+    final activeMain = available
+        .where((entry) => !entry.isBackup && _hasActiveEntry(files, entry))
+        .toList();
+    final backupActive = _hasActiveEntry(files, InjectionEntry.xinput1_4);
+    final backupEnabled =
+        backupActive ||
+        InjectionEntry.xinput1_4.files.any(
+          (name) => files.contains('${_managedPath(name)}.off'),
+        );
+    final conflict = activeMain.length > 1;
+    InjectionEntry? selected;
+    if (activeMain.length == 1) {
+      selected = activeMain.single;
+    } else {
+      final stored = settings.get<String>('kernelInjectionMode', '');
+      selected = available
+          .where((entry) => !entry.isBackup && entry.name == stored)
+          .firstOrNull;
+      selected ??= activeMain.firstOrNull;
+      selected ??= available.where((entry) => !entry.isBackup).firstOrNull;
+    }
     final bodyPresent =
         files.contains('OpenSteamTool.dll') ||
         files.contains('OpenSteamTool.dll.off');
-    final disabled =
-        files.contains('OpenSteamTool.dll.off') ||
-        files.contains('xinput1_4.dll.off');
+    final disabled = files.contains('OpenSteamTool.dll.off');
     final core = File(
       p.join(
         root,
@@ -3107,18 +3244,23 @@ class KernelService extends ChangeNotifier {
       localVersion = await Isolate.run(() => _extractVersion(bytes));
     }
     final external = installMode == KernelInstallMode.dedicatedDirectory;
+    final entryState = external && bodyPresent && !disabled
+        ? InjectionEntryState.external
+        : conflict
+        ? InjectionEntryState.conflict
+        : activeMain.isNotEmpty || backupActive
+        ? InjectionEntryState.active
+        : InjectionEntryState.none;
     _installed = KernelInstallation(
       installed: bodyPresent,
-      enabled: bodyPresent && !disabled && (external || dwm != version),
-      entryState: external && bodyPresent && !disabled
-          ? InjectionEntryState.external
-          : dwm && version
-          ? InjectionEntryState.bothActive
-          : dwm
-          ? InjectionEntryState.dwmapi
-          : version
-          ? InjectionEntryState.version
-          : InjectionEntryState.none,
+      enabled:
+          bodyPresent &&
+          !disabled &&
+          (external || !conflict && (activeMain.isNotEmpty || backupActive)),
+      entryState: entryState,
+      injectionEntry: selected,
+      availableInjectionEntries: available,
+      backupEntryEnabled: backupEnabled,
       version: localVersion,
       files: files,
     );
@@ -3136,8 +3278,8 @@ class KernelService extends ChangeNotifier {
     );
   }
 
-  static bool _hasActiveEntry(List<String> files, List<String> names) =>
-      names.any((name) => files.contains(_managedPath(name)));
+  static bool _hasActiveEntry(List<String> files, InjectionEntry entry) =>
+      entry.files.any((name) => files.contains(_managedPath(name)));
 
   static String? _extractVersion(List<int> bytes) {
     final legacy = _legacyVersionHashes[sha256.convert(bytes).toString()];

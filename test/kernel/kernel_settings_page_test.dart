@@ -83,7 +83,9 @@ class _KernelUpdateFixture extends KernelService {
   KernelInstallation get installed => KernelInstallation(
     installed: true,
     enabled: true,
-    entryState: InjectionEntryState.dwmapi,
+    entryState: InjectionEntryState.active,
+    injectionEntry: InjectionEntry.dwmapi,
+    availableInjectionEntries: const [InjectionEntry.dwmapi],
     version: installedVersion,
   );
 
@@ -483,6 +485,62 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'injection entry selector only lists installed primary entries with backup toggle',
+    (tester) async {
+      await tester.runAsync(() async {
+        await File(p.join(steam.path, 'OpenSteamTool.dll'))
+            .writeAsString('core');
+        await File(p.join(steam.path, 'dwmapi.dll')).writeAsString('dwm');
+        await File(p.join(steam.path, 'xinput1_4.dll')).writeAsString('backup');
+        await service.loadLocal();
+      });
+      await tester.binding.setSurfaceSize(const Size(1200, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        TestApp(
+          locale: const Locale('en'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: appLocalizationsDelegates,
+          theme: appui.buildAppTheme(),
+          home: KernelSettingsPage(
+            service: service,
+            tasks: tasks,
+            settings: settings,
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      final selector = find.byKey(const ValueKey('primary-injection-entry'));
+      expect(selector, findsOneWidget);
+      expect(find.text('Primary injection entry'), findsOneWidget);
+      expect(find.text('version.dll'), findsNothing);
+      await tester.tap(selector);
+      await tester.pumpAndSettle();
+      final menu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
+      expect(menu.items.map((item) => item.label), ['dwmapi.dll']);
+      Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
+      await tester.pumpAndSettle();
+
+      final backup = find.byKey(const ValueKey('backup-injection-entry'));
+      expect(backup, findsOneWidget);
+      expect(find.text('xinput1_4.dll backup entry'), findsOneWidget);
+      final backupSwitch = find.descendant(
+        of: backup,
+        matching: find.byType(ui.Switch),
+      );
+      expect(tester.widget<ui.Switch>(backupSwitch).value, isTrue);
+      expect(tester.widget<ui.Switch>(backupSwitch).onChanged, isNotNull);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('recovery backups move to a side sheet', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1200, 1200));
     addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -660,6 +718,7 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
         theme: appui.buildAppTheme(),
+        builder: (_, child) => flapp.StatusManager(child: child!),
         home: KernelManifestSettingsPage(service: service),
       ),
     );
@@ -678,6 +737,14 @@ void main() {
       find.byKey(const ValueKey('manifest-code-source-script:request-codes')),
       findsOneWidget,
     );
+
+    await tester.tap(find.byTooltip('Save'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(
+      find.text(localizationsFor('en').selectAtLeastOneManifestCodeSource),
+      findsOneWidget,
+    );
+    expect(find.byType(ui.NullStatus), findsNothing);
 
     await tester.tap(find.text('Request codes'));
     await tester.pump();

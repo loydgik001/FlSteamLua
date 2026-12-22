@@ -84,7 +84,6 @@ class CloudStorageFormState extends State<CloudStorageForm> {
   final _invalid = <String>{};
   bool _saving = false;
   Completer<void>? _authorization;
-  String? _error;
   bool _dirty = false;
   late final _name = TextEditingController(text: widget.initialName);
   late Map<String, dynamic> _tokens = {...widget.initialValues};
@@ -118,10 +117,7 @@ class CloudStorageFormState extends State<CloudStorageForm> {
   Future<void> _authorize() async {
     final authorization = Completer<void>();
     _authorization = authorization;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() => _saving = true);
     try {
       final tokens = await widget.service.authorizeStorage(
         _provider,
@@ -137,7 +133,7 @@ class CloudStorageFormState extends State<CloudStorageForm> {
       // Cancelling login leaves the draft unchanged.
     } catch (error) {
       if (mounted && !authorization.isCompleted) {
-        setState(() => _error = appui.appErrorText(context, error));
+        appui.showAppError(context, error);
       }
     } finally {
       _authorization = null;
@@ -201,10 +197,9 @@ class CloudStorageFormState extends State<CloudStorageForm> {
         _signPayload = values['sign_payload'] == true;
         _uploadBufferMiB = values['upload_inflight_mb'] as int? ?? 24;
         _invalid.clear();
-        _error = null;
       });
     } catch (error) {
-      if (mounted) setState(() => _error = appui.appErrorText(context, error));
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -292,7 +287,6 @@ class CloudStorageFormState extends State<CloudStorageForm> {
             onChanged: (_) => setState(() {
               _edited();
               _invalid.remove(field);
-              _error = null;
             }),
           )
         : flapp.FormRowTextField(
@@ -304,7 +298,6 @@ class CloudStorageFormState extends State<CloudStorageForm> {
             onChanged: (_) => setState(() {
               _edited();
               _invalid.remove(field);
-              _error = null;
             }),
             keyboardType: field == 'timeout_sec'
                 ? TextInputType.number
@@ -359,8 +352,10 @@ class CloudStorageFormState extends State<CloudStorageForm> {
       if (_controllers[field]!.text.trim().isEmpty) _invalid.add(field);
     }
     if (_invalid.isNotEmpty) {
-      setState(
-        () => _error = context.l10n.fillRequiredFields(
+      setState(() {});
+      appui.showAppError(
+        context,
+        context.l10n.fillRequiredFields(
           _invalid.map((field) => _fieldLabel(context, field)).join('、'),
         ),
       );
@@ -375,10 +370,8 @@ class CloudStorageFormState extends State<CloudStorageForm> {
           !{'https', if (_allowHttp) 'http'}.contains(uri.scheme) ||
           uri.host.isEmpty ||
           uri.userInfo.isNotEmpty) {
-        setState(() {
-          _invalid.add(field);
-          _error = context.l10n.cloudAddressInvalid;
-        });
+        setState(() => _invalid.add(field));
+        appui.showAppError(context, context.l10n.cloudAddressInvalid);
         return;
       }
     }
@@ -386,16 +379,11 @@ class CloudStorageFormState extends State<CloudStorageForm> {
     if (_provider == 'webdav' &&
         ((values['timeout_sec'] as int) < 0 ||
             (values['timeout_sec'] as int) > 300)) {
-      setState(() {
-        _invalid.add('timeout_sec');
-        _error = context.l10n.cloudTimeoutInvalid;
-      });
+      setState(() => _invalid.add('timeout_sec'));
+      appui.showAppError(context, context.l10n.cloudTimeoutInvalid);
       return;
     }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() => _saving = true);
     try {
       await widget.service.saveStorage(
         id: widget.profileId,
@@ -406,10 +394,7 @@ class CloudStorageFormState extends State<CloudStorageForm> {
       _dirty = false;
       if (mounted) Navigator.of(context).pop(true);
     } catch (error) {
-      if (mounted) {
-        setState(() => _error = appui.appErrorText(context, error));
-        appui.showAppError(context, error);
-      }
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -433,7 +418,6 @@ class CloudStorageFormState extends State<CloudStorageForm> {
         onCancel: _cancel,
         canSave: available,
         saving: _saving,
-        error: _error,
         children: [
           ui.generateSection(
             title: context.l10n.basicInfo,
@@ -484,7 +468,6 @@ class CloudStorageFormState extends State<CloudStorageForm> {
                         _auth = value;
                         _edited();
                         _invalid.clear();
-                        _error = null;
                       });
                     }
                   },

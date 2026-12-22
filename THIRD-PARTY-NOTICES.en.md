@@ -100,27 +100,13 @@ official release of either upstream project.
 - Licenses: BSD 3-Clause. Package license texts are included in Flutter's generated license registry and the in-app license browser.
 - Usage: GitHub-flavored Markdown rendering for application and kernel release notes.
 
-## Go runtime
+## LocalSend and the Rust LAN engine
 
-- Source: https://go.dev/
-- Copyright (c) 2009 The Go Authors.
-- License: BSD 3-Clause; the notice is included in
-  `assets/licenses/Go-BSD-3-Clause.txt`.
-- Usage: the standalone `lan_transfer_engine.exe` contains the Go runtime and
-  standard library. FlSteamLua's Go transport implementation is original code
-  and does not interoperate with Steam's private LAN content protocol.
+[LocalSend](https://github.com/localsend/localsend/tree/c9c3e3fc01fbf96a835838b067a30f51787344bc) is pinned to `c9c3e3fc01fbf96a835838b067a30f51787344bc`, Copyright 2022–2026 Tien Nam Do, under Apache-2.0. Its original license remains in `assets/licenses/LocalSend-Apache-2.0.txt`. It supplies discovery, HTTPS identity, receive confirmation, file-token and cancellation lifecycle references. See [upstream records](docs/UPSTREAMS.en.md) for the protocol revision, game extensions and implementation boundaries.
 
-## LZ4 for Go
+The standalone `lan_transfer_engine.exe` contains the Rust runtime, Copyright (c) The Rust Project Contributors. Its original MIT and Apache-2.0 texts remain in `assets/licenses/Rust-MIT.txt` and `assets/licenses/Rust-Apache-2.0.txt`. `native/lan_transfer_engine/Cargo.lock` pins dependencies; their original copyrights, licenses and NOTICE files are collected in `assets/licenses/Rust-LAN-Third-Party.txt` and displayed in the application license browser.
 
-- Source: https://github.com/pierrec/lz4
-- Go module: `github.com/pierrec/lz4/v4`, version `v4.1.35`, pinned in
-  `native/lan_transfer_engine/go.mod` and `go.sum`.
-- Copyright (c) 2015, Pierre Curto.
-- License: BSD 3-Clause; the unmodified notice is retained in
-  `assets/licenses/LZ4-Go-BSD-3-Clause.txt` and the in-app license browser.
-- Usage: optional independent-block compression and bounded decompression in
-  `lan_transfer_engine.exe`. Encoded blocks are prepared before each recipient's
-  separate TLS encryption. Zstandard is not a runtime dependency.
+Tokio supplies asynchronous tasks and I/O, Axum/Reqwest supplies parallel HTTPS transfer, Rustls/ring handles TLS, `lz4_flex` supplies optional block compression and bounded decompression, and SHA1/SHA256 validates Steam data and installation files. `scripts/collect-lan-licenses.py` generates the dependency notice from Cargo packages' original files.
 
 ## CloudRedirect
 

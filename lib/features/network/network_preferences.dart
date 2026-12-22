@@ -11,6 +11,7 @@ import '../../core/task_center.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
 
+import 'github_download_environment.dart';
 import 'network_proxy.dart';
 import 'heybox_request.dart';
 
@@ -88,7 +89,12 @@ class NetworkPreferences {
     'gh-proxy.com',
     'ghfast.top',
     'gh-proxy.org',
+    'github.moeyy.xyz',
+    'ghps.cc',
+    'gh.api.99988866.xyz',
+    'fastly.jsdelivr.net',
   ];
+  static const jsdelivrMirrorHost = 'fastly.jsdelivr.net';
   static const customMirrorId = 'custom';
   static const smartMirrorId = 'auto';
   static const mirrorOptions = [smartMirrorId, ...mirrorHosts, customMirrorId];
@@ -162,13 +168,27 @@ class NetworkPreferences {
     return uri.replace(path: path).toString();
   }
 
-  static String? mirrorBaseFor(SettingsStore settings) {
-    final selection = mirrorSelectionFor(settings);
-    if (selection == 'direct' || selection == smartMirrorId) return null;
-    if (selection == customMirrorId) {
-      return normalizeMirror(settings.get<String>('githubMirrorCustom', ''));
-    }
-    return mirrorHosts.contains(selection) ? 'https://$selection' : null;
+  Uri? downloadUriFor(String host, Uri original) {
+    if (host == 'direct') return original;
+    if (host == jsdelivrMirrorHost) return _jsdelivrUri(original);
+    final base = _mirrorBase(host);
+    return base == null ? null : Uri.parse('$base/$original');
+  }
+
+  static Uri? _jsdelivrUri(Uri original) {
+    if (original.host != 'raw.githubusercontent.com') return null;
+    final parts = original.pathSegments;
+    if (parts.length < 4) return null;
+    return Uri(
+      scheme: 'https',
+      host: jsdelivrMirrorHost,
+      pathSegments: [
+        'gh',
+        parts[0],
+        '${parts[1]}@${parts[2]}',
+        ...parts.skip(3),
+      ],
+    );
   }
 
   Future<void> setCoverSource(String id) {
@@ -545,9 +565,7 @@ class NetworkPreferences {
   };
 
   Uri? _mirrorProbeUri(String host) {
-    if (host == 'direct') return Uri.parse(_mirrorProbeSource);
-    final base = _mirrorBase(host);
-    return base == null ? null : Uri.parse('$base/$_mirrorProbeSource');
+    return downloadUriFor(host, Uri.parse(_mirrorProbeSource));
   }
 
   String? _mirrorBase(String host) {
@@ -556,26 +574,40 @@ class NetworkPreferences {
     return mirrorHosts.contains(host) ? 'https://$host' : null;
   }
 
-  Future<String?> _selectDownloadMirror({Future<void>? cancelled}) async {
-    for (final host in mirrorTargets) {
-      try {
-        await _probe(
-          _mirrorProbeUri(host)!,
-          cancelled: cancelled,
-          timeout: const Duration(seconds: 3),
-        );
-        return _mirrorBase(host);
-      } on http.RequestAbortedException {
-        rethrow;
-      } on http.ClientException {
-        // Try the next source when its public-file endpoint is unavailable.
-      } on TimeoutException {
-        // A bounded probe keeps selection within the download's timeout.
-      } on FormatException {
-        // A successful status can still be a mirror landing or error page.
-      }
+  Future<List<({String host, Duration elapsed})>> _probeMirrorCandidates(
+    Iterable<String> hosts, {
+    Future<void>? cancelled,
+  }) async {
+    final results = await Future.wait([
+      for (final host in hosts)
+        _probeMirrorCandidate(host, cancelled: cancelled),
+    ]);
+    return results.whereType<({String host, Duration elapsed})>().toList();
+  }
+
+  Future<({String host, Duration elapsed})?> _probeMirrorCandidate(
+    String host, {
+    Future<void>? cancelled,
+  }) async {
+    final uri = _mirrorProbeUri(host);
+    if (uri == null) return null;
+    final watch = Stopwatch()..start();
+    try {
+      await _probe(
+        uri,
+        cancelled: cancelled,
+        timeout: const Duration(seconds: 3),
+      );
+      return (host: host, elapsed: watch.elapsed);
+    } on http.RequestAbortedException {
+      rethrow;
+    } on http.ClientException {
+      return null;
+    } on TimeoutException {
+      return null;
+    } on FormatException {
+      return null;
     }
-    return null;
   }
 
   Future<void> _probe(
@@ -633,12 +665,226 @@ class NetworkPreferences {
   }
 }
 
+class _BestGithubDownload {
+  const _BestGithubDownload(this.sourceId);
+
+  final String sourceId;
+}
+
+class _GithubDownloadSelection {
+  const _GithubDownloadSelection({
+    required this.sourceId,
+    required this.targetUri,
+    required this.isMirror,
+    this.best,
+    this.cacheKey,
+    this.trackQuality = false,
+  });
+
+  const _GithubDownloadSelection.direct(Uri uri)
+    : sourceId = 'direct',
+      targetUri = uri,
+      isMirror = false,
+      best = null,
+      cacheKey = null,
+      trackQuality = false;
+
+  final String sourceId;
+  final Uri targetUri;
+  final bool isMirror;
+  final _BestGithubDownload? best;
+  final String? cacheKey;
+  final bool trackQuality;
+}
+
+class GithubSmartDownloadRuntime {
+  GithubSmartDownloadRuntime({
+    GithubDownloadEnvironment? environment,
+    this.slowDownloadWindow = const Duration(seconds: 4),
+    this.minimumSampleBytes = 256 * 1024,
+  }) : environment = environment ?? SystemGithubDownloadEnvironment();
+
+  static final shared = GithubSmartDownloadRuntime();
+
+  final GithubDownloadEnvironment environment;
+  final Duration slowDownloadWindow;
+  final int minimumSampleBytes;
+  final Map<String, _BestGithubDownload> _bestByKey = {};
+
+  Future<_GithubDownloadSelection> _select({
+    required NetworkPreferences preferences,
+    required Uri original,
+    required Future<void>? cancelled,
+  }) async {
+    if (await environment.shouldForceDirect(
+      preferences._client,
+      cancelled: cancelled,
+    )) {
+      return _GithubDownloadSelection.direct(original);
+    }
+
+    final kind = original.host == 'github.com' ? 'release' : 'raw';
+    final cacheKey = _selectionKey(preferences, kind);
+    final cached = _bestByKey[cacheKey];
+    if (cached != null) {
+      final target = preferences.downloadUriFor(cached.sourceId, original);
+      if (target != null) {
+        return _GithubDownloadSelection(
+          sourceId: cached.sourceId,
+          targetUri: target,
+          isMirror: cached.sourceId != 'direct',
+          best: cached,
+          cacheKey: cacheKey,
+          trackQuality: true,
+        );
+      }
+      _bestByKey.remove(cacheKey);
+    }
+
+    final candidates = [
+      for (final host in preferences.mirrorTargets)
+        if (preferences.downloadUriFor(host, original) != null) host,
+    ];
+    final probes = await preferences._probeMirrorCandidates(
+      candidates,
+      cancelled: cancelled,
+    );
+    ({String host, Duration elapsed})? winner;
+    for (final result in probes) {
+      if (winner == null || result.elapsed < winner.elapsed) {
+        winner = result;
+      }
+    }
+    if (winner == null) return _GithubDownloadSelection.direct(original);
+
+    final best = _BestGithubDownload(winner.host);
+    _bestByKey[cacheKey] = best;
+    return _GithubDownloadSelection(
+      sourceId: winner.host,
+      targetUri: preferences.downloadUriFor(winner.host, original)!,
+      isMirror: winner.host != 'direct',
+      best: best,
+      cacheKey: cacheKey,
+      trackQuality: true,
+    );
+  }
+
+  String _selectionKey(NetworkPreferences preferences, String kind) {
+    final mode = DartProxySettings.modeFor(preferences.settings);
+    return [
+      kind,
+      mode.name,
+      if (mode == DartProxyMode.manual)
+        DartProxySettings.manualProxyFor(preferences.settings),
+      preferences.mirrorTargets.join(','),
+      preferences.customMirror,
+    ].join('|');
+  }
+
+  void _invalidate(_GithubDownloadSelection selection) {
+    final key = selection.cacheKey;
+    final best = selection.best;
+    if (key == null || best == null) return;
+    if (identical(_bestByKey[key], best)) _bestByKey.remove(key);
+  }
+
+  http.StreamedResponse _observeResponse(
+    _GithubDownloadSelection selection,
+    http.StreamedResponse response,
+    Stopwatch watch,
+  ) {
+    if (!selection.trackQuality) return response;
+    var reported = false;
+    void reportPoor() {
+      if (reported) return;
+      reported = true;
+      _invalidate(selection);
+    }
+
+    if (watch.elapsed >= slowDownloadWindow) reportPoor();
+    final stream = _monitorDownload(response.stream, watch, reportPoor);
+    return http.StreamedResponse(
+      stream,
+      response.statusCode,
+      contentLength: response.contentLength,
+      request: response.request,
+      headers: response.headers,
+      isRedirect: response.isRedirect,
+      persistentConnection: response.persistentConnection,
+      reasonPhrase: response.reasonPhrase,
+    );
+  }
+
+  Stream<List<int>> _monitorDownload(
+    Stream<List<int>> source,
+    Stopwatch watch,
+    void Function() reportPoor,
+  ) {
+    late StreamController<List<int>> controller;
+    StreamSubscription<List<int>>? subscription;
+    Timer? timer;
+    var bytes = 0;
+    final windowMicros = slowDownloadWindow.inMicroseconds;
+    final observationFloor = slowDownloadWindow ~/ 4;
+
+    bool belowThreshold(Duration elapsed) =>
+        bytes * windowMicros < minimumSampleBytes * elapsed.inMicroseconds;
+
+    controller = StreamController<List<int>>(
+      sync: true,
+      onListen: () {
+        final remaining = slowDownloadWindow - watch.elapsed;
+        timer = Timer(remaining.isNegative ? Duration.zero : remaining, () {
+          if (belowThreshold(watch.elapsed)) reportPoor();
+        });
+        subscription = source.listen(
+          (chunk) {
+            bytes += chunk.length;
+            final elapsed = watch.elapsed;
+            if (elapsed >= observationFloor && belowThreshold(elapsed)) {
+              reportPoor();
+            }
+            controller.add(chunk);
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            timer?.cancel();
+            reportPoor();
+            controller.addError(error, stackTrace);
+          },
+          onDone: () {
+            timer?.cancel();
+            final elapsed = watch.elapsed;
+            if (bytes > 0 &&
+                elapsed >= observationFloor &&
+                belowThreshold(elapsed)) {
+              reportPoor();
+            }
+            unawaited(controller.close());
+          },
+        );
+      },
+      onPause: () => subscription?.pause(),
+      onResume: () => subscription?.resume(),
+      onCancel: () {
+        timer?.cancel();
+        return subscription?.cancel();
+      },
+    );
+    return controller.stream;
+  }
+}
+
 /// Routes anonymous public files through the selected or freshly probed source.
 class NetworkHttpClient extends http.BaseClient {
-  NetworkHttpClient({required this.settings, http.Client? inner})
-    : _inner = inner ?? http.Client();
+  NetworkHttpClient({
+    required this.settings,
+    http.Client? inner,
+    GithubSmartDownloadRuntime? smartRuntime,
+  }) : _inner = inner ?? http.Client(),
+       _smartRuntime = smartRuntime ?? GithubSmartDownloadRuntime.shared;
   final SettingsStore settings;
   final http.Client _inner;
+  final GithubSmartDownloadRuntime _smartRuntime;
 
   static bool canMirror(http.BaseRequest request) {
     final uri = request.url;
@@ -678,19 +924,48 @@ class NetworkHttpClient extends http.BaseClient {
     if (!canMirror(request)) {
       return _inner.send(request);
     }
-    final base =
-        NetworkPreferences.mirrorSelectionFor(settings) ==
-            NetworkPreferences.smartMirrorId
-        ? await NetworkPreferences(
-            settings,
-            client: _inner,
-          )._selectDownloadMirror(
-            cancelled: request is http.Abortable ? request.abortTrigger : null,
-          )
-        : NetworkPreferences.mirrorBaseFor(settings);
-    if (base == null) return _inner.send(request);
+    final preferences = NetworkPreferences(settings, client: _inner);
+    final selectionId = NetworkPreferences.mirrorSelectionFor(settings);
+    final _GithubDownloadSelection selection;
+    if (selectionId == NetworkPreferences.smartMirrorId) {
+      selection = await _smartRuntime._select(
+        preferences: preferences,
+        original: request.url,
+        cancelled: request is http.Abortable ? request.abortTrigger : null,
+      );
+    } else {
+      final target = preferences.downloadUriFor(selectionId, request.url);
+      if (target == null || target == request.url) {
+        return _inner.send(request);
+      }
+      selection = _GithubDownloadSelection(
+        sourceId: selectionId,
+        targetUri: target,
+        isMirror: true,
+      );
+    }
+
+    if (!selection.isMirror) {
+      final watch = Stopwatch()..start();
+      final http.StreamedResponse response;
+      try {
+        response = await _inner.send(request);
+      } on http.RequestAbortedException {
+        rethrow;
+      } on http.ClientException {
+        if (selection.trackQuality) _smartRuntime._invalidate(selection);
+        rethrow;
+      }
+      if (selection.trackQuality &&
+          (response.statusCode < 200 || response.statusCode >= 300)) {
+        _smartRuntime._invalidate(selection);
+      }
+      return selection.trackQuality
+          ? _smartRuntime._observeResponse(selection, response, watch)
+          : response;
+    }
+
     await request.finalize().drain<void>();
-    final mirrored = Uri.parse('$base/${request.url}');
     http.Request copy(Uri uri) {
       final result = request is http.Abortable
           ? http.AbortableRequest(
@@ -706,16 +981,20 @@ class NetworkHttpClient extends http.BaseClient {
       return result;
     }
 
+    final watch = Stopwatch()..start();
     try {
-      final response = await _inner.send(copy(mirrored));
+      final response = await _inner.send(copy(selection.targetUri));
       if (response.statusCode >= 200 && response.statusCode < 300) {
-        return response;
+        return selection.trackQuality
+            ? _smartRuntime._observeResponse(selection, response, watch)
+            : response;
       }
+      if (selection.trackQuality) _smartRuntime._invalidate(selection);
       await response.stream.drain<void>();
     } on http.RequestAbortedException {
       rethrow;
     } on http.ClientException {
-      // The original public host remains the fallback for failed mirrors.
+      if (selection.trackQuality) _smartRuntime._invalidate(selection);
     }
     return _inner.send(copy(request.url));
   }

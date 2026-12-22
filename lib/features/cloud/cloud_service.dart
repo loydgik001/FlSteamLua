@@ -38,6 +38,7 @@ import 'cloud_models.dart';
 import 'cloud_remote_data.dart';
 import 'cloud_oauth.dart';
 import 'remote/cloud_remote.dart';
+import '../kernel/kernel_models.dart';
 
 export 'cloud_credentials.dart' show CredentialCodec;
 export 'cloud_models.dart';
@@ -378,10 +379,17 @@ class CloudService extends ChangeNotifier {
         (steam == null || oldPid == steam.pid);
     final root = _kernelRoot().isNotEmpty ? _kernelRoot() : settings.steamPath;
     final external = !p.equals(root, settings.steamPath);
-    final dwm =
-        File(p.join(root, 'dwmapi.dll')).existsSync() ||
-        File(p.join(root, 'bin', 'dwmapi.dll')).existsSync();
-    final version = File(p.join(root, 'version.dll')).existsSync();
+    bool entryActive(InjectionEntry entry) =>
+        root.isNotEmpty &&
+        entry.files.any(
+          (name) => File(p.joinAll([root, ...name.split('/')])).existsSync(),
+        );
+    final activeMain = [
+      for (final entry in InjectionEntry.values)
+        if (!entry.isBackup && entryActive(entry)) entry,
+    ];
+    final conflict = activeMain.length > 1;
+    final backupActive = entryActive(InjectionEntry.xinput1_4);
     status = CloudStatus(
       enabled: plugin.enabled,
       pluginInstalled: plugin.installed,
@@ -395,7 +403,7 @@ class CloudService extends ChangeNotifier {
       coreReady:
           root.isNotEmpty &&
           File(p.join(root, 'OpenSteamTool.dll')).existsSync() &&
-          (external || dwm != version),
+          (external || !conflict && (activeMain.isNotEmpty || backupActive)),
     );
     await loadProfiles();
     syncAchievements.acceptConfirmed(status.syncAchievements);

@@ -264,8 +264,7 @@ class _CloudStatsPageState extends State<CloudStatsPage> {
     );
     if (_error case final error?) {
       return _browser([
-        SliverFillRemaining(
-          hasScrollBody: false,
+        flapp.RemainingContentSliver(
           child: ui.NullStatus(
             scrollable: false,
             label: context.l10n.cloudStatsLoadFailed,
@@ -279,17 +278,20 @@ class _CloudStatsPageState extends State<CloudStatsPage> {
     final stats = _stats;
     if (stats == null) {
       return _browser([
-        SliverFillRemaining(
-          hasScrollBody: false,
-          child: _cancelled
-              ? ui.NullStatus(
-                  scrollable: false,
-                  label: context.l10n.operationCancelled,
-                  action: retry,
-                  illustration: flapp.AppIllustration.data,
-                )
-              : const Center(child: ui.ActivityIndicator.page()),
-        ),
+        if (_cancelled)
+          flapp.RemainingContentSliver(
+            child: ui.NullStatus(
+              scrollable: false,
+              label: context.l10n.operationCancelled,
+              action: retry,
+              illustration: flapp.AppIllustration.data,
+            ),
+          )
+        else
+          const SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(child: ui.ActivityIndicator.page()),
+          ),
       ]);
     }
     final groups = <String, List<CloudRemoteStats>>{};
@@ -315,8 +317,7 @@ class _CloudStatsPageState extends State<CloudStatsPage> {
     final searching = _query.isNotEmpty || _account.isNotEmpty;
     return _browser([
       if (groups.isEmpty)
-        SliverFillRemaining(
-          hasScrollBody: false,
+        flapp.RemainingContentSliver(
           child: ui.NullStatus(
             scrollable: false,
             label: searching

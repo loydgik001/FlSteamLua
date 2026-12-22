@@ -206,10 +206,7 @@ void main() {
           grid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
       expect(gridDelegate.crossAxisCount, 3);
       expect(gridDelegate.mainAxisExtent, 220);
-      expect(
-        find.byKey(const ValueKey('trainer-source-recent')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('trainer-source-menu')), findsOneWidget);
       expect(find.byKey(const ValueKey('trainer-count')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(
@@ -474,7 +471,14 @@ void main() {
     final service = _FixtureOnlineFixService(paths: paths)..appendFail = true;
     addTearDown(service.dispose);
     await tester.pumpWidget(
-      app(OnlineFixView(service: service, onDownload: (_, _, _) async {})),
+      app(
+        flapp.StatusManager(
+          child: OnlineFixView(
+            service: service,
+            onDownload: (_, _, _) async {},
+          ),
+        ),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Fixture 1'), findsOneWidget);
@@ -484,9 +488,18 @@ void main() {
     scroll.jumpTo(scroll.position.maxScrollExtent);
     await tester.pumpAndSettle();
     expect(find.text('Fixture 1'), findsOneWidget);
-    expect(find.text('Operation failed'), findsOneWidget);
+    expect(
+      find.text(lookupAppLocalizations(const Locale('en')).operationFailed),
+      findsOneWidget,
+    );
     expect(find.text('Retry'), findsOneWidget);
+    service.appendFail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fixture 1'), findsOneWidget);
+    expect(find.text('Fixture 2'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(

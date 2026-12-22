@@ -30,7 +30,7 @@ Kernel and plugin release sources are independently configurable and separate fr
 
 Steam compatibility generation follows PE indexes, string anchors, call relations and RTTI/vtable resolution from [steam-monitor](https://github.com/huanyuejue/steam-monitor/tree/ac09fad0496f351e2752f0b1bdd8bed4157f25aa). The Dart implementation reads current DLLs in an isolate without Python. Chained `.pdata` records use `UNWIND_INFO` to recover the primary function entry, and signature generation rejects hooks targeting chained fragments. `DepotLicenseGate` is located through direct calls between the fragments of `BuildDepotDependency` and `CheckAppOwnership`; x64 instruction decoding distinguishes actual calls from similar bytes inside immediates. IPC locates current vtable slots by the method names referenced by wrappers and reads `funcHash` and `fencepost` from their DWORD immediate stores.
 
-`native/cloud760_tool` independently builds the 760 management helper without another CloudRedirect checkout. Its MIT and miniz licenses remain in that directory and are distributed with installation. BSD licenses for the LAN Go engine and LZ4 remain in `assets/licenses`.
+`native/cloud760_tool` independently builds the 760 management helper without another CloudRedirect checkout. Its MIT and miniz licenses remain in that directory and are distributed with installation. Original licenses for the Rust LAN engine and its LocalSend reference remain in `assets/licenses`.
 
 ## External game-patch tools
 

@@ -275,7 +275,6 @@ class _LuaDirectoryForm extends StatefulWidget {
 class _LuaDirectoryFormState extends State<_LuaDirectoryForm> {
   late final _controller = TextEditingController(text: widget.value);
   bool _saving = false;
-  String? _error;
   @override
   void dispose() {
     _controller.dispose();
@@ -285,18 +284,15 @@ class _LuaDirectoryFormState extends State<_LuaDirectoryForm> {
   Future<void> _save() async {
     final path = _controller.text.trim();
     if (path.isEmpty) {
-      setState(() => _error = context.l10n.requiredField);
+      appui.showAppError(context, context.l10n.requiredField);
       return;
     }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() => _saving = true);
     try {
       await widget.onSave(path);
       if (mounted) Navigator.pop(context);
     } catch (error) {
-      if (mounted) setState(() => _error = appui.appErrorText(context, error));
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -306,7 +302,6 @@ class _LuaDirectoryFormState extends State<_LuaDirectoryForm> {
   Widget build(BuildContext context) => flapp.FormPage(
     title: widget.title,
     saving: _saving,
-    error: _error,
     onSave: _save,
     children: [
       ui.generateSection(

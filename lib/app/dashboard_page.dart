@@ -1049,7 +1049,7 @@ class _DashboardContent {
         ? context.l10n.disabled
         : kernel.entryState == InjectionEntryState.none
         ? context.l10n.kernelStateMissingEntry
-        : kernel.entryState == InjectionEntryState.bothActive
+        : kernel.entryState == InjectionEntryState.conflict
         ? context.l10n.kernelStateConflict
         : value
         ? context.l10n.configurationEnabled

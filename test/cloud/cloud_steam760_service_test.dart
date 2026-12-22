@@ -18,6 +18,19 @@ class _ObservedWorker extends CloudWorker {
   _ObservedWorker(this.account);
   final String Function() account;
   var cancelled760 = 0;
+  var providerQuotaCalls = 0;
+  Object? providerQuotaError;
+  Map<String, dynamic> providerQuotaResponse = {
+    'success': true,
+    'provider': 'steam760',
+    'layout': 'files',
+    'requires_steam_session': true,
+    'identity': '123',
+    'used_bytes': 2500000000,
+    'used_files': 2,
+    'max_bytes': 20000000000,
+    'max_files': 10000,
+  };
   final requests = <Map<String, dynamic>>[];
   final _files = <String, Map<String, List<int>>>{};
 
@@ -108,6 +121,24 @@ class _ObservedWorker extends CloudWorker {
       default:
         throw StateError('Unexpected native provider request');
     }
+  }
+
+  @override
+  Future<Map<String, dynamic>> providerQuota({
+    required String library,
+    required String provider,
+    required String initPath,
+    required bool requiresSteamSession,
+    TaskContext? context,
+  }) async {
+    providerQuotaCalls++;
+    expect(provider, 'steam760');
+    expect(requiresSteamSession, isTrue);
+    final configuration =
+        jsonDecode(await File(initPath).readAsString()) as Map;
+    expect(configuration['steam_path'], isA<String>());
+    if (providerQuotaError case final error?) throw error;
+    return providerQuotaResponse;
   }
 }
 
@@ -250,6 +281,7 @@ void main() {
       final quota = await service.quotaSteam760();
       expect(quota['total_bytes'], 20000000000);
       expect(quota['available_bytes'], 17500000000);
+      expect(quota['account_id'], '123');
       final deletion = await service.runSteam760({
         'operation': 'clear-game',
         'account_id': 123,
@@ -259,7 +291,8 @@ void main() {
       expect(deletion['accepted'], 1);
       expect(deletion['failed'], 1);
       expect((deletion['results'] as List).last['accepted'], false);
-      expect(calls, 3);
+      expect(calls, 2);
+      expect(worker.providerQuotaCalls, 1);
     },
   );
 
@@ -431,13 +464,42 @@ void main() {
     expect(calls, 1);
   });
 
-  test('management never probes or loads the plugin', () async {
+  test('quota uses the helper when plugin capabilities fail', () async {
     service.dispose();
-    service = create(probe: (_) async => throw StateError('must not probe'));
+    service = create(probe: (_) async => throw StateError('probe failed'));
     expect(await service.listSteam760(), hasLength(4));
     expect((await service.quotaSteam760())['total_bytes'], 20000000000);
     expect(calls, 2);
+    expect(worker.providerQuotaCalls, 0);
   });
+
+  test(
+    'quota prefers provider-quota and falls back on provider errors',
+    () async {
+      expect((await service.quotaSteam760())['available_bytes'], 17500000000);
+      expect(worker.providerQuotaCalls, 1);
+      expect(calls, 0);
+
+      worker.providerQuotaError = const ProcessException(
+        'cloud_sync_worker.exe',
+        ['provider-quota'],
+        'provider failed',
+        1,
+      );
+      expect((await service.quotaSteam760())['available_bytes'], 17500000000);
+      expect(worker.providerQuotaCalls, 2);
+      expect(calls, 1);
+
+      worker.providerQuotaError = null;
+      worker.providerQuotaResponse = {
+        ...worker.providerQuotaResponse,
+        'max_bytes': 'invalid',
+      };
+      expect((await service.quotaSteam760())['available_bytes'], 17500000000);
+      expect(worker.providerQuotaCalls, 3);
+      expect(calls, 2);
+    },
+  );
 
   test(
     'separate core directory and explicit plugin path are actually probed',

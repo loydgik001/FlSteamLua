@@ -40,7 +40,7 @@ class LuaEditorPage extends StatefulWidget {
 class _LuaEditorPageState extends State<LuaEditorPage> {
   final _editor = flapp.CodeEditorController();
   String _saved = '';
-  String? _error;
+  Object? _loadError;
   bool _loading = true;
   bool _saving = false;
   bool _loaded = false;
@@ -61,23 +61,28 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
       final text = await widget.library.readLua(widget.game.appId);
       if (!mounted) return;
       _saved = text;
       _editor.text = text;
       setState(() {
-        _loading = false;
         _loaded = true;
-        _error = null;
       });
     } catch (error) {
       if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = '$error';
-        });
+        if (_loaded) {
+          appui.showAppError(context, error);
+        } else {
+          setState(() => _loadError = error);
+        }
       }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
@@ -89,10 +94,7 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
     try {
       final validation = await widget.library.saveLua(widget.game.appId, text);
       if (!mounted) return;
-      setState(() {
-        _saved = text;
-        _error = null;
-      });
+      setState(() => _saved = text);
       if (!showLuaValidationFeedback(
         context,
         validation,
@@ -104,7 +106,7 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
         );
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -277,21 +279,21 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
                   glyph: flapp.AppGlyphs.code,
                   label: 'addappid(AppID)',
                   section: const ui.PopupMenuSection(),
-                  onPressed: _loading || _saving
+                  onPressed: _loading || _saving || !_loaded
                       ? null
                       : () => _insert('addappid(${widget.game.appId})\n'),
                 ),
                 ui.PopupMenuItem(
                   glyph: flapp.AppGlyphs.code,
                   label: 'addappid(DepotID, 1, "key")',
-                  onPressed: _loading || _saving
+                  onPressed: _loading || _saving || !_loaded
                       ? null
                       : () => _insert('addappid(DepotID, 1, "key")\n'),
                 ),
                 ui.PopupMenuItem(
                   glyph: flapp.AppGlyphs.code,
                   label: 'addtoken(AppID, "token")',
-                  onPressed: _loading || _saving
+                  onPressed: _loading || _saving || !_loaded
                       ? null
                       : () => _insert(
                           'addtoken(${widget.game.appId}, "token")\n',
@@ -300,7 +302,7 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
                 ui.PopupMenuItem(
                   glyph: flapp.AppGlyphs.code,
                   label: 'setManifestid',
-                  onPressed: _loading || _saving
+                  onPressed: _loading || _saving || !_loaded
                       ? null
                       : () => _insert(
                           'setManifestid(DepotID, "manifestId", 0)\n',
@@ -310,12 +312,16 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
                   glyph: flapp.AppGlyphs.pin,
                   label: context.l10n.enablePins,
                   section: const ui.PopupMenuSection(),
-                  onPressed: _loading || _saving ? null : () => _setPins(true),
+                  onPressed: _loading || _saving || !_loaded
+                      ? null
+                      : () => _setPins(true),
                 ),
                 ui.PopupMenuItem(
                   glyph: flapp.AppGlyphs.lockOpen,
                   label: context.l10n.disablePins,
-                  onPressed: _loading || _saving ? null : () => _setPins(false),
+                  onPressed: _loading || _saving || !_loaded
+                      ? null
+                      : () => _setPins(false),
                 ),
               ],
             ),
@@ -330,39 +336,27 @@ class _LuaEditorPageState extends State<LuaEditorPage> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  16,
-                  flapp.pageContentTopInset,
-                  16,
-                  8,
-                ),
-                child: ui.Card(
-                  isError: true,
-                  inert: true,
-                  padding: const EdgeInsets.all(14),
-                  child: Row(
-                    children: [
-                      Expanded(child: SelectableText(_error!)),
-                      TextButton(
-                        onPressed: _saving ? null : _load,
-                        child: Text(context.l10n.reload),
-                      ),
-                    ],
+            Expanded(
+              child: ui.NullStatusSwitcher(
+                isLoading: _loading && !_loaded,
+                isEmpty: !_loaded,
+                nullStatus: ui.NullStatus(
+                  label: context.l10n.operationFailed,
+                  description: _loadError?.toString(),
+                  illustration: flapp.AppIllustration.error,
+                  action: ui.TonalButton(
+                    label: context.l10n.retry,
+                    onPressed: _loading ? null : _load,
                   ),
                 ),
+                child: flapp.CommonCodeEditor(
+                  key: const ValueKey('lua-editor-content'),
+                  controller: _editor,
+                  language: flapp.CodeEditorLanguage.lua,
+                  readOnly: _loading || _saving || !_loaded,
+                  topInset: flapp.pageContentTopInset,
+                ),
               ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: ui.ActivityIndicator.page())
-                  : flapp.CommonCodeEditor(
-                      key: const ValueKey('lua-editor-content'),
-                      controller: _editor,
-                      language: flapp.CodeEditorLanguage.lua,
-                      readOnly: _saving || !_loaded,
-                      topInset: _error == null ? flapp.pageContentTopInset : 8,
-                    ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),

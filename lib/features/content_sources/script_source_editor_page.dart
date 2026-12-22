@@ -31,9 +31,10 @@ class ScriptSourceEditorPage extends StatefulWidget {
 class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
   final _editor = flapp.CodeEditorController();
   String _saved = '';
-  String? _error;
+  Object? _loadError;
   bool _loading = true;
   bool _saving = false;
+  bool _loaded = false;
   bool _allowPop = false;
 
   bool get _dirty => _editor.text != _saved;
@@ -50,31 +51,34 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
       final text = widget.service.scriptFor(widget.sourceId);
       if (!mounted) return;
       _saved = text;
       _editor.text = text;
       setState(() {
-        _loading = false;
-        _error = null;
+        _loaded = true;
       });
     } catch (error) {
       if (mounted) {
-        setState(() {
-          _loading = false;
-          _error = '$error';
-        });
+        if (_loaded) {
+          appui.showAppError(context, error);
+        } else {
+          setState(() => _loadError = error);
+        }
       }
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
 
   Future<void> _save() async {
-    if (_loading || _saving || !_dirty) return;
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    if (_loading || _saving || !_dirty || !_loaded) return;
+    setState(() => _saving = true);
     final text = _editor.text;
     try {
       await widget.service.saveScript(widget.sourceId, text);
@@ -82,7 +86,7 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
       setState(() => _saved = text);
       appui.showAppSuccess(context, context.l10n.scriptSaved);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -98,7 +102,7 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
       }
       appui.showAppSuccess(context, context.l10n.scriptIsValid);
     } catch (error) {
-      setState(() => _error = '$error');
+      appui.showAppError(context, error);
     }
   }
 
@@ -160,7 +164,7 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
             key: const ValueKey('script-editor-search'),
             tooltip: context.l10n.search,
             glyph: flapp.AppGlyphs.search,
-            onPressed: _loading || _saving ? null : _editor.search,
+            onPressed: _loading || _saving || !_loaded ? null : _editor.search,
           ),
           ui.PopupAnchor(
             key: const ValueKey('script-tools'),
@@ -177,7 +181,10 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
             ),
             popupBuilder: (_) => ui.PopupMenu(
               items: [
-                ..._editor.menuItems(context, enabled: !_loading && !_saving),
+                ..._editor.menuItems(
+                  context,
+                  enabled: !_loading && !_saving && _loaded,
+                ),
                 ui.PopupMenuItem(
                   glyph: flapp.AppGlyphs.info,
                   label: context.l10n.editorDevelopmentGuide,
@@ -191,7 +198,7 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
                   glyph: flapp.AppGlyphs.verified,
                   label: context.l10n.validateScript,
                   section: const ui.PopupMenuSection(),
-                  onPressed: _loading ? null : _validate,
+                  onPressed: _loading || !_loaded ? null : _validate,
                 ),
               ],
             ),
@@ -200,37 +207,33 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
         trailingAction: IconButton(
           key: const ValueKey('script-save'),
           tooltip: context.l10n.save,
-          onPressed: _loading || _saving || !_dirty ? null : _save,
+          onPressed: _loading || _saving || !_dirty || !_loaded ? null : _save,
           icon: const ui.GlyphIcon(flapp.AppGlyphs.check, size: 20),
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  16,
-                  flapp.pageContentTopInset,
-                  16,
-                  8,
+            Expanded(
+              child: ui.NullStatusSwitcher(
+                isLoading: _loading && !_loaded,
+                isEmpty: !_loaded,
+                nullStatus: ui.NullStatus(
+                  label: context.l10n.operationFailed,
+                  description: _loadError?.toString(),
+                  illustration: flapp.AppIllustration.error,
+                  action: ui.TonalButton(
+                    label: context.l10n.retry,
+                    onPressed: _loading ? null : _load,
+                  ),
                 ),
-                child: ui.Card(
-                  isError: true,
-                  inert: true,
-                  padding: const EdgeInsets.all(14),
-                  child: SelectableText(_error!),
+                child: flapp.CommonCodeEditor(
+                  key: const ValueKey('script-editor-content'),
+                  controller: _editor,
+                  language: flapp.CodeEditorLanguage.javaScript,
+                  readOnly: _loading || _saving || !_loaded,
+                  topInset: flapp.pageContentTopInset,
                 ),
               ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: ui.ActivityIndicator.page())
-                  : flapp.CommonCodeEditor(
-                      key: const ValueKey('script-editor-content'),
-                      controller: _editor,
-                      language: flapp.CodeEditorLanguage.javaScript,
-                      readOnly: _saving,
-                      topInset: _error == null ? flapp.pageContentTopInset : 8,
-                    ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),

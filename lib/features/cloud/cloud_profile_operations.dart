@@ -196,19 +196,10 @@ extension CloudProfileOperations on CloudService {
       final capabilities = await _worker.providerInfo(plugin.path, kind);
       _providerCapabilities[kind] = capabilities;
       if (capabilities.requiresSteamSession) await _requireSteam760Running();
-      final init = File(p.join(configDirectory, 'host-provider.json'));
-      final initBytes = utf8.encode(
-        jsonEncode({'steam_path': settings.steamPath}),
-      );
-      if (!await init.exists() ||
-          !listEquals(await init.readAsBytes(), initBytes)) {
-        await coordinator.run([
-          ResourceAccess.write(_providerInitScope),
-        ], () => atomicWrite(init, initBytes));
-      }
+      final initPath = await _ensureSteam760ProviderInit();
       return NativeProviderRemoteStore(
         provider: kind,
-        initPath: init.path,
+        initPath: initPath,
         capabilities: capabilities,
         context: context,
         execute:

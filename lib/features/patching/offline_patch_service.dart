@@ -121,15 +121,14 @@ class OfflineGameInstallation {
   final String? launcherPath;
 }
 
-typedef OfflinePatchProcessRunner =
-    Future<int> Function(
-      String executable,
-      List<String> arguments, {
-      required String workingDirectory,
-      required Map<String, String> environment,
-      required void Function(String line) onLog,
-      TaskContext? task,
-    });
+typedef OfflinePatchProcessRunner = Future<int> Function(
+  String executable,
+  List<String> arguments, {
+  required String workingDirectory,
+  required Map<String, String> environment,
+  required void Function(String line) onLog,
+  TaskContext? task,
+});
 
 class OfflinePatchService {
   OfflinePatchService({
@@ -183,12 +182,10 @@ class OfflinePatchService {
     }
     final root = toolDirectory(tool);
     if (tool == OfflinePatchTool.goldberg) {
-      if (!await File(
-            p.join(root, 'regular', 'x64', 'steam_api64.dll'),
-          ).exists() ||
-          !await File(
-            p.join(root, 'regular', 'x86', 'steam_api.dll'),
-          ).exists()) {
+      if (!await File(p.join(root, 'regular', 'x64', 'steam_api64.dll'))
+              .exists() ||
+          !await File(p.join(root, 'regular', 'x86', 'steam_api.dll'))
+              .exists()) {
         return null;
       }
       return OfflinePatchInstallation(
@@ -596,7 +593,6 @@ class OfflinePatchService {
           );
         }
       }
-      settingsLocations.add(p.join(directory, 'steam_settings'));
     }
     for (final location in settingsLocations) {
       await _basicSettings(output, location, appId, config);
@@ -758,17 +754,29 @@ class OfflinePatchService {
     return await file.exists() ? file.readAsString(encoding: utf8) : '';
   }
 
-  static Future<List<File>> _apiFiles(String directory) async => [
-    await for (final entity in Directory(
-      directory,
-    ).list(recursive: true, followLinks: false))
-      if (entity is File &&
-          {
-            'steam_api.dll',
-            'steam_api64.dll',
-          }.contains(p.basename(entity.path).toLowerCase()))
-        entity,
-  ];
+  static Future<List<File>> _apiFiles(String directory) async {
+    final result = <File>[
+      await for (final entity in Directory(
+        directory,
+      ).list(recursive: true, followLinks: false))
+        if (entity is File &&
+            {
+              'steam_api.dll',
+              'steam_api64.dll',
+            }.contains(p.basename(entity.path).toLowerCase()))
+          entity,
+    ];
+    result.sort((left, right) {
+      final depth = p
+          .split(left.path)
+          .length
+          .compareTo(p.split(right.path).length);
+      return depth == 0
+          ? left.path.toLowerCase().compareTo(right.path.toLowerCase())
+          : depth;
+    });
+    return result;
+  }
 
   static Future<void> _validateExecutable(
     String directory,

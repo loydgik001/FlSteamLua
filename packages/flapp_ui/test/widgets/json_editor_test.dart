@@ -1,4 +1,5 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
+import 'package:flapp_ui/feedback.dart';
 import 'package:flapp_ui/form_row.dart';
 import 'package:flapp_ui/json_editor.dart';
 import 'package:flutter/widgets.dart';
@@ -21,9 +22,19 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     Object? value = initial;
     await tester.pumpWidget(
-      TestApp(
+      ui.PrismApp(
         theme: ui.ThemeData(),
         locale: const Locale('en'),
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
+        debugShowCheckedModeBanner: false,
+        builder: (context, child) => LayoutBuilder(
+          builder: (context, constraints) => ui.ViewScope(
+            size: constraints.biggest,
+            isMobile: false,
+            child: StatusManager(child: child!),
+          ),
+        ),
         home: TestPage(
           child: StatefulBuilder(
             builder: (context, setState) => SingleChildScrollView(

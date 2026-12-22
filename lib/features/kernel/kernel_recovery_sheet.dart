@@ -207,38 +207,47 @@ class _KernelRecoverySheetState extends State<_KernelRecoverySheet> {
     ],
     body: ui.Scrollbar(
       controller: null,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          16,
-          flapp.SideSheetScaffold.headerHeight + 16,
-          16,
-          24,
-        ),
-        children: [
-          if (_loading) const Center(child: ui.ActivityIndicator()),
-          if (!_loading && _backups.isEmpty)
-            ui.NullStatus(
-              scrollable: false,
-              label: context.l10n.kernelRecoveryHistory,
-              illustration: flapp.AppIllustration.data,
+      child: CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              flapp.SideSheetScaffold.headerHeight + 16,
+              16,
+              !_loading && _backups.isEmpty ? 0 : 24,
             ),
-          if (_backups.isNotEmpty)
-            ui.generateSection(
-              items: [
-                for (final backup in _backups)
-                  ui.DecorationListItem(
-                    key: ValueKey('kernel-recovery-${backup.path}'),
-                    leading: const ui.GlyphIcon(flapp.AppGlyphs.undo),
-                    title: Text(_title(backup)),
-                    subtitle: Text(
-                      '${backup.createdAt.toLocal().toString().split('.').first}\n${backup.targetRoot ?? context.l10n.kernelRecoveryChooseTarget}',
-                    ),
-                    onPressed: _busy ? null : () => _restore(backup),
-                    trailing: const ui.GlyphIcon(
-                      flapp.AppGlyphs.chevronForward,
-                    ),
+            sliver: SliverList.list(
+              children: [
+                if (_loading) const Center(child: ui.ActivityIndicator()),
+                if (_backups.isNotEmpty)
+                  ui.generateSection(
+                    items: [
+                      for (final backup in _backups)
+                        ui.DecorationListItem(
+                          key: ValueKey('kernel-recovery-${backup.path}'),
+                          leading: const ui.GlyphIcon(flapp.AppGlyphs.undo),
+                          title: Text(_title(backup)),
+                          subtitle: Text(
+                            '${backup.createdAt.toLocal().toString().split('.').first}\n${backup.targetRoot ?? context.l10n.kernelRecoveryChooseTarget}',
+                          ),
+                          onPressed: _busy ? null : () => _restore(backup),
+                          trailing: const ui.GlyphIcon(
+                            flapp.AppGlyphs.chevronForward,
+                          ),
+                        ),
+                    ],
                   ),
               ],
+            ),
+          ),
+          if (!_loading && _backups.isEmpty)
+            flapp.RemainingContentSliver(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              child: ui.NullStatus(
+                scrollable: false,
+                label: context.l10n.kernelRecoveryHistory,
+                illustration: flapp.AppIllustration.data,
+              ),
             ),
         ],
       ),

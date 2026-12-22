@@ -30,7 +30,7 @@ CodeForge 来源为官方 [9.10.0](https://pub.dev/packages/code_forge/versions/
 
 Steam 兼容数据生成参考 [steam-monitor](https://github.com/huanyuejue/steam-monitor/tree/ac09fad0496f351e2752f0b1bdd8bed4157f25aa) 的 PE 索引、字符串锚点、调用关系和 RTTI/vtable 定位。Dart 实现在 isolate 中读取当前 DLL，不依赖 Python。链式 `.pdata` 的 `UNWIND_INFO` 用于回溯主函数入口，签名生成拒绝指向链式片段的 hook。`DepotLicenseGate` 通过 `BuildDepotDependency` 同属片段和 `CheckAppOwnership` 的直接调用关系定位；x64 指令解码区分真实调用与立即数中的相似字节。IPC 按 wrapper 引用的方法名定位当前虚表槽位，并从实际 DWORD 立即数写入读取 `funcHash` 和 `fencepost`。
 
-`native/cloud760_tool` 独立构建 760 管理 helper，不依赖另一个 CloudRedirect checkout。其 MIT 与 miniz 原始许可保留在该目录并随安装分发。局域网 Go 引擎与 LZ4 的 BSD 许可保留在 `assets/licenses`。
+`native/cloud760_tool` 独立构建 760 管理 helper，不依赖另一个 CloudRedirect checkout。其 MIT 与 miniz 原始许可保留在该目录并随安装分发。Rust 局域网引擎与 LocalSend 参考的原始许可保留在 `assets/licenses`。
 
 ## 游戏补丁外部工具
 

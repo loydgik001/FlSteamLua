@@ -21,7 +21,7 @@ FlSteamLua combines Lua content, Steam libraries, achievements, cloud saves, ker
 | Game patches | Online acquisition, local packages, layered installation, Goldberg configuration and manual Steamless; see [patches](GAME_PATCHES.en.md). |
 | Extraction and files | Local session recovery, Lua/manifest/ticket extraction, Lua/VDF conversion, batches, covers and diagnostics. |
 | Manifest monitoring | Observe Steam requests and obtain/verify selected Depot/version manifests through request codes/CDN or chosen sources. |
-| LAN transfer | Go-engine discovery, TLS, delta reconstruction, multiple devices, resume and installation; see [transfer](LAN_TRANSFER.en.md). |
+| LAN transfer | Rust-engine discovery, TLS, delta reconstruction, multiple devices, resume and installation; see [transfer](LAN_TRANSFER.en.md). |
 | Settings and desktop | Data locations, themes, language, updates, tray, startup, network and licenses. |
 
 ## Steam file verification

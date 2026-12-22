@@ -137,6 +137,10 @@ void main() {
   testWidgets('empty failure uses one status and retry clears it', (
     tester,
   ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1200, 768);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
     final fixture = await _mount(
       tester,
       failure: StateError(
@@ -147,6 +151,22 @@ void main() {
     );
     try {
       expect(find.byType(ui.NullStatus), findsOneWidget);
+      final viewport = tester.getRect(find.byType(CustomScrollView));
+      final bodyStart = tester
+          .getBottomLeft(find.byType(ui.ListSectionGap).last)
+          .dy;
+      expect(
+        tester.getCenter(find.byType(ui.NullStatus)).dy,
+        closeTo((bodyStart + viewport.bottom - 24) / 2, 1),
+      );
+      expect(find.byType(Scrollable), findsOneWidget);
+      expect(
+        tester
+            .state<ScrollableState>(find.byType(Scrollable))
+            .position
+            .maxScrollExtent,
+        0,
+      );
       final status = tester.widget<ui.NullStatus>(find.byType(ui.NullStatus));
       expect(status.label, 'Could not load cloud saves');
       expect(status.description, fixture.service.lastError);

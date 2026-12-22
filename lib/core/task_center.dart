@@ -111,6 +111,11 @@ class TaskCenter extends ChangeNotifier {
   Completer<void>? _idle;
   TaskProgress? _exclusiveTask;
   List<TaskProgress> get tasks => List.unmodifiable(_tasks);
+  TaskContext? contextForAction(String actionId) {
+    final task = _tasks.where((task) => task.actionId == actionId).firstOrNull;
+    return task == null ? null : TaskContext(task, notifyListeners);
+  }
+
   int get runningCount =>
       _tasks.where((t) => t.status == TaskStatus.running).length;
 

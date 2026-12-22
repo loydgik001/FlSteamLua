@@ -1323,7 +1323,7 @@ abstract class AppLocalizations {
   /// Explains automatic GitHub mirror selection.
   ///
   /// In en, this message translates to:
-  /// **'Checks the direct route and mirrors before each download, then uses the first available source.'**
+  /// **'Available only when no Windows system proxy or active VPN virtual adapter is detected and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until an actual download is slow, which triggers a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.'**
   String get githubMirrorSmartDescription;
 
   /// No description provided for @quickStartSkip.
@@ -3641,7 +3641,7 @@ abstract class AppLocalizations {
   /// No description provided for @onlyTheSelectedEntryWillRemainActiveCloseSteamFirst.
   ///
   /// In en, this message translates to:
-  /// **'Only the selected entry will remain active. Close Steam first.'**
+  /// **'The selected primary entry will be enabled and other primary entries disabled; the backup entry keeps its current state. Close Steam first.'**
   String get onlyTheSelectedEntryWillRemainActiveCloseSteamFirst;
 
   /// No description provided for @fetchSteamSignatures.
@@ -3990,7 +3990,7 @@ abstract class AppLocalizations {
   /// No description provided for @proxySettingsDescription.
   ///
   /// In en, this message translates to:
-  /// **'System mode reads the current Windows proxy configuration. Manual mode applies one HTTP proxy to Dart requests. Direct mode bypasses proxies entirely.'**
+  /// **'Applies only to network requests initiated by Dart HttpClient inside this app; browsers, Steam, and other processes use their own proxy settings. System mode reads the current Windows proxy configuration, manual mode specifies an HTTP proxy, and direct mode bypasses proxies.'**
   String get proxySettingsDescription;
 
   /// No description provided for @chooseCoverAndPublicDownloadSourcesForYourConnectionTestsShowCurrentResultsWithoutCha.
@@ -4075,7 +4075,7 @@ abstract class AppLocalizations {
   /// No description provided for @mirrorsApplyOnlyToAnonymousPublicGithubFileDownloadsSignInApiTokenAndCredentialBearin.
   ///
   /// In en, this message translates to:
-  /// **'Mirrors apply only to anonymous public GitHub file downloads. Sign-in, API, token and credential-bearing requests always stay direct. The selected mirror processes those public download requests.'**
+  /// **'Mirrors apply only to anonymous public GitHub file downloads. Sign-in, API, token and credential-bearing requests do not use mirrors, while still following the Dart proxy above. The selected mirror processes those public download requests.'**
   String
   get mirrorsApplyOnlyToAnonymousPublicGithubFileDownloadsSignInApiTokenAndCredentialBearin;
 
@@ -8516,6 +8516,12 @@ abstract class AppLocalizations {
   /// **'An open-source desktop companion for your library, achievements and saves.'**
   String get anOpenSourceDesktopCompanionForYourLibraryAchievementsAndSaves;
 
+  /// No description provided for @projectThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Project thanks'**
+  String get projectThanks;
+
   /// No description provided for @uiComponentsAndMotionAreAdaptedFromFlclashFeaturesAreBasedOnFluentSteamLuaAndReimplem.
   ///
   /// In en, this message translates to:
@@ -8528,6 +8534,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open-source licenses'**
   String get openSourceLicenses;
+
+  /// No description provided for @searchLicenseComponents.
+  ///
+  /// In en, this message translates to:
+  /// **'Search components'**
+  String get searchLicenseComponents;
+
+  /// No description provided for @licenseNoticeCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 license notice} other{{count} license notices}}'**
+  String licenseNoticeCount(int count);
+
+  /// No description provided for @noLicenseComponents.
+  ///
+  /// In en, this message translates to:
+  /// **'No licensed components found'**
+  String get noLicenseComponents;
 
   /// No description provided for @browseFolders.
   ///
@@ -10099,6 +10123,18 @@ abstract class AppLocalizations {
   /// **'Injection entry'**
   String get injectionEntry;
 
+  /// No description provided for @primaryInjectionEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Primary injection entry'**
+  String get primaryInjectionEntry;
+
+  /// No description provided for @backupInjectionEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'xinput1_4.dll backup entry'**
+  String get backupInjectionEntry;
+
   /// No description provided for @selectAnOutputFolder.
   ///
   /// In en, this message translates to:
@@ -10962,6 +10998,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This PC'**
   String get lanTransferSettings;
+
+  /// No description provided for @lanConnectionSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer settings'**
+  String get lanConnectionSettings;
+
+  /// No description provided for @lanDeviceName.
+  ///
+  /// In en, this message translates to:
+  /// **'Device name'**
+  String get lanDeviceName;
+
+  /// No description provided for @lanDeviceNameRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a device name.'**
+  String get lanDeviceNameRequired;
+
+  /// No description provided for @lanNetworkSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Network settings'**
+  String get lanNetworkSettings;
+
+  /// No description provided for @lanListenPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Listen port (TCP)'**
+  String get lanListenPort;
+
+  /// No description provided for @lanDiscoveryPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Discovery port (UDP)'**
+  String get lanDiscoveryPort;
+
+  /// No description provided for @lanMulticastAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Multicast address'**
+  String get lanMulticastAddress;
+
+  /// No description provided for @lanPortInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Ports must be whole numbers between 1 and 65535.'**
+  String get lanPortInvalid;
+
+  /// No description provided for @lanMulticastInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an IPv4 multicast address from 224.0.0.0 to 239.255.255.255.'**
+  String get lanMulticastInvalid;
+
+  /// No description provided for @lanNetworkSettingsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices on the LAN need the same discovery port and multicast address. Finish all transfers before changing network settings.'**
+  String get lanNetworkSettingsDescription;
+
+  /// No description provided for @lanNetworkSettingsBusy.
+  ///
+  /// In en, this message translates to:
+  /// **'Network settings cannot change while a transfer is unfinished. Complete or cancel these transfers first.'**
+  String get lanNetworkSettingsBusy;
+
+  /// No description provided for @lanTransferOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Transfer options'**
+  String get lanTransferOptions;
+
+  /// No description provided for @lanParallelStreams.
+  ///
+  /// In en, this message translates to:
+  /// **'Parallel transfers'**
+  String get lanParallelStreams;
+
+  /// No description provided for @lanParallelStreamsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'More parallel transfers can improve throughput and may increase disk pressure. Changes apply to new tasks.'**
+  String get lanParallelStreamsDescription;
+
+  /// No description provided for @lanAutoAcceptTrusted.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically accept trusted devices'**
+  String get lanAutoAcceptTrusted;
+
+  /// No description provided for @lanAutoAcceptTrustedDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically accept new transfers from remembered devices. Other devices still require confirmation. Changes apply to new tasks.'**
+  String get lanAutoAcceptTrustedDescription;
+
+  /// No description provided for @lanReportEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Output transfer reports'**
+  String get lanReportEnabled;
+
+  /// No description provided for @lanReportEnabledDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Immediately control additional transfer timings and performance probes. Stage and periodic reports appear only in task logs; no report files are created. Disabling stops extra diagnostic sampling immediately.'**
+  String get lanReportEnabledDescription;
 
   /// No description provided for @lanNoLibrary.
   ///

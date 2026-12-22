@@ -346,7 +346,6 @@ class SteamFilesPage extends StatefulWidget {
 
 class _SteamFilesPageState extends State<SteamFilesPage> {
   late final TextEditingController _steamPath;
-  String? _pathError;
   bool _saving = false;
   bool _triggeringSteamUpdate = false;
 
@@ -413,10 +412,7 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
 
   Future<void> _savePaths() async {
     final localeText = context.l10n;
-    setState(() {
-      _saving = true;
-      _pathError = null;
-    });
+    setState(() => _saving = true);
     try {
       final steam = _steamPath.text.trim();
       if (steam.isEmpty || !await File(p.join(steam, 'steam.exe')).exists()) {
@@ -431,7 +427,7 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
       );
       await widget.services.kernel.syncManifestConfiguration();
       await widget.services.lanTransfer.refreshDirectories();
-      await widget.services.preferences.refreshPlatformState();
+      if (!await _refreshPreferences()) return;
       await _loadUpdateControl();
       if (mounted) {
         appui.showAppSuccess(
@@ -440,7 +436,7 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
         );
       }
     } catch (error) {
-      if (mounted) setState(() => _pathError = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -480,11 +476,18 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
     }
   }
 
-  Future<void> _refreshPreferences() async {
+  Future<bool> _refreshPreferences() async {
     try {
       await preferences.refreshPlatformState();
+      final error = preferences.platformError;
+      if (error != null) {
+        if (mounted) appui.showAppError(context, error);
+        return false;
+      }
+      return true;
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
+      return false;
     }
   }
 
@@ -587,16 +590,6 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
           footer:
               context.l10n.chooseTheSteamInstallationFolderContainingSteamExe,
         ),
-        if (_pathError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: ui.Card(
-              isError: true,
-              inert: true,
-              padding: const EdgeInsets.all(16),
-              child: SelectableText(_pathError!),
-            ),
-          ),
         ui.generateSection(
           title: context.l10n.steamState,
           items: [
@@ -631,16 +624,6 @@ class _SteamFilesPageState extends State<SteamFilesPage> {
               ),
           ],
         ),
-        if (preferences.platformError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: ui.Card(
-              isError: true,
-              inert: true,
-              padding: const EdgeInsets.all(16),
-              child: SelectableText('${preferences.platformError}'),
-            ),
-          ),
         ui.generateSection(
           title: context.l10n.steamUpdateControl,
           items: [
@@ -853,7 +836,7 @@ class _AboutPageState extends State<AboutPage> {
           items: [
             flapp.ListItem<RepositoryHost>.options(
               key: const ValueKey('app-update-source'),
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.link),
+              leading: const _AboutGlyphBadge(glyph: flapp.AppGlyphs.link),
               title: Text(context.l10n.appUpdateSource),
               options: RepositoryHost.values,
               value: settings.appUpdateSource,
@@ -869,7 +852,9 @@ class _AboutPageState extends State<AboutPage> {
             ),
             ui.DecorationListItem(
               key: const ValueKey('check-update'),
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.cloudDownload),
+              leading: const _AboutGlyphBadge(
+                glyph: flapp.AppGlyphs.cloudDownload,
+              ),
               title: Text(context.l10n.checkForUpdates),
               subtitle: Text('v$appVersion'),
               onPressed: _checking || preferences.isCheckingUpdate
@@ -884,7 +869,7 @@ class _AboutPageState extends State<AboutPage> {
             ),
             ui.DecorationListItem(
               key: const ValueKey('view-changelog-history'),
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.clock),
+              leading: const _AboutGlyphBadge(glyph: flapp.AppGlyphs.clock),
               title: Text(context.l10n.viewChangelogHistory),
               onPressed: _changelogs.isEmpty ? null : _showChangelogHistory,
               trailing: const ui.GlyphIcon(
@@ -894,22 +879,23 @@ class _AboutPageState extends State<AboutPage> {
             ),
           ],
         ),
-        if (preferences.updateError != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: ui.Card(
-              isError: true,
-              inert: true,
-              padding: const EdgeInsets.all(16),
-              child: SelectableText('${preferences.updateError}'),
+        ui.generateSection(
+          title: context.l10n.projectThanks,
+          items: [
+            _AboutLinkRow(
+              key: const ValueKey('project-thanks-flclash'),
+              glyph: flapp.AppGlyphs.code,
+              title: 'FlClash',
+              url: 'https://github.com/chen08209/FlClash',
             ),
-          ),
+          ],
+        ),
         ui.generateSection(
           title: context.l10n.other,
           items: [
             ui.DecorationListItem(
               key: const ValueKey('feedback-group-entry'),
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.send),
+              leading: const _AboutGlyphBadge(glyph: flapp.AppGlyphs.send),
               title: Text(context.l10n.feedbackGroup),
               subtitle: const Text('QQ $feedbackGroupNumber'),
               onPressed: () => showFeedbackGroupSheet(context),
@@ -920,7 +906,7 @@ class _AboutPageState extends State<AboutPage> {
             ),
             ui.DecorationListItem(
               key: const ValueKey('support-author-entry'),
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.coffee),
+              leading: const _AboutGlyphBadge(glyph: flapp.AppGlyphs.coffee),
               title: Text(context.l10n.supportAuthor),
               onPressed: () => showSupportAuthorSheet(context),
               trailing: const ui.GlyphIcon(
@@ -930,7 +916,7 @@ class _AboutPageState extends State<AboutPage> {
             ),
             ui.DecorationListItem(
               key: const ValueKey('open-licenses'),
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.resources),
+              leading: const _AboutGlyphBadge(glyph: flapp.AppGlyphs.resources),
               title: Text(context.l10n.openSourceLicenses),
               onPressed: () => Navigator.of(context).push(
                 appui.buildAppPageRoute<void>(
@@ -943,41 +929,78 @@ class _AboutPageState extends State<AboutPage> {
                 size: 18,
               ),
             ),
-            ui.DecorationListItem(
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.code),
-              title: const Text('FlClash'),
-              onPressed: () => showAction(context, () async {
-                if (!await launchUrl(
-                  Uri.parse('https://github.com/chen08209/FlClash'),
-                  mode: LaunchMode.externalApplication,
-                )) {
-                  throw StateError('Cannot open FlClash');
-                }
-              }),
-              trailing: const ui.GlyphIcon(
-                flapp.AppGlyphs.openExternal,
-                size: 18,
-              ),
+            _AboutLinkRow(
+              key: const ValueKey('project-github-entry'),
+              glyph: flapp.AppGlyphs.code,
+              title: 'GitHub',
+              url: 'https://github.com/$appRepository',
             ),
-            ui.DecorationListItem(
-              leading: const ui.GlyphIcon(flapp.AppGlyphs.clock),
-              title: const Text('Fluent-Steam-Lua'),
-              onPressed: () => showAction(context, () async {
-                if (!await launchUrl(
-                  Uri.parse('https://github.com/huanyuejue/Fluent-Steam-Lua'),
-                  mode: LaunchMode.externalApplication,
-                )) {
-                  throw StateError('Cannot open Fluent-Steam-Lua');
-                }
-              }),
-              trailing: const ui.GlyphIcon(
-                flapp.AppGlyphs.openExternal,
-                size: 18,
-              ),
+            _AboutLinkRow(
+              key: const ValueKey('project-gitee-entry'),
+              glyph: flapp.AppGlyphs.link,
+              title: 'Gitee',
+              url: appGiteeRepository,
             ),
           ],
         ),
       ],
+    ),
+  );
+}
+
+class _AboutLinkRow extends StatelessWidget {
+  const _AboutLinkRow({
+    super.key,
+    required this.glyph,
+    required this.title,
+    required this.url,
+  });
+
+  final ui.Glyph glyph;
+  final String title;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    final uri = Uri.parse(url);
+    return ui.DecorationListItem(
+      leading: _AboutGlyphBadge(glyph: glyph),
+      title: Text(title),
+      subtitle: Text(
+        '${uri.host}${uri.path}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      onPressed: () => showAction(context, () async {
+        if (!await launchUrl(uri, mode: LaunchMode.externalApplication)) {
+          throw StateError('Cannot open $title');
+        }
+      }),
+      trailing: const ui.GlyphIcon(flapp.AppGlyphs.openExternal, size: 18),
+    );
+  }
+}
+
+class _AboutGlyphBadge extends StatelessWidget {
+  const _AboutGlyphBadge({required this.glyph});
+
+  final ui.Glyph glyph;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: ShapeDecoration(
+      color: context.raisedSurfaceLevel.colorOf(context.colorScheme),
+      shape: ui.AppShape.md,
+    ),
+    child: SizedBox.square(
+      dimension: 40,
+      child: Center(
+        child: ui.GlyphIcon(
+          glyph,
+          size: 20,
+          color: context.colorScheme.onSurfaceVariant,
+        ),
+      ),
     ),
   );
 }

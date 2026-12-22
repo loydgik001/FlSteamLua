@@ -22,7 +22,8 @@ void main() {
   const readyKernel = KernelInstallation(
     installed: true,
     enabled: true,
-    entryState: InjectionEntryState.dwmapi,
+    entryState: InjectionEntryState.active,
+    injectionEntry: InjectionEntry.dwmapi,
     version: '1.5.5.5',
   );
 

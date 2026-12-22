@@ -1,7 +1,33 @@
-const lanTransferProtocol = 'flsteamlua-lan/8';
+const lanTransferEngineProtocol = 'flsteamlua-engine/2';
+const lanTransferProtocol = 'localsend/2.2+flsteamlua/1';
 const lanTransferPort = 47821;
-const lanTransferMulticastAddress = '239.255.42.99';
+const lanTransferMulticastAddress = '224.0.0.167';
 const lanTransferHistoryCapacity = 120;
+
+class LanTransferSettings {
+  const LanTransferSettings({
+    required this.displayName,
+    required this.port,
+    required this.discoveryPort,
+    required this.multicastAddress,
+    required this.parallelStreams,
+    required this.autoAcceptTrusted,
+    this.reportEnabled = false,
+  });
+
+  final String displayName;
+  final int port;
+  final int discoveryPort;
+  final String multicastAddress;
+  final int parallelStreams;
+  final bool autoAcceptTrusted;
+  final bool reportEnabled;
+
+  bool hasSameNetwork(LanTransferSettings other) =>
+      port == other.port &&
+      discoveryPort == other.discoveryPort &&
+      multicastAddress == other.multicastAddress;
+}
 
 enum TransferDirection { send, receive }
 

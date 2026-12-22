@@ -1,6 +1,7 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
 import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
+import 'package:fl_steam_lua/app/feedback.dart' as appui;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -29,7 +30,6 @@ class NetworkSettingsPage extends StatefulWidget {
 class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
   late final NetworkPreferences _preferences;
   bool _saving = false;
-  String? _error;
 
   @override
   void initState() {
@@ -50,14 +50,11 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
   }
 
   Future<void> _save(Future<void> Function() action) async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() => _saving = true);
     try {
       await action();
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -76,7 +73,7 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
     );
     if (value == null || !mounted) return;
     if (NetworkPreferences.normalizeMirror(value) == null) {
-      setState(() => _error = context.l10n.githubMirrorHint);
+      appui.showAppError(context, context.l10n.githubMirrorHint);
       return;
     }
     await _save(
@@ -128,7 +125,7 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
     );
     if (value == null || !mounted) return;
     if (DartProxySettings.normalizeManualProxy(value) == null) {
-      setState(() => _error = context.l10n.proxyUrlHint);
+      appui.showAppError(context, context.l10n.proxyUrlHint);
       return;
     }
     await _save(() async {
@@ -138,6 +135,29 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
       }
     });
   }
+
+  Widget _info(String id, String message) => ui.Tooltip(
+    key: ValueKey(id),
+    message: message,
+    triggerMode: TooltipTriggerMode.tap,
+    preferBelow: false,
+    child: const Padding(
+      padding: EdgeInsets.all(10),
+      child: ui.GlyphIcon(flapp.AppGlyphs.info, size: 18),
+    ),
+  );
+
+  Widget _section({
+    required String title,
+    required String infoId,
+    required String info,
+    required Iterable<Widget> items,
+  }) => Column(
+    children: [
+      ui.ListHeader(title: title, trailing: _info(infoId, info)),
+      ui.generateGroup(items),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -154,8 +174,10 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
           bottom: 20 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          ui.generateSection(
+          _section(
             title: context.l10n.proxySettings,
+            infoId: 'proxy-settings-info',
+            info: context.l10n.proxySettingsDescription,
             items: [
               flapp.ListItem<String>.options(
                 key: const ValueKey('proxy-mode-selector'),
@@ -190,10 +212,11 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
                   ),
                 ),
             ],
-            footer: context.l10n.proxySettingsDescription,
           ),
-          ui.generateSection(
+          _section(
             title: context.l10n.scrapeSource,
+            infoId: 'scrape-source-info',
+            info: context.l10n.scrapeSourceDescription,
             items: [
               flapp.ListItem<String>.options(
                 key: const ValueKey('cover-source-selector'),
@@ -223,10 +246,18 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
                 ),
               ),
             ],
-            footer: context.l10n.scrapeSourceDescription,
           ),
-          ui.generateSection(
+          _section(
             title: context.l10n.githubDownloads,
+            infoId: 'github-downloads-info',
+            info: [
+              if (_preferences.mirrorSelection ==
+                  NetworkPreferences.smartMirrorId)
+                context.l10n.githubMirrorSmartDescription,
+              context
+                  .l10n
+                  .mirrorsApplyOnlyToAnonymousPublicGithubFileDownloadsSignInApiTokenAndCredentialBearin,
+            ].join('\n\n'),
             items: [
               flapp.ListItem<String>.options(
                 key: const ValueKey('github-mirror-selector'),
@@ -278,26 +309,7 @@ class _NetworkSettingsPageState extends State<NetworkSettingsPage> {
                 ),
               ),
             ],
-            footer: [
-              if (_preferences.mirrorSelection ==
-                  NetworkPreferences.smartMirrorId)
-                context.l10n.githubMirrorSmartDescription,
-              context
-                  .l10n
-                  .mirrorsApplyOnlyToAnonymousPublicGithubFileDownloadsSignInApiTokenAndCredentialBearin,
-            ].join('\n'),
           ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            ui.Card(
-              isError: true,
-              inert: true,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: SelectableText(_error!),
-              ),
-            ),
-          ],
         ],
       ),
     );

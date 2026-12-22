@@ -87,7 +87,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
   final Map<String, ConversionResult> _results = {};
   final Set<String> _deletedSources = {};
   String? _output;
-  String? _error;
   bool _pins = false;
   bool _deleteSource = false;
   bool _overwrite = false;
@@ -127,7 +126,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
     setState(() {
       _scanning = true;
       _dragging = false;
-      _error = null;
     });
     try {
       final selected = paths.toList();
@@ -149,9 +147,7 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
       if (!mounted) return;
       setState(() {
         _output ??= defaultOutput;
-        if (found.isEmpty) {
-          _error = context.l10n.noSupportedFilesFound;
-        } else {
+        if (found.isNotEmpty) {
           final known = _inputs
               .map((input) => p.normalize(input.path).toLowerCase())
               .toSet();
@@ -163,8 +159,11 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
           ];
         }
       });
+      if (found.isEmpty) {
+        appui.showAppError(context, context.l10n.noSupportedFilesFound);
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -181,7 +180,7 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
         await _addPaths(result.paths.whereType<String>());
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     }
   }
 
@@ -197,7 +196,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
       if (output) {
         setState(() {
           _output = path;
-          _error = null;
           _results.removeWhere(
             (source, _) => !_deletedSources.contains(source),
           );
@@ -206,7 +204,7 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
         await _addPaths([path]);
       }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     }
   }
 
@@ -223,7 +221,7 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
     final text = _appId.text.trim();
     final appId = text.isEmpty ? null : int.tryParse(text);
     if (!_ks && text.isNotEmpty && (appId == null || appId <= 0)) {
-      setState(() => _error = l10n.enterAValidAppid3);
+      appui.showAppError(context, l10n.enterAValidAppid3);
       return;
     }
     final files = _pending;
@@ -232,7 +230,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
     task.setOutputPath(_output!);
     setState(() {
       _task = task;
-      _error = null;
     });
     try {
       // Each completed row is retained if the user cancels a later file.
@@ -281,7 +278,7 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
       widget.tasks.cancelManual(task);
     } catch (error) {
       widget.tasks.fail(task, error);
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _task = null);
     }
@@ -300,7 +297,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
                 _inputs = [];
                 _results.clear();
                 _deletedSources.clear();
-                _error = null;
               }),
         icon: const ui.GlyphIcon(flapp.AppGlyphs.clearAll),
       ),
@@ -321,33 +317,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
           final contentWidth = constraints.maxWidth - 40;
           final compact = contentWidth < 680;
           final content = [
-            if (_error case final error?)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: ui.Card(
-                  inert: true,
-                  isError: true,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  child: Row(
-                    children: [
-                      const ui.GlyphIcon(flapp.AppGlyphs.error, size: 20),
-                      const SizedBox(width: 12),
-                      Expanded(child: SelectableText(error, maxLines: 3)),
-                      IconButton(
-                        tooltip: context.l10n.close,
-                        onPressed: () => setState(() => _error = null),
-                        icon: const ui.GlyphIcon(
-                          flapp.AppGlyphs.close,
-                          size: 18,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
             Expanded(child: _queue(compact)),
             const SizedBox(height: 12),
             _configuration(compact),
@@ -664,7 +633,6 @@ class _ConversionWorkspaceState extends State<_ConversionWorkspace> {
                       enabled: !_busy,
                       onChanged: (_) => setState(() {
                         _results.clear();
-                        _error = null;
                       }),
                     ),
                   ),

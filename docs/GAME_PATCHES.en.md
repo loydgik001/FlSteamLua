@@ -32,9 +32,9 @@ Packages containing `OnlineFix.ini`, including local imports, expose configurati
 
 Goldberg and Steamless install independently from their release histories and are not bundled. Replacing a tool version changes only its directory. The deployment form accepts game directory, AppID, account, language and save path, with `regular`, `experimental` or `steamClient` layouts.
 
-The service checks PE architecture, installs matching Steam API DLLs or loader, reads original interface versions and records actual `steam_settings` locations and digests. `regular` is FlSteamLua's single-player preset, restricting LAN/overlay categories; this does not imply every upstream regular binary lacks LAN support.
+The service checks PE architecture, installs matching Steam API DLLs or loader, reads original interface versions and records actual `steam_settings` locations and digests. `regular` and `experimental` deploy settings beside each actual Steam API DLL; `steamClient` uses the configuration for the root loader. `regular` is FlSteamLua's single-player preset, restricting LAN/overlay categories; this does not imply every upstream regular binary lacks LAN support.
 
-The editor defaults to root configuration and can select recorded DLL/loader locations. Each saves independently. Visual and raw modes share a draft; opening creates no missing files or example deployment. Save validates and writes changed files only at the selected location, preserving untouched comments, unknown properties and original types. Leaving or switching locations confirms unsaved changes.
+The editor defaults to the first recorded active DLL/loader location and can switch when more than one applies. Each saves independently. Visual and raw modes share a draft; opening creates no missing files or example deployment. Save validates and writes changed files only at the selected location, preserving untouched comments, unknown properties and original types. Leaving or switching locations confirms unsaved changes.
 
 Account, AppID, language and avatar actions stage drafts first. Accounts and avatars come from local Steam configuration and avatarcache; language prefers the game's `UserConfig.language`. Avatar selection changes neither identity nor its enable switch. Save handles competing PNG/JPEG formats through the same `.bak` transaction.
 

@@ -7,6 +7,7 @@ import 'dart:ui' as painting;
 
 import 'package:fl_steam_lua/features/store/store_page.dart';
 import 'package:fl_steam_lua/features/store/store_service.dart';
+import 'package:flapp_ui/feedback.dart' as flapp;
 import 'package:flapp_ui/form_page.dart';
 import 'package:flapp_ui/page_progress.dart';
 import 'package:flutter/widgets.dart';
@@ -282,7 +283,7 @@ void main() {
     }
   });
 
-  testWidgets('failed store page can be retried from the banner', (
+  testWidgets('failed store page can be retried from the notification', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -297,13 +298,19 @@ void main() {
         locale: const Locale('en'),
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
-        home: StorePage(service: service, onOpenGame: (_) {}),
+        home: flapp.StatusManager(
+          child: StorePage(service: service, onOpenGame: (_) {}),
+        ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(service.offsets, [0, 25]);
-    expect(find.text('Steam request timed out'), findsOneWidget);
+    expect(find.text('First game'), findsOneWidget);
+    expect(
+      find.text(lookupAppLocalizations(const Locale('en')).storeUnavailable),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(service.offsets, [0, 25, 25]);

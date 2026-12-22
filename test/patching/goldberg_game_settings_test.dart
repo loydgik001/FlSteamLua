@@ -41,30 +41,41 @@ void main() {
     await temporary.delete(recursive: true);
   });
 
-  test('discovers root and sorted unique nested Steam API locations', () async {
-    final root = p.normalize(game.absolute.path);
-    expect(await service.configurationLocations(game.path), [root]);
-    for (final relative in [
-      'steam_api.dll',
-      'steam_api64.dll',
-      'Game_Data/Plugins/steam_api.dll',
-      'Game_Data/Plugins/steam_api64.dll',
-      'Alpha/x64/STEAM_API64.DLL',
-      'unused/steam_api.dll.bak',
-    ]) {
-      await writeGenerated(game.path, relative, 'fixture');
-    }
+  test(
+    'discovers only Steam API DLL parents and falls back to the game root',
+    () async {
+      final root = p.normalize(game.absolute.path);
+      expect(await service.configurationLocations(game.path), [root]);
+      await writeGenerated(
+        game.path,
+        'Game_Data/Plugins/steam_api.dll',
+        'fixture',
+      );
+      expect(await service.configurationLocations(game.path), [
+        p.join(root, 'Game_Data', 'Plugins'),
+      ]);
+      for (final relative in [
+        'steam_api.dll',
+        'steam_api64.dll',
+        'Game_Data/Plugins/steam_api.dll',
+        'Game_Data/Plugins/steam_api64.dll',
+        'Alpha/x64/STEAM_API64.DLL',
+        'unused/steam_api.dll.bak',
+      ]) {
+        await writeGenerated(game.path, relative, 'fixture');
+      }
 
-    final locations = await service.configurationLocations(
-      p.join(game.path, 'unused', '..'),
-    );
+      final locations = await service.configurationLocations(
+        p.join(game.path, 'unused', '..'),
+      );
 
-    expect(locations, [
-      root,
-      p.join(root, 'Alpha', 'x64'),
-      p.join(root, 'Game_Data', 'Plugins'),
-    ]);
-  });
+      expect(locations, [
+        root,
+        p.join(root, 'Alpha', 'x64'),
+        p.join(root, 'Game_Data', 'Plugins'),
+      ]);
+    },
+  );
 
   test(
     'loads bundled templates in memory without creating game files',
@@ -145,122 +156,114 @@ void main() {
     },
   );
 
-  test(
-    'single-player save preserves existing LAN values and permits offline compatibility changes',
-    () async {
-      const original =
-          '# Keep local notes\n[main::connectivity]\n'
-          'listen_port=47584\ndisable_networking=1\noffline=0\n'
-          '[overlay::general]\nenable_experimental_overlay=0\n';
-      await writeGenerated(
-        game.path,
-        'steam_settings/configs.main.ini',
-        original,
-      );
-      final profile = await service.load(game.path);
-      final changed = profile['configs.main.ini'].withIniEntries([
-        const PatchIniEntry(
-          section: 'main::connectivity',
-          key: 'offline',
-          value: '1',
-        ),
-        const PatchIniEntry(
-          section: 'main::misc',
-          key: 'force_steamhttp_success',
-          value: '1',
-        ),
-      ]);
+  test('single-player save preserves existing LAN values and permits offline compatibility changes', () async {
+    const original =
+        '# Keep local notes\n[main::connectivity]\n'
+        'listen_port=47584\ndisable_networking=1\noffline=0\n'
+        '[overlay::general]\nenable_experimental_overlay=0\n';
+    await writeGenerated(
+      game.path,
+      'steam_settings/configs.main.ini',
+      original,
+    );
+    final profile = await service.load(game.path);
+    final changed = profile['configs.main.ini'].withIniEntries([
+      const PatchIniEntry(
+        section: 'main::connectivity',
+        key: 'offline',
+        value: '1',
+      ),
+      const PatchIniEntry(
+        section: 'main::misc',
+        key: 'force_steamhttp_success',
+        value: '1',
+      ),
+    ]);
 
-      final saved = await service.save(
-        profile.withDocument(changed),
-        capabilities: const GoldbergCapabilities.fromBuild(
-          OfflinePatchBuild.regular,
-        ),
-      );
-      final text = saved['configs.main.ini'].rawText;
-      expect(text, contains('# Keep local notes'));
-      expect(text, contains('listen_port=47584'));
-      expect(text, contains('disable_networking=1'));
-      expect(text, contains('enable_experimental_overlay=0'));
-      expect(text, contains('offline=1'));
-      expect(text, contains('force_steamhttp_success=1'));
-      expect(saved['configs.main.ini'].isDirty, isFalse);
-    },
-  );
+    final saved = await service.save(
+      profile.withDocument(changed),
+      capabilities: const GoldbergCapabilities.fromBuild(
+        OfflinePatchBuild.regular,
+      ),
+    );
+    final text = saved['configs.main.ini'].rawText;
+    expect(text, contains('# Keep local notes'));
+    expect(text, contains('listen_port=47584'));
+    expect(text, contains('disable_networking=1'));
+    expect(text, contains('enable_experimental_overlay=0'));
+    expect(text, contains('offline=1'));
+    expect(text, contains('force_steamhttp_success=1'));
+    expect(saved['configs.main.ini'].isDirty, isFalse);
+  });
 
-  test(
-    'single-player save rejects LAN and overlay edits before any dirty file is written',
-    () async {
-      const original =
-          '[main::connectivity]\nlisten_port=47584\ndisable_networking=1\n';
-      const originalUser = '[user::general]\naccount_name=Before\n';
-      await writeGenerated(
-        game.path,
-        'steam_settings/configs.main.ini',
-        original,
+  test('single-player save rejects LAN and overlay edits before any dirty file is written', () async {
+    const original =
+        '[main::connectivity]\nlisten_port=47584\ndisable_networking=1\n';
+    const originalUser = '[user::general]\naccount_name=Before\n';
+    await writeGenerated(
+      game.path,
+      'steam_settings/configs.main.ini',
+      original,
+    );
+    await writeGenerated(
+      game.path,
+      'steam_settings/configs.user.ini',
+      originalUser,
+    );
+    final profile = await service.load(game.path);
+    final changedUser = profile['configs.user.ini'].withIniEntries([
+      const PatchIniEntry(
+        section: 'user::general',
+        key: 'account_name',
+        value: 'After',
+      ),
+    ]);
+    final drafts = [
+      original.replaceFirst('47584', '47585'),
+      original.replaceFirst('listen_port=47584\n', ''),
+      '$original[overlay::general]\nenable_experimental_overlay=1\n',
+    ];
+    for (final draft in drafts) {
+      await expectLater(
+        service.save(
+          profile
+              .withDocument(changedUser)
+              .withDocument(profile['configs.main.ini'].withRawText(draft)),
+          dirtyPaths: {'configs.user.ini', 'configs.main.ini'},
+          capabilities: const GoldbergCapabilities.fromBuild(
+            OfflinePatchBuild.regular,
+          ),
+        ),
+        throwsA(isA<GoldbergUnsupportedFeatureException>()),
       );
-      await writeGenerated(
-        game.path,
-        'steam_settings/configs.user.ini',
+      expect(
+        await File(p.join(game.path, 'steam_settings', 'configs.user.ini'))
+            .readAsString(encoding: utf8),
         originalUser,
       );
-      final profile = await service.load(game.path);
-      final changedUser = profile['configs.user.ini'].withIniEntries([
-        const PatchIniEntry(
-          section: 'user::general',
-          key: 'account_name',
-          value: 'After',
-        ),
-      ]);
-      final drafts = [
-        original.replaceFirst('47584', '47585'),
-        original.replaceFirst('listen_port=47584\n', ''),
-        '$original[overlay::general]\nenable_experimental_overlay=1\n',
-      ];
-      for (final draft in drafts) {
-        await expectLater(
-          service.save(
-            profile
-                .withDocument(changedUser)
-                .withDocument(profile['configs.main.ini'].withRawText(draft)),
-            dirtyPaths: {'configs.user.ini', 'configs.main.ini'},
-            capabilities: const GoldbergCapabilities.fromBuild(
-              OfflinePatchBuild.regular,
-            ),
-          ),
-          throwsA(isA<GoldbergUnsupportedFeatureException>()),
-        );
-        expect(
-          await File(
-            p.join(game.path, 'steam_settings', 'configs.user.ini'),
-          ).readAsString(encoding: utf8),
-          originalUser,
-        );
-        expect(
-          await File(
-            p.join(game.path, 'steam_settings', 'configs.main.ini'),
-          ).readAsString(encoding: utf8),
-          original,
-        );
-      }
+      expect(
+        await File(p.join(game.path, 'steam_settings', 'configs.main.ini'))
+            .readAsString(encoding: utf8),
+        original,
+      );
+    }
 
-      for (final path in ['configs.overlay.ini', 'custom_broadcasts.txt']) {
-        await expectLater(
-          service.save(
-            profile.withDocument(profile[path].withRawText('changed\n')),
-            capabilities: const GoldbergCapabilities.fromBuild(
-              OfflinePatchBuild.regular,
-            ),
+    for (final path in ['configs.overlay.ini', 'custom_broadcasts.txt']) {
+      await expectLater(
+        service.save(
+          profile.withDocument(profile[path].withRawText('changed\n')),
+          capabilities: const GoldbergCapabilities.fromBuild(
+            OfflinePatchBuild.regular,
           ),
-          throwsA(isA<GoldbergUnsupportedFeatureException>()),
-        );
-        expect(
-          await File(p.join(game.path, 'steam_settings', path)).exists(),
-          isFalse,
-        );
-      }
-    },
-  );
+        ),
+        throwsA(isA<GoldbergUnsupportedFeatureException>()),
+      );
+      expect(
+        await File(p.join(game.path, 'steam_settings', path)).exists(),
+        isFalse,
+      );
+    }
+  });
 
   test(
     'experimental and Steam client saves permit LAN and overlay edits',

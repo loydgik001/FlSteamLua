@@ -690,7 +690,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get githubMirrorSmartDescription =>
-      'Checks the direct route and mirrors before each download, then uses the first available source.';
+      'Available only when no Windows system proxy or active VPN virtual adapter is detected and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until an actual download is slow, which triggers a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.';
 
   @override
   String get quickStartSkip => 'Skip setup';
@@ -1981,7 +1981,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onlyTheSelectedEntryWillRemainActiveCloseSteamFirst =>
-      'Only the selected entry will remain active. Close Steam first.';
+      'The selected primary entry will be enabled and other primary entries disabled; the backup entry keeps its current state. Close Steam first.';
 
   @override
   String get fetchSteamSignatures => 'Download compatibility data';
@@ -2182,7 +2182,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proxySettingsDescription =>
-      'System mode reads the current Windows proxy configuration. Manual mode applies one HTTP proxy to Dart requests. Direct mode bypasses proxies entirely.';
+      'Applies only to network requests initiated by Dart HttpClient inside this app; browsers, Steam, and other processes use their own proxy settings. System mode reads the current Windows proxy configuration, manual mode specifies an HTTP proxy, and direct mode bypasses proxies.';
 
   @override
   String
@@ -2234,7 +2234,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String
   get mirrorsApplyOnlyToAnonymousPublicGithubFileDownloadsSignInApiTokenAndCredentialBearin =>
-      'Mirrors apply only to anonymous public GitHub file downloads. Sign-in, API, token and credential-bearing requests always stay direct. The selected mirror processes those public download requests.';
+      'Mirrors apply only to anonymous public GitHub file downloads. Sign-in, API, token and credential-bearing requests do not use mirrors, while still following the Dart proxy above. The selected mirror processes those public download requests.';
 
   @override
   String get testPublicDownloadSources => 'Test public download sources';
@@ -4760,12 +4760,32 @@ class AppLocalizationsEn extends AppLocalizations {
       'An open-source desktop companion for your library, achievements and saves.';
 
   @override
+  String get projectThanks => 'Project thanks';
+
+  @override
   String
   get uiComponentsAndMotionAreAdaptedFromFlclashFeaturesAreBasedOnFluentSteamLuaAndReimplem =>
       'UI components and motion are adapted from FlClash. Features are based on Fluent-Steam-Lua and reimplemented in Flutter and Dart.';
 
   @override
   String get openSourceLicenses => 'Open-source licenses';
+
+  @override
+  String get searchLicenseComponents => 'Search components';
+
+  @override
+  String licenseNoticeCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count license notices',
+      one: '1 license notice',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noLicenseComponents => 'No licensed components found';
 
   @override
   String get browseFolders => 'Browse folders';
@@ -5636,6 +5656,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get injectionEntry => 'Injection entry';
 
   @override
+  String get primaryInjectionEntry => 'Primary injection entry';
+
+  @override
+  String get backupInjectionEntry => 'xinput1_4.dll backup entry';
+
+  @override
   String get selectAnOutputFolder => 'Choose an output folder.';
 
   @override
@@ -6126,6 +6152,67 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get lanTransferSettings => 'This PC';
+
+  @override
+  String get lanConnectionSettings => 'Transfer settings';
+
+  @override
+  String get lanDeviceName => 'Device name';
+
+  @override
+  String get lanDeviceNameRequired => 'Enter a device name.';
+
+  @override
+  String get lanNetworkSettings => 'Network settings';
+
+  @override
+  String get lanListenPort => 'Listen port (TCP)';
+
+  @override
+  String get lanDiscoveryPort => 'Discovery port (UDP)';
+
+  @override
+  String get lanMulticastAddress => 'Multicast address';
+
+  @override
+  String get lanPortInvalid =>
+      'Ports must be whole numbers between 1 and 65535.';
+
+  @override
+  String get lanMulticastInvalid =>
+      'Enter an IPv4 multicast address from 224.0.0.0 to 239.255.255.255.';
+
+  @override
+  String get lanNetworkSettingsDescription =>
+      'Devices on the LAN need the same discovery port and multicast address. Finish all transfers before changing network settings.';
+
+  @override
+  String get lanNetworkSettingsBusy =>
+      'Network settings cannot change while a transfer is unfinished. Complete or cancel these transfers first.';
+
+  @override
+  String get lanTransferOptions => 'Transfer options';
+
+  @override
+  String get lanParallelStreams => 'Parallel transfers';
+
+  @override
+  String get lanParallelStreamsDescription =>
+      'More parallel transfers can improve throughput and may increase disk pressure. Changes apply to new tasks.';
+
+  @override
+  String get lanAutoAcceptTrusted => 'Automatically accept trusted devices';
+
+  @override
+  String get lanAutoAcceptTrustedDescription =>
+      'Automatically accept new transfers from remembered devices. Other devices still require confirmation. Changes apply to new tasks.';
+
+  @override
+  String get lanReportEnabled => 'Output transfer reports';
+
+  @override
+  String get lanReportEnabledDescription =>
+      'Immediately control additional transfer timings and performance probes. Stage and periodic reports appear only in task logs; no report files are created. Disabling stops extra diagnostic sampling immediately.';
 
   @override
   String get lanNoLibrary => 'No writable Steam library was found.';

@@ -170,7 +170,7 @@ class _FileRecoveryDetailState extends State<_FileRecoveryDetail> {
   List<String> _roots = [];
   String? _target;
   FileRecoveryPreview? _preview;
-  Object? _error;
+  Object? _loadError;
   bool _busy = true;
 
   @override
@@ -180,8 +180,16 @@ class _FileRecoveryDetailState extends State<_FileRecoveryDetail> {
   }
 
   Future<void> _load() async {
+    setState(() {
+      _busy = true;
+      _loadError = null;
+    });
     try {
-      _roots = await widget.library.fileRecoveryRoots(widget.backup.fileName);
+      final roots = await widget.library.fileRecoveryRoots(
+        widget.backup.fileName,
+      );
+      if (!mounted) return;
+      _roots = roots;
       final recorded = widget.backup.targetPath;
       if (recorded != null &&
           _roots.any((root) => p.isWithin(root, recorded))) {
@@ -189,23 +197,35 @@ class _FileRecoveryDetailState extends State<_FileRecoveryDetail> {
         await _prepare();
       }
     } catch (error) {
-      _error = error;
+      if (!mounted) return;
+      if (_preview == null) {
+        _loadError = error;
+      } else {
+        appui.showAppError(context, error);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _prepare() async {
-    _preview = null;
-    _error = null;
+  Future<void> _prepare({String? targetPath}) async {
     try {
-      _preview = await widget.library.fileRecovery.preview(
+      final preview = await widget.library.fileRecovery.preview(
         widget.backup,
         allowedRoots: _roots,
-        targetPath: _target,
+        targetPath: targetPath ?? _target,
       );
+      if (!mounted) return;
+      _preview = preview;
+      _target = preview.targetPath;
+      _loadError = null;
     } catch (error) {
-      _error = error;
+      if (!mounted) return;
+      if (targetPath == null && _preview == null) {
+        _loadError = error;
+      } else {
+        appui.showAppError(context, error);
+      }
     }
   }
 
@@ -247,11 +267,8 @@ class _FileRecoveryDetailState extends State<_FileRecoveryDetail> {
       ),
     );
     if (selected == null || !mounted) return;
-    setState(() {
-      _busy = true;
-      _target = selected;
-    });
-    await _prepare();
+    setState(() => _busy = true);
+    await _prepare(targetPath: selected);
     if (mounted) setState(() => _busy = false);
   }
 
@@ -336,7 +353,33 @@ class _FileRecoveryDetailState extends State<_FileRecoveryDetail> {
             padding: EdgeInsets.all(16),
             child: Center(child: ui.ActivityIndicator()),
           ),
-        if (_error != null) ui.ListFooter(text: '$_error'),
+        if (_loadError != null && _preview == null && !_busy)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 280),
+            child: ui.NullStatus(
+              key: const ValueKey('file-recovery-preview-error'),
+              scrollable: false,
+              label: context.l10n.failed,
+              description: appui.appErrorText(context, _loadError!),
+              illustration: flapp.AppIllustration.error,
+              action: Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  ui.TonalButton(label: context.l10n.retry, onPressed: _load),
+                  ui.TonalButton(
+                    label: context.l10n.details,
+                    onPressed: () => appui.AppDialogs.alert(
+                      context,
+                      title: context.l10n.fileRecoveryTitle,
+                      message: '$_loadError',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ui.ListFooter(text: context.l10n.fileRecoveryRestoreConfirmation),
       ],
     ),

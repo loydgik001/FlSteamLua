@@ -750,7 +750,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
       ((widget.source?.dynamicScript.trim().isNotEmpty ?? false)
           ? KeySubscriptionAddressMode.script
           : KeySubscriptionAddressMode.links);
-  String? _error;
   var _nameInvalid = false;
   var _depotsInvalid = false;
   var _tokensInvalid = false;
@@ -796,14 +795,12 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
     setState(() {
       _dynamic.text = value;
       _dynamicInvalid = false;
-      _error = null;
     });
   }
 
   void _setMode(KeySubscriptionAddressMode value) {
     setState(() {
       _mode = value;
-      _error = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final target = _modeKey.currentContext;
@@ -840,12 +837,15 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
         _tokensInvalid = tokenError != null;
         _dynamicInvalid = dynamicInvalid;
         _intervalInvalid = intervalInvalid;
-        _error = nameInvalid
+      });
+      appui.showAppError(
+        context,
+        nameInvalid
             ? context.l10n.requiredField
             : dynamicInvalid
             ? context.l10n.dynamicSubscriptionScriptDescription
-            : depotError ?? tokenError ?? context.l10n.invalidUpdateInterval;
-      });
+            : depotError ?? tokenError ?? context.l10n.invalidUpdateInterval,
+      );
       return;
     }
     final source = widget.source;
@@ -873,7 +873,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
         ? context.l10n.addSubscriptionSource
         : context.l10n.editSource,
     onSave: _save,
-    error: _error,
     children: [
       KeyedSubtree(
         key: _modeKey,
@@ -939,7 +938,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
               textInputAction: TextInputAction.next,
               onChanged: (_) => setState(() {
                 _nameInvalid = false;
-                _error = null;
               }),
             ),
           ),
@@ -956,7 +954,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
                 enableSuggestions: false,
                 onChanged: (_) => setState(() {
                   _depotsInvalid = false;
-                  _error = null;
                 }),
               ),
             ),
@@ -972,7 +969,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
                 enableSuggestions: false,
                 onChanged: (_) => setState(() {
                   _tokensInvalid = false;
-                  _error = null;
                 }),
               ),
             ),
@@ -987,7 +983,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
               textInputAction: TextInputAction.done,
               onChanged: (_) => setState(() {
                 _intervalInvalid = false;
-                _error = null;
               }),
             ),
           ),
@@ -1197,7 +1192,6 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
   final _controllers = <String, TextEditingController>{};
   final _invalid = <String>{};
   bool _busy = false;
-  String? _error;
   @override
   void initState() {
     super.initState();
@@ -1230,13 +1224,12 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
         _invalid
           ..clear()
           ..addAll(invalid);
-        _error = context.l10n.requiredField;
       });
+      appui.showAppError(context, context.l10n.requiredField);
       return;
     }
     setState(() {
       _busy = true;
-      _error = null;
     });
     try {
       await widget.service.saveConfig(widget.source.id, {
@@ -1245,10 +1238,7 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
       });
       if (mounted) Navigator.pop(context);
     } catch (error) {
-      if (mounted) {
-        setState(() => _error = appui.appErrorText(context, error));
-        appui.showAppError(context, error);
-      }
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1304,7 +1294,6 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
   Widget build(BuildContext context) => flapp.FormPage(
     title: widget.source.name,
     onSave: _save,
-    error: _error,
     saving: _busy,
     children: [
       if (widget.authorization case final authorization?)
@@ -1409,7 +1398,6 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
                             : TextInputType.text,
                         onChanged: (_) => setState(() {
                           _invalid.remove(parameter.key);
-                          _error = null;
                         }),
                       )
                     : flapp.FormRowTextField(
@@ -1424,7 +1412,6 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
                             : TextInputType.text,
                         onChanged: (_) => setState(() {
                           _invalid.remove(parameter.key);
-                          _error = null;
                         }),
                       ),
               ),

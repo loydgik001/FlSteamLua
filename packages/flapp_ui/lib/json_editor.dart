@@ -5,6 +5,7 @@ import 'package:prism_ui/icons/icons.dart';
 import 'package:prism_ui/prism_ui.dart';
 
 import 'collapsible_section.dart';
+import 'feedback.dart';
 import 'form_page.dart';
 import 'form_row.dart';
 import 'icons.dart';
@@ -322,7 +323,6 @@ class _JsonEntryFormState extends State<_JsonEntryForm> {
   );
   late var _type = _JsonType.of(widget.value);
   late var _boolean = widget.value == true;
-  String? _error;
 
   @override
   void dispose() {
@@ -335,7 +335,6 @@ class _JsonEntryFormState extends State<_JsonEntryForm> {
     if (type == null || type == _type) return;
     setState(() {
       _type = type;
-      _error = null;
       _valueController.text = switch (type) {
         _JsonType.string =>
           widget.value is String ? widget.value! as String : '',
@@ -353,13 +352,17 @@ class _JsonEntryFormState extends State<_JsonEntryForm> {
     if (widget.entryKey != null &&
         key != widget.originalKey &&
         widget.existingKeys.contains(key)) {
-      setState(
-        () => _error = FlappLocalizations.of(context).jsonEditorDuplicateKey,
+      context.showFeedback(
+        FlappLocalizations.of(context).jsonEditorDuplicateKey,
+        level: MessageLevel.error,
       );
       return;
     }
     if (_type == _JsonType.number && (number == null || !number.isFinite)) {
-      setState(() => _error = FlappLocalizations.of(context).invalidInputHint);
+      context.showFeedback(
+        FlappLocalizations.of(context).invalidInputHint,
+        level: MessageLevel.error,
+      );
       return;
     }
     final result = switch (_type) {
@@ -384,7 +387,6 @@ class _JsonEntryFormState extends State<_JsonEntryForm> {
         ? FlappLocalizations.of(context).add
         : FlappLocalizations.of(context).edit,
     onSave: _save,
-    error: _error,
     children: [
       generateSection(
         items: [
@@ -396,7 +398,6 @@ class _JsonEntryFormState extends State<_JsonEntryForm> {
                 controller: _keyController,
                 autofocus: widget.adding,
                 autocorrect: false,
-                onChanged: (_) => setState(() => _error = null),
               ),
             ),
           FormRowSelect<_JsonType>(
@@ -423,7 +424,6 @@ class _JsonEntryFormState extends State<_JsonEntryForm> {
                       )
                     : TextInputType.multiline,
                 autocorrect: false,
-                onChanged: (_) => setState(() => _error = null),
               ),
               _JsonType.boolean => Switch(
                 key: const ValueKey('json-field-boolean'),

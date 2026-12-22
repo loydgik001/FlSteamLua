@@ -41,7 +41,7 @@ try {
     $cmakeCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CMAKE_COMMAND' -Names @('cmake.exe', 'cmake') -Explicit $CMake -Candidates @(
         (Join-Path $vsRoot 'Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe')
     )
-    $goCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'GO_COMMAND' -Names @('go.exe', 'go')
+    $cargoCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CARGO_COMMAND' -Names @('cargo.exe', 'cargo')
 
     Invoke-Checked -Program $flutterCommand -Arguments @('--suppress-analytics', 'pub', 'get')
     Invoke-Checked -Program $flutterCommand -Arguments @(
@@ -49,20 +49,17 @@ try {
         '--no-pub', '--target=lib/main.dart', "--dart-define=APP_VERSION=$buildVersion"
     )
 
+    $engineBuild = Join-Path $projectRoot 'build\lan_transfer_engine'
+    $cargoArguments = @('build', '--locked', '--target-dir', $engineBuild)
+    if ($Configuration -eq 'Release') { $cargoArguments += '--release' }
     Push-Location -LiteralPath (Join-Path $projectRoot 'native\lan_transfer_engine')
-    $previousCgo = $env:CGO_ENABLED
     try {
-        $env:CGO_ENABLED = '0'
-        $linkFlags = if ($Configuration -eq 'Release') { '-s -w -H=windowsgui' } else { '-H=windowsgui' }
-        Invoke-Checked -Program $goCommand -Arguments @(
-            'build', '-trimpath', '-ldflags', $linkFlags,
-            '-o', (Join-Path $applicationDirectory 'lan_transfer_engine.exe'),
-            './cmd/lan_transfer_engine'
-        )
+        Invoke-Checked -Program $cargoCommand -Arguments $cargoArguments
     } finally {
-        $env:CGO_ENABLED = $previousCgo
         Pop-Location
     }
+    $engineProfile = if ($Configuration -eq 'Release') { 'release' } else { 'debug' }
+    Copy-Item -LiteralPath (Join-Path $engineBuild "$engineProfile\lan_transfer_engine.exe") -Destination $applicationDirectory -Force
 
     $workerBuild = Join-Path $projectRoot 'build\steam_worker'
     Invoke-Checked -Program $dartCommand -Arguments @(

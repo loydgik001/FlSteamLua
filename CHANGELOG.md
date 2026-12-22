@@ -3,6 +3,54 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.43] - 2026-12-18
+
+### 中文
+
+#### 新增
+
+- 局域网传输增加设置面板，可调整设备名称、传输端口、发现端口、组播地址和并行流数量，配置可信设备自动接受，并将性能报告写入任务日志。
+- 内核注入设置根据安装包提供的文件显示可选主入口，支持独立启停备用 `xinput1_4.dll`，保留主入口与备用入口各自的选择。
+
+#### 改进
+
+- 局域网传输改用 Rust 引擎和 LocalSend HTTPS 接口，支持并行块传输、暂停续传、多设备独立处理和已验证内容复用；游戏数据仍由独立进程直接处理。
+- GitHub 智能下载根据系统代理、VPN 路由和公网区域决定是否探测镜像，并发选择较快来源、复用选择结果，下载失败或持续较慢时重新选择。补充预置镜像及仅用于 raw 文件的 jsDelivr 来源。
+- 开源许可证按组件分组、去重和搜索，可分别查看完整许可文本；补齐 Rust 引擎依赖的原始许可证和声明。
+- 统一表单错误反馈，云存档、清理和统计页面的空状态融入页面滚动区域，改善长内容与窄窗口下的使用。
+
+#### 修复
+
+- 修复 Goldberg 配置位置与实际 Steam API DLL 不一致的问题。配置按 DLL 所在目录独立部署和编辑，SteamClient 模式使用根目录 loader 配置。
+- 修复 Steam Cloud 760 共享配额查询与已安装插件能力不一致的问题，优先读取插件提供的配额，插件不可用或不支持时使用内置管理工具。
+
+#### 升级说明
+
+- 局域网协议已更换，两端需同时升级到本版。旧版未完成传输需要重新发起，首次连接时重新确认设备身份。
+
+### English
+
+#### Added
+
+- Added LAN transfer settings for device name, transfer and discovery ports, multicast address, parallel streams, automatic acceptance of trusted devices, and performance reports in task logs.
+- Kernel injection settings now show primary entries supplied by the installed package and allow the backup `xinput1_4.dll` entry to be toggled independently, preserving both selections.
+
+#### Improved
+
+- LAN transfers now use a Rust engine and LocalSend HTTPS endpoints, supporting parallel chunk transfers, pause and resume, independent handling of multiple devices and reuse of verified content. The independent process continues to handle game bytes directly.
+- Smart GitHub downloads use system proxy, VPN routes and public-IP region to decide whether to probe mirrors. Candidates are probed concurrently, selections are reused, and failures or persistently slow downloads trigger reselection. Added preset mirrors and a jsDelivr source for raw files.
+- Open-source licenses are grouped by component, deduplicated and searchable, with separate views for complete license texts. Added original licenses and notices for the Rust engine dependencies.
+- Unified form error feedback and integrated empty states into the scrolling areas of cloud-save, cleanup and statistics pages, improving long content and narrow-window layouts.
+
+#### Fixed
+
+- Fixed Goldberg configuration locations differing from the actual Steam API DLL locations. Configuration is deployed and edited independently beside each DLL; SteamClient mode uses the root loader configuration.
+- Fixed Steam Cloud 760 shared-quota queries not following installed plugin capabilities. Queries now prefer the plugin quota interface and use the built-in management tool when the plugin is unavailable or unsupported.
+
+#### Upgrade note
+
+- The LAN protocol has changed; both devices must upgrade to this release. Start unfinished transfers from the previous version again and confirm device identities on the first connection.
+
 ## [0.1.42] - 2026-12-18
 
 ### 中文

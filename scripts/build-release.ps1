@@ -53,7 +53,7 @@ try {
         )
         $pythonCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'PYTHON_COMMAND' -Names @('python.exe', 'python')
         $nodeCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'NODE_COMMAND' -Names @('node.exe', 'node')
-        $goCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'GO_COMMAND' -Names @('go.exe', 'go')
+        $cargoCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CARGO_COMMAND' -Names @('cargo.exe', 'cargo')
         & (Join-Path $PSScriptRoot 'test-flutter-runner.ps1')
         $cmakeArguments = @('--cmake', $cmakeCommand)
         Invoke-Checked -Program $pythonCommand -Arguments (@('scripts/test-installer-processes.py') + $cmakeArguments)
@@ -62,14 +62,12 @@ try {
         Invoke-Checked -Program $pythonCommand -Arguments (@('scripts/test-store-native-host.py') + $cmakeArguments)
         Invoke-Checked -Program $nodeCommand -Arguments @('--test', 'test/extensions/steam_store_extension_test.js')
         Invoke-Checked -Program $dartCommand -Arguments @('analyze', '--fatal-infos')
+        $engineBuild = Join-Path $projectRoot 'build\lan_transfer_engine'
         Push-Location -LiteralPath (Join-Path $projectRoot 'native\lan_transfer_engine')
-        $previousCgo = $env:CGO_ENABLED
         try {
-            $env:CGO_ENABLED = '0'
-            Invoke-Checked -Program $goCommand -Arguments @('test', './...')
-            Invoke-Checked -Program $goCommand -Arguments @('vet', './...')
+            Invoke-Checked -Program $cargoCommand -Arguments @('test', '--locked', '--target-dir', $engineBuild)
+            Invoke-Checked -Program $cargoCommand -Arguments @('clippy', '--locked', '--target-dir', $engineBuild, '--', '-D', 'warnings')
         } finally {
-            $env:CGO_ENABLED = $previousCgo
             Pop-Location
         }
         $previousQuickJs = $env:FLUTTER_QJS_NEXT_LIBRARY
@@ -80,16 +78,12 @@ try {
             $env:FLUTTER_QJS_NEXT_LIBRARY = $previousQuickJs
         }
     }
-    # Local Debug builds and Go's running-executable backup can outlive a Release build.
+    # A Debug kernel left in the shared application directory is not a Release asset.
     $developmentBackup = Join-Path $releaseTemp "packaging-$([Guid]::NewGuid().ToString('N'))"
-    foreach ($relativePath in @('data\flutter_assets\kernel_blob.bin', 'lan_transfer_engine.exe~')) {
-        $developmentFile = Join-Path $releaseDirectory $relativePath
-        if (Test-Path -LiteralPath $developmentFile -PathType Leaf) {
-            New-Item -ItemType Directory -Path $developmentBackup -Force | Out-Null
-            Move-Item -LiteralPath $developmentFile -Destination (
-                Join-Path $developmentBackup ([IO.Path]::GetFileName($developmentFile))
-            )
-        }
+    $developmentFile = Join-Path $releaseDirectory 'data\flutter_assets\kernel_blob.bin'
+    if (Test-Path -LiteralPath $developmentFile -PathType Leaf) {
+        New-Item -ItemType Directory -Path $developmentBackup -Force | Out-Null
+        Move-Item -LiteralPath $developmentFile -Destination (Join-Path $developmentBackup 'kernel_blob.bin')
     }
     New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
     $zip = Join-Path $outputDirectory "FlSteamLua-$version-windows-x64.zip"

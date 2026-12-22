@@ -17,6 +17,7 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import 'lan_transfer_models.dart';
 import 'lan_transfer_service.dart';
+import 'lan_transfer_settings_sheet.dart';
 import 'lan_transfer_widgets.dart';
 
 Future<TransferSession?> showLanTransferSendSheet(
@@ -668,6 +669,14 @@ class _LanTransferPageState extends State<LanTransferPage> {
           ui.generateSection(
             title: context.l10n.lanTransferSettings,
             items: [
+              ui.DecorationListItem(
+                key: const ValueKey('lan-transfer-settings'),
+                leading: const ui.GlyphIcon(flapp.AppGlyphs.settings, size: 20),
+                title: Text(context.l10n.lanConnectionSettings),
+                subtitle: Text(service.transferSettings.displayName),
+                onPressed: () =>
+                    showLanTransferSettingsSheet(context, service: service),
+              ),
               ui.DecorationListItem(
                 key: const ValueKey('lan-receive-switch'),
                 leading: ui.GlyphIcon(
@@ -1796,7 +1805,6 @@ class _AddDeviceSheet extends StatefulWidget {
 
 class _AddDeviceSheetState extends State<_AddDeviceSheet> {
   final _controller = TextEditingController();
-  String? _error;
   bool _saving = false;
 
   @override
@@ -1808,31 +1816,25 @@ class _AddDeviceSheetState extends State<_AddDeviceSheet> {
   Future<void> _save() async {
     final value = _controller.text.trim();
     if (!RegExp(r'^[A-Za-z0-9.-]+(?::\d{1,5})?$').hasMatch(value)) {
-      setState(() => _error = context.l10n.lanManualAddressInvalid);
+      appui.showAppError(context, context.l10n.lanManualAddressInvalid);
       return;
     }
     final uri = Uri.tryParse('https://$value');
     if (uri == null || uri.host.isEmpty) {
-      setState(() => _error = context.l10n.lanManualAddressInvalid);
+      appui.showAppError(context, context.l10n.lanManualAddressInvalid);
       return;
     }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
+    setState(() => _saving = true);
     try {
       final peer = await widget.service.addManualPeer(
         uri.host,
-        port: uri.hasPort ? uri.port : lanTransferPort,
+        port: uri.hasPort ? uri.port : null,
       );
       if (mounted) Navigator.pop(context, peer);
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = '$error';
-        });
-      }
+      if (mounted) appui.showAppError(context, error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -1842,7 +1844,6 @@ class _AddDeviceSheetState extends State<_AddDeviceSheet> {
     sectioned: false,
     onSave: _save,
     saving: _saving,
-    error: _error,
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),

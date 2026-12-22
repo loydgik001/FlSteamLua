@@ -1,6 +1,7 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
 import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
+import 'package:fl_steam_lua/app/feedback.dart' as appui;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 
@@ -192,7 +193,6 @@ class _TextEntryFormState extends State<_TextEntryForm> {
     GoldbergLeaderboardEntry(:final displayType) => displayType,
     _ => 0,
   };
-  String? _error;
 
   @override
   void dispose() {
@@ -205,7 +205,7 @@ class _TextEntryFormState extends State<_TextEntryForm> {
   void _save() {
     if (widget.kind == _TextKind.clan &&
         (_secondary.text.isEmpty || _tag.text.isEmpty)) {
-      setState(() => _error = context.l10n.goldbergManagerInvalidText);
+      appui.showAppError(context, context.l10n.goldbergManagerInvalidText);
       return;
     }
     try {
@@ -235,7 +235,7 @@ class _TextEntryFormState extends State<_TextEntryForm> {
       Navigator.of(context)
           .pop(GoldbergSettingsSchema.textLines(encoded).single);
     } on FormatException {
-      setState(() => _error = context.l10n.goldbergManagerInvalidText);
+      appui.showAppError(context, context.l10n.goldbergManagerInvalidText);
     }
   }
 
@@ -253,9 +253,6 @@ class _TextEntryFormState extends State<_TextEntryForm> {
       autofocus: autofocus,
       keyboardType: keyboardType,
       autocorrect: false,
-      onChanged: (_) {
-        if (_error != null) setState(() => _error = null);
-      },
     ),
   );
 
@@ -266,7 +263,6 @@ class _TextEntryFormState extends State<_TextEntryForm> {
       key: const ValueKey('goldberg-text-entry-form'),
       title: widget.entry == null ? texts.add : texts.edit,
       onSave: _save,
-      error: _error,
       children: [
         ui.generateSection(
           items: [

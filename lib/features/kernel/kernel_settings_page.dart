@@ -400,7 +400,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     );
   }
 
-  Future<void> _setInjectionMode(InjectionMode mode) async {
+  Future<void> _setInjectionEntry(InjectionEntry entry) async {
     final localeText = context.l10n;
     if (!await _confirm(
       localeText.changeInjectionEntry,
@@ -410,7 +410,22 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     }
     await _run(
       localeText.changeInjectionEntry,
-      (_) => service.setInjectionMode(mode),
+      (_) => service.setInjectionEntry(entry),
+      requiresStoppedSteam: true,
+    );
+  }
+
+  Future<void> _setBackupEntryEnabled(bool enabled) async {
+    final localeText = context.l10n;
+    if (!await _confirm(
+      localeText.backupInjectionEntry,
+      localeText.kernelFilesWillBeRenamedAfterSavingABackupCloseSteamFirst,
+    )) {
+      return;
+    }
+    await _run(
+      localeText.backupInjectionEntry,
+      (_) => service.setBackupEntryEnabled(enabled),
       requiresStoppedSteam: true,
     );
   }
@@ -492,7 +507,7 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     if (installed.disabled) return context.l10n.kernelStateDisabled;
     return switch (installed.entryState) {
       InjectionEntryState.none => context.l10n.kernelStateMissingEntry,
-      InjectionEntryState.bothActive => context.l10n.kernelStateConflict,
+      InjectionEntryState.conflict => context.l10n.kernelStateConflict,
       _ =>
         installed.enabled
             ? context.l10n.configurationEnabled
@@ -507,12 +522,12 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
         installed.installed &&
         installed.enabled &&
         installed.entryState != InjectionEntryState.none &&
-        installed.entryState != InjectionEntryState.bothActive;
+        installed.entryState != InjectionEntryState.conflict;
     final warning =
         installed.installed &&
         (!installed.enabled ||
             installed.entryState == InjectionEntryState.none ||
-            installed.entryState == InjectionEntryState.bothActive);
+            installed.entryState == InjectionEntryState.conflict);
     final (background, foreground) = healthy
         ? (colors.primaryContainer, colors.onPrimaryContainer)
         : warning
@@ -549,14 +564,20 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     );
   }
 
-  String _entryLabel(BuildContext context) =>
-      switch (service.installed.entryState) {
-        InjectionEntryState.dwmapi => 'dwmapi.dll',
-        InjectionEntryState.version => 'version.dll',
-        InjectionEntryState.external => context.l10n.flSteamLuaDedicatedLaunch,
-        InjectionEntryState.bothActive => context.l10n.kernelStateConflict,
-        InjectionEntryState.none => context.l10n.none,
-      };
+  String _entryLabel(BuildContext context) {
+    final installed = service.installed;
+    if (installed.entryState == InjectionEntryState.external) {
+      return context.l10n.flSteamLuaDedicatedLaunch;
+    }
+    if (installed.entryState == InjectionEntryState.conflict) {
+      return context.l10n.kernelStateConflict;
+    }
+    if (installed.injectionEntry case final entry?) return entry.fileName;
+    if (installed.backupEntryEnabled) {
+      return InjectionEntry.xinput1_4.fileName;
+    }
+    return context.l10n.none;
+  }
 
   String _manifestSummary(BuildContext context) {
     final modeName = widget.settings.get<String>(
@@ -585,8 +606,20 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
     final installed = service.installed;
     final canChangeEntry =
         installed.installed &&
+        !installed.disabled &&
         !_busy &&
         service.installMode == KernelInstallMode.steamDirectory;
+    final primaryEntries = installed.availableInjectionEntries
+        .where((entry) => !entry.isBackup)
+        .toList();
+    final hasBackup = installed.availableInjectionEntries.contains(
+      InjectionEntry.xinput1_4,
+    );
+    final currentPrimary =
+        installed.injectionEntry != null &&
+            primaryEntries.contains(installed.injectionEntry)
+        ? installed.injectionEntry!
+        : primaryEntries.firstOrNull;
     return flapp.AppScaffold(
       title: localeText.kernelManagement,
       isLoading: _busy,
@@ -680,32 +713,40 @@ class _KernelSettingsPageState extends State<KernelSettingsPage> {
             ui.generateSection(
               title: localeText.injectionEntry,
               items: [
-                ui.DecorationListItem(
-                  leading: const ui.GlyphIcon(flapp.AppGlyphs.target),
-                  title: const Text('dwmapi.dll'),
-                  subtitle: Text(localeText.kernelEntryDwmapiDescription),
-                  onPressed:
-                      canChangeEntry &&
-                          installed.entryState != InjectionEntryState.dwmapi
-                      ? () => _setInjectionMode(InjectionMode.dwmapi)
-                      : null,
-                  trailing: installed.entryState == InjectionEntryState.dwmapi
-                      ? const ui.SelectionCheck()
-                      : null,
-                ),
-                ui.DecorationListItem(
-                  leading: const ui.GlyphIcon(flapp.AppGlyphs.target),
-                  title: const Text('version.dll'),
-                  subtitle: Text(localeText.kernelEntryVersionDescription),
-                  onPressed:
-                      canChangeEntry &&
-                          installed.entryState != InjectionEntryState.version
-                      ? () => _setInjectionMode(InjectionMode.version)
-                      : null,
-                  trailing: installed.entryState == InjectionEntryState.version
-                      ? const ui.SelectionCheck()
-                      : null,
-                ),
+                if (primaryEntries.isNotEmpty)
+                  flapp.ListItem<InjectionEntry>.options(
+                    key: const ValueKey('primary-injection-entry'),
+                    leading: const ui.GlyphIcon(
+                      flapp.AppGlyphs.target,
+                      size: 20,
+                    ),
+                    title: Text(localeText.primaryInjectionEntry),
+                    options: primaryEntries,
+                    value: currentPrimary!,
+                    textBuilder: (entry) => entry.fileName,
+                    onChanged: canChangeEntry ? _setInjectionEntry : null,
+                  )
+                else if (!hasBackup)
+                  ui.DecorationListItem(
+                    key: const ValueKey('primary-injection-entry'),
+                    leading: const ui.GlyphIcon(
+                      flapp.AppGlyphs.target,
+                      size: 20,
+                    ),
+                    title: Text(localeText.primaryInjectionEntry),
+                    trailing: Text(localeText.none),
+                  ),
+                if (hasBackup)
+                  flapp.ListItem<bool>.toggle(
+                    key: const ValueKey('backup-injection-entry'),
+                    leading: const ui.GlyphIcon(
+                      flapp.AppGlyphs.target,
+                      size: 20,
+                    ),
+                    title: Text(localeText.backupInjectionEntry),
+                    value: installed.backupEntryEnabled,
+                    onChanged: canChangeEntry ? _setBackupEntryEnabled : null,
+                  ),
               ],
             )
           else
@@ -1259,7 +1300,6 @@ class _KernelRepositoryForm extends StatefulWidget {
 
 class _KernelRepositoryFormState extends State<_KernelRepositoryForm> {
   late final TextEditingController _controller;
-  String? _error;
 
   String _repositorySubtitle(
     BuildContext context,
@@ -1284,7 +1324,7 @@ class _KernelRepositoryFormState extends State<_KernelRepositoryForm> {
   void _save() {
     final value = _controller.text.trim();
     if (ReleaseRepository.tryParse(value) == null) {
-      setState(() => _error = context.l10n.kernelRepositoryHint);
+      appui.showAppError(context, context.l10n.kernelRepositoryHint);
       return;
     }
     Navigator.of(context).pop(value);
@@ -1296,14 +1336,12 @@ class _KernelRepositoryFormState extends State<_KernelRepositoryForm> {
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
     );
-    setState(() => _error = null);
   }
 
   @override
   Widget build(BuildContext context) => flapp.FormPage(
     title: context.l10n.kernelRepository,
     onSave: _save,
-    error: _error,
     children: [
       ui.generateSection(
         items: [
@@ -1313,7 +1351,6 @@ class _KernelRepositoryFormState extends State<_KernelRepositoryForm> {
               controller: _controller,
               autofocus: true,
               hintText: context.l10n.kernelRepositoryHint,
-              onChanged: (_) => setState(() => _error = null),
             ),
           ),
         ],

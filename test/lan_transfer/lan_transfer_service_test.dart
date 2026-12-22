@@ -320,6 +320,273 @@ void main() {
     });
   });
 
+  test(
+    'transfer settings reach the engine, persist, and set manual ports',
+    () async {
+      await _withService((service, settings, engine) async {
+        await service.initialize();
+        final defaults = engine.requests
+            .firstWhere((request) => request.$1 == 'configure')
+            .$2;
+        expect(defaults['port'], 47821);
+        expect(defaults['discoveryPort'], 53317);
+        expect(defaults['multicastAddress'], '224.0.0.167');
+        expect(defaults['parallelStreams'], 8);
+        expect(defaults['autoAcceptTrusted'], isFalse);
+        expect(defaults['reportEnabled'], isFalse);
+
+        await service.saveTransferSettings(
+          const LanTransferSettings(
+            displayName: 'LAN fixture',
+            port: 49001,
+            discoveryPort: 49002,
+            multicastAddress: '239.10.20.30',
+            parallelStreams: 12,
+            autoAcceptTrusted: true,
+            reportEnabled: true,
+          ),
+        );
+        final applied = engine.requests
+            .lastWhere((request) => request.$1 == 'configure')
+            .$2;
+        expect(applied['displayName'], 'LAN fixture');
+        expect(applied['port'], 49001);
+        expect(applied['discoveryPort'], 49002);
+        expect(applied['multicastAddress'], '239.10.20.30');
+        expect(applied['parallelStreams'], 12);
+        expect(applied['autoAcceptTrusted'], isTrue);
+        expect(applied['reportEnabled'], isTrue);
+        final reloaded = SettingsStore(service.paths);
+        try {
+          await reloaded.load();
+          expect(
+            reloaded.get<String>('lanTransferDisplayName', ''),
+            'LAN fixture',
+          );
+          expect(reloaded.lanTransferPort, 49001);
+          expect(reloaded.lanTransferDiscoveryPort, 49002);
+          expect(reloaded.lanTransferMulticastAddress, '239.10.20.30');
+          expect(reloaded.lanTransferParallelStreams, 12);
+          expect(reloaded.lanTransferAutoAcceptTrusted, isTrue);
+          expect(reloaded.lanTransferReportEnabled, isTrue);
+          expect(reloaded.steamPath, settings.steamPath);
+        } finally {
+          reloaded.dispose();
+        }
+
+        await settings.set('lanTransferReportEnabled', false);
+        await service.refreshDirectories();
+        final disabled = engine.requests
+            .lastWhere((request) => request.$1 == 'configure')
+            .$2;
+        expect(disabled['reportEnabled'], isFalse);
+        expect(service.transferSettings.reportEnabled, isFalse);
+
+        final configuredPeer = await service.addManualPeer('127.0.0.1');
+        expect(configuredPeer.port, 49001);
+        final explicitPeer = await service.addManualPeer(
+          '127.0.0.1',
+          port: 49003,
+        );
+        expect(explicitPeer.port, 49003);
+        expect(
+          engine.requests
+              .where((request) => request.$1 == 'peer.probe')
+              .map((request) => request.$2['port']),
+          [49001, 49003],
+        );
+      });
+    },
+  );
+
+  test(
+    'active transfers prevent network changes before writes or RPC',
+    () async {
+      await _withService((service, settings, engine) async {
+        engine.restoredSessions = [
+          {..._sessionJson('send:active'), 'status': 'paused'},
+        ];
+        await service.initialize();
+        final previous = service.transferSettings;
+        final requestsBefore = engine.requests.length;
+        for (final network in [
+          (49001, previous.discoveryPort, previous.multicastAddress),
+          (previous.port, 49002, previous.multicastAddress),
+          (previous.port, previous.discoveryPort, '239.10.20.30'),
+        ]) {
+          final next = LanTransferSettings(
+            displayName: previous.displayName,
+            port: network.$1,
+            discoveryPort: network.$2,
+            multicastAddress: network.$3,
+            parallelStreams: previous.parallelStreams,
+            autoAcceptTrusted: previous.autoAcceptTrusted,
+          );
+          expect(service.canApplyTransferSettings(next), isFalse);
+          await expectLater(
+            service.saveTransferSettings(next),
+            throwsStateError,
+          );
+        }
+        expect(engine.requests, hasLength(requestsBefore));
+        expect(service.transferSettings.hasSameNetwork(previous), isTrue);
+        expect(settings.lanTransferPort, previous.port);
+        expect(settings.lanTransferDiscoveryPort, previous.discoveryPort);
+        expect(settings.lanTransferMulticastAddress, previous.multicastAddress);
+        expect(service.sessions.single.status, TransferSessionStatus.paused);
+      });
+    },
+  );
+
+  test(
+    'active settings toggle diagnostic probes without stopping the task',
+    () async {
+      await _withService((service, settings, engine) async {
+        engine.restoredSessions = [
+          {..._sessionJson('send:active'), 'status': 'transferring'},
+        ];
+        await service.initialize();
+        final active = service.sessions.single;
+        final previous = service.transferSettings;
+        final next = LanTransferSettings(
+          displayName: previous.displayName,
+          port: previous.port,
+          discoveryPort: previous.discoveryPort,
+          multicastAddress: previous.multicastAddress,
+          parallelStreams: 16,
+          autoAcceptTrusted: true,
+          reportEnabled: true,
+        );
+        expect(service.canApplyTransferSettings(next), isTrue);
+        await service.saveTransferSettings(next);
+        expect(settings.lanTransferParallelStreams, 16);
+        expect(settings.lanTransferAutoAcceptTrusted, isTrue);
+        expect(settings.lanTransferReportEnabled, isTrue);
+        expect(service.sessions.single, same(active));
+        expect(active.status, TransferSessionStatus.transferring);
+        expect(service.tasks.runningCount, 1);
+        expect(
+          engine.requests.where(
+            (request) =>
+                request.$1 == 'session.pause' || request.$1 == 'session.cancel',
+          ),
+          isEmpty,
+        );
+        final applied = engine.requests.last.$2;
+        expect(applied['parallelStreams'], 16);
+        expect(applied['autoAcceptTrusted'], isTrue);
+        expect(applied['reportEnabled'], isTrue);
+        await service.saveTransferSettings(
+          LanTransferSettings(
+            displayName: next.displayName,
+            port: next.port,
+            discoveryPort: next.discoveryPort,
+            multicastAddress: next.multicastAddress,
+            parallelStreams: next.parallelStreams,
+            autoAcceptTrusted: next.autoAcceptTrusted,
+            reportEnabled: false,
+          ),
+        );
+        expect(settings.lanTransferReportEnabled, isFalse);
+        expect(service.sessions.single, same(active));
+        expect(active.status, TransferSessionStatus.transferring);
+        expect(service.tasks.runningCount, 1);
+        expect(
+          engine.requests
+              .where((request) => request.$1 == 'configure')
+              .map((request) => request.$2['reportEnabled']),
+          [false, true, false],
+        );
+        expect(
+          engine.requests.where(
+            (request) =>
+                request.$1 == 'session.pause' || request.$1 == 'session.cancel',
+          ),
+          isEmpty,
+        );
+      });
+    },
+  );
+
+  test(
+    'transfer logs update completed tasks and respect task removal',
+    () async {
+      await _withService((service, settings, engine) async {
+        await settings.set('lanTransferReportEnabled', true);
+        await service.initialize();
+        const id = 'receive:diagnostic';
+        final session = {..._sessionJson(id), 'direction': 'receive'};
+        engine.emit('session.updated', {...session, 'status': 'transferring'});
+        await Future<void>.delayed(Duration.zero);
+        final task = service.tasks.tasks.single;
+        engine.emit('task.log', {'sessionId': id, 'message': 'hash: 12 ms'});
+        engine.emit('session.updated', {...session, 'status': 'completed'});
+        await Future<void>.delayed(Duration.zero);
+        expect(task.status, TaskStatus.succeeded);
+        expect(task.logs, ['Peer: hash: 12 ms']);
+
+        await settings.set('lanTransferReportEnabled', false);
+        for (var index = 0; index < 2; index++) {
+          engine.emit('task.log', {
+            'sessionId': id,
+            'message': 'summary: hash=12ms',
+          });
+        }
+        engine.emit('task.log', {'sessionId': id, 'message': '   '});
+        await Future<void>.delayed(Duration.zero);
+        expect(service.tasks.tasks, [same(task)]);
+        expect(task.status, TaskStatus.succeeded);
+        expect(task.logs, ['Peer: hash: 12 ms', 'Peer: summary: hash=12ms']);
+
+        service.tasks.clearCompleted();
+        engine.emit('task.log', {'sessionId': id, 'message': 'late report'});
+        await Future<void>.delayed(Duration.zero);
+        expect(service.tasks.tasks, isEmpty);
+      });
+    },
+  );
+
+  test('batch logs retain device aliases after the task ends', () async {
+    await _withService((service, settings, engine) async {
+      await settings.set('lanTransferReportEnabled', true);
+      await service.initialize();
+      engine.emit('session.updated', _batchSessionJson('send:first'));
+      engine.emit('session.updated', _batchSessionJson('send:second'));
+      await Future<void>.delayed(Duration.zero);
+      final task = service.tasks.tasks.single;
+      engine.emit('task.log', {
+        'sessionId': 'send:first',
+        'message': 'read: 4 ms',
+      });
+      engine.emit('task.log', {
+        'sessionId': 'send:second',
+        'message': 'ack: 20 ms',
+      });
+      engine.emit(
+        'session.updated',
+        _batchSessionJson('send:first', status: 'completed'),
+      );
+      engine.emit(
+        'session.updated',
+        _batchSessionJson('send:second', status: 'failed'),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(task.status, TaskStatus.failed);
+      engine.emit('task.log', {
+        'sessionId': 'send:second',
+        'message': 'summary: ack=20ms',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(service.tasks.tasks, [same(task)]);
+      expect(task.status, TaskStatus.failed);
+      expect(task.logs, [
+        'send:first: read: 4 ms',
+        'send:second: ack: 20 ms',
+        'send:second: summary: ack=20ms',
+      ]);
+    });
+  });
+
   for (final clear in [false, true]) {
     test(
       'first cache ${clear ? 'clear' : 'stats'} request starts the engine',
@@ -1465,6 +1732,17 @@ void main() {
     });
   });
 
+  test('missing game attachments use the native string contract', () async {
+    await _withService((service, settings, engine) async {
+      await service.prepare(const GameEntry(appId: 42, name: 'Fixture'));
+      final request = engine.requests.lastWhere(
+        (value) => value.$1 == 'plan.prepare',
+      );
+      expect(request.$2['luaPath'], '');
+      expect(request.$2['coverUrl'], '');
+    });
+  });
+
   test('service maps native engine events and commands', () async {
     final root = await Directory.systemTemp.createTemp('fl-lan-service-');
     final steam = Directory(p.join(root.path, 'steam'));
@@ -1717,6 +1995,13 @@ class _FakeEngine implements LanTransferEngineTransport {
     if (pending != null) return pending.future;
     final result = switch (method) {
       'configure' => {'fingerprint': 'SELF', 'receiving': false},
+      'peer.probe' => {
+        'id': 'PEER',
+        'fingerprint': 'PEER',
+        'alias': 'Peer',
+        'address': params['address'],
+        'port': params['port'],
+      },
       'session.list' => {'sessions': restoredSessions},
       'send.batch.start' ||
       'batch.pause' ||

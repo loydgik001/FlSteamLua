@@ -39,7 +39,6 @@ class _CustomStatusSheetState extends State<CustomStatusSheet> {
   late final TextEditingController _appId;
   late bool _ownedApp;
   bool _busy = false;
-  String? _error;
 
   @override
   void initState() {
@@ -67,34 +66,29 @@ class _CustomStatusSheetState extends State<CustomStatusSheet> {
         appId < 0 ||
         appId > 0xffffff ||
         (_ownedApp && appId == 0)) {
-      setState(() => _error = context.l10n.customStatusInvalidApp);
+      appui.showAppError(context, context.l10n.customStatusInvalidApp);
       return null;
     }
     if (_text.text.trim().isEmpty) {
-      setState(() => _error = context.l10n.customStatusTextRequired);
+      appui.showAppError(context, context.l10n.customStatusTextRequired);
       return null;
     }
     return appId;
   }
 
   Future<void> _run(Future<void> Function() action) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     try {
       await action();
     } on SteamCustomStatusException catch (error) {
       if (!mounted) return;
-      setState(
-        () => _error = switch (error.code) {
-          'notConnected' => context.l10n.customStatusConnectFirst,
-          'playingElsewhere' => context.l10n.customStatusPlayingElsewhere,
-          'invalidAppId' => context.l10n.customStatusInvalidApp,
-          'emptyText' => context.l10n.customStatusTextRequired,
-          _ => appui.appErrorText(context, error),
-        },
-      );
+      appui.showAppError(context, switch (error.code) {
+        'notConnected' => context.l10n.customStatusConnectFirst,
+        'playingElsewhere' => context.l10n.customStatusPlayingElsewhere,
+        'invalidAppId' => context.l10n.customStatusInvalidApp,
+        'emptyText' => context.l10n.customStatusTextRequired,
+        _ => error,
+      });
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
     } finally {
@@ -104,7 +98,7 @@ class _CustomStatusSheetState extends State<CustomStatusSheet> {
 
   Future<void> _connect() => _run(() async {
     if (!await widget.service.prepareCustomStatus() && mounted) {
-      setState(() => _error = context.l10n.customStatusLoginRequired);
+      appui.showAppError(context, context.l10n.customStatusLoginRequired);
     }
   });
 
@@ -153,7 +147,6 @@ class _CustomStatusSheetState extends State<CustomStatusSheet> {
       return flapp.FormPage(
         title: texts.customStatusTitle,
         sectioned: !service.isPlayingBlocked,
-        error: _error,
         saving: _busy,
         canSave: !_busy && connected && !service.isPlayingBlocked,
         saveLabel: active == null

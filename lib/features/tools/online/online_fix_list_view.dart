@@ -60,9 +60,11 @@ class _OnlineFixListViewState extends State<OnlineFixListView> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.query != widget.query ||
         oldWidget.refreshToken != widget.refreshToken) {
-      _entries = [];
-      _feedPage = 0;
-      _feedPages = 1;
+      if (oldWidget.query != widget.query) {
+        _entries = [];
+        _feedPage = 0;
+        _feedPages = 1;
+      }
       unawaited(_load());
     }
   }
@@ -105,6 +107,19 @@ class _OnlineFixListViewState extends State<OnlineFixListView> {
           _error = error;
           _errorWasAppend = append;
         });
+        if (_entries.isNotEmpty) {
+          appui.showAppFeedback(
+            context,
+            context.l10n.operationFailed,
+            level: flapp.MessageLevel.error,
+            actionState: flapp.MessageActionState(
+              actionText: context.l10n.retry,
+              action: () {
+                if (mounted) unawaited(_retry());
+              },
+            ),
+          );
+        }
       }
     } finally {
       if (mounted && generation == _generation) {
@@ -216,20 +231,6 @@ class _OnlineFixListViewState extends State<OnlineFixListView> {
           bottom: _feedPages > 1 ? 80 : 24,
         ),
         children: [
-          if (_error case final error?)
-            ui.generateSection(
-              items: [
-                ui.DecorationListItem(
-                  leading: const ui.GlyphIcon(
-                    flapp.AppGlyphs.warning,
-                    size: 20,
-                  ),
-                  title: Text(context.l10n.operationFailed),
-                  subtitle: Text(appui.appErrorText(context, error)),
-                  trailing: _errorActions(error),
-                ),
-              ],
-            ),
           ui.generateSection(
             title: widget.title,
             items: [

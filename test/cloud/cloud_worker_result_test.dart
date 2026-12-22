@@ -68,6 +68,29 @@ void main() {
     skip: !Platform.isWindows,
   );
 
+  test('provider quota invokes provider-quota and parses its result', () async {
+    final fixture = File(p.join(directory.path, 'provider-quota.cmd'));
+    await fixture.writeAsString(
+      '@echo off\r\n'
+      'echo {"success":true,"provider":"steam760","layout":"files",'
+      '"requires_steam_session":true,"command":"%~4","argument":"%~5"}'
+      ' > "%~3"\r\n'
+      'exit /b 0\r\n',
+    );
+    final worker = CloudWorker(executable: fixture.path);
+    addTearDown(worker.close);
+
+    final result = await worker.providerQuota(
+      library: 'fixture',
+      provider: 'steam760',
+      initPath: p.join(directory.path, 'host-provider.json'),
+      requiresSteamSession: true,
+    );
+    expect(result['command'], 'provider-quota');
+    expect(result['argument'], 'steam760');
+    expect(result['provider'], 'steam760');
+  }, skip: !Platform.isWindows);
+
   for (final exitCode in [0, 23]) {
     test(
       'empty provider output reports worker diagnostics with exit $exitCode',

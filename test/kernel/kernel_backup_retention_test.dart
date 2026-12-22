@@ -120,81 +120,73 @@ void main() {
     },
   );
 
-  test(
-    'cleanup preserves protected, residual and invalid directories and rejects unknown IDs',
-    () async {
-      await service.setBackupRetentionCount(1);
-      await snapshot('old', DateTime(2024));
-      await snapshot('protected', DateTime(2023), protected: true);
-      await snapshot('new', DateTime(2025));
-      final residual = Directory(p.join(service.backupDirectory, 'residual-1'));
-      await residual.create();
-      final residualFile = File(p.join(residual.path, 'game.bin'));
-      await residualFile.writeAsString('keep residual');
-      final invalid = Directory(p.join(service.backupDirectory, 'invalid'));
-      await invalid.create();
-      await File(
-        p.join(invalid.path, 'snapshot.json'),
-      ).writeAsString('{invalid');
-      final outside = File(p.join(temp.path, 'outside.bin'));
-      await outside.writeAsString('keep outside');
-      expect(await service.pruneBackups(), 1);
-      expect(service.backups.map((backup) => backup.id), ['new', 'protected']);
-      expect(await residualFile.readAsString(), 'keep residual');
-      expect(await invalid.exists(), isTrue);
-      await expectLater(
-        service.deleteBackup('../../outside.bin'),
-        throwsArgumentError,
-      );
-      expect(await outside.readAsString(), 'keep outside');
-      await service.deleteBackup('protected');
-      expect(
-        await Directory(p.join(service.backupDirectory, 'protected')).exists(),
-        isFalse,
-      );
-      expect(service.backups.single.id, 'new');
-    },
-  );
+  test('cleanup preserves protected, residual and invalid directories and rejects unknown IDs', () async {
+    await service.setBackupRetentionCount(1);
+    await snapshot('old', DateTime(2024));
+    await snapshot('protected', DateTime(2023), protected: true);
+    await snapshot('new', DateTime(2025));
+    final residual = Directory(p.join(service.backupDirectory, 'residual-1'));
+    await residual.create();
+    final residualFile = File(p.join(residual.path, 'game.bin'));
+    await residualFile.writeAsString('keep residual');
+    final invalid = Directory(p.join(service.backupDirectory, 'invalid'));
+    await invalid.create();
+    await File(p.join(invalid.path, 'snapshot.json')).writeAsString('{invalid');
+    final outside = File(p.join(temp.path, 'outside.bin'));
+    await outside.writeAsString('keep outside');
+    expect(await service.pruneBackups(), 1);
+    expect(service.backups.map((backup) => backup.id), ['new', 'protected']);
+    expect(await residualFile.readAsString(), 'keep residual');
+    expect(await invalid.exists(), isTrue);
+    await expectLater(
+      service.deleteBackup('../../outside.bin'),
+      throwsArgumentError,
+    );
+    expect(await outside.readAsString(), 'keep outside');
+    await service.deleteBackup('protected');
+    expect(
+      await Directory(p.join(service.backupDirectory, 'protected')).exists(),
+      isFalse,
+    );
+    expect(service.backups.single.id, 'new');
+  });
 
-  test(
-    'failed install keeps all existing snapshots and protects its rollback after reload',
-    () async {
-      final initial = await package('old');
-      await service.switchTo(initial);
-      final replacement = await package('new');
-      await service.setBackupRetentionCount(1);
-      service.dispose();
-      service = createService(
-        writer: (_, _) async {
-          throw const FileSystemException('Injected write failure');
-        },
-      );
-      await service.loadLocal();
-      final result = await service.switchTo(replacement);
-      expect(result.success, isFalse);
-      expect(result.rollbackSucceeded, isTrue);
-      expect(service.backups, hasLength(2));
-      final failed = service.backups.singleWhere(
-        (backup) => backup.id == result.backupId,
-      );
-      expect(failed.protectedFromCleanup, isTrue);
-      expect(
-        await File(p.join(steam.path, 'OpenSteamTool.dll')).readAsString(),
-        'core-old',
-      );
-      service.dispose();
-      service = createService();
-      await service.loadLocal();
-      expect(service.backups.first.protectedFromCleanup, isTrue);
-      expect((await service.switchTo(replacement)).success, isTrue);
-      expect(service.backups, hasLength(2));
-      expect(service.backups.any((backup) => backup.id == failed.id), isTrue);
-      expect(
-        service.backups.where((backup) => !backup.protectedFromCleanup),
-        hasLength(1),
-      );
-    },
-  );
+  test('failed install keeps all existing snapshots and protects its rollback after reload', () async {
+    final initial = await package('old');
+    await service.switchTo(initial);
+    final replacement = await package('new');
+    await service.setBackupRetentionCount(1);
+    service.dispose();
+    service = createService(
+      writer: (_, _) async {
+        throw const FileSystemException('Injected write failure');
+      },
+    );
+    await service.loadLocal();
+    final result = await service.switchTo(replacement);
+    expect(result.success, isFalse);
+    expect(result.rollbackSucceeded, isTrue);
+    expect(service.backups, hasLength(2));
+    final failed = service.backups.singleWhere(
+      (backup) => backup.id == result.backupId,
+    );
+    expect(failed.protectedFromCleanup, isTrue);
+    expect(
+      await File(p.join(steam.path, 'OpenSteamTool.dll')).readAsString(),
+      'core-old',
+    );
+    service.dispose();
+    service = createService();
+    await service.loadLocal();
+    expect(service.backups.first.protectedFromCleanup, isTrue);
+    expect((await service.switchTo(replacement)).success, isTrue);
+    expect(service.backups, hasLength(2));
+    expect(service.backups.any((backup) => backup.id == failed.id), isTrue);
+    expect(
+      service.backups.where((backup) => !backup.protectedFromCleanup),
+      hasLength(1),
+    );
+  });
 
   test(
     'cancelled installation preserves its rollback snapshot without pruning',
@@ -226,80 +218,96 @@ void main() {
     },
   );
 
-  test(
-    'restore reads an old snapshot before pruning and retains its undo snapshot',
-    () async {
-      await File(
-        p.join(steam.path, 'OpenSteamTool.dll'),
-      ).writeAsString('original');
-      final first = await service.switchTo(await package('one'));
-      await service.switchTo(await package('two'));
-      await service.setBackupRetentionCount(1);
-      final restored = await service.restore(first.backupId!);
-      expect(restored.success, isTrue);
-      expect(
-        await File(p.join(steam.path, 'OpenSteamTool.dll')).readAsString(),
-        'original',
-      );
-      expect(service.backups.single.id, restored.backupId);
-      expect((await service.restore(restored.backupId!)).success, isTrue);
-      expect(
-        await File(p.join(steam.path, 'OpenSteamTool.dll')).readAsString(),
-        'core-two',
-      );
-      expect(service.backups, hasLength(1));
-      await service.setInjectionMode(InjectionMode.version);
-      expect(service.backups, hasLength(1));
-      final uninstallBackup = await service.uninstall();
-      expect(service.backups.single.id, uninstallBackup);
-      expect(service.backups.single.protectedFromCleanup, isFalse);
-    },
-  );
+  test('restore reads an old snapshot before pruning and retains its undo snapshot', () async {
+    await File(p.join(steam.path, 'OpenSteamTool.dll'))
+        .writeAsString('original');
+    final first = await service.switchTo(await package('one'));
+    await service.switchTo(await package('two'));
+    await service.setBackupRetentionCount(1);
+    final restored = await service.restore(first.backupId!);
+    expect(restored.success, isTrue);
+    expect(
+      await File(p.join(steam.path, 'OpenSteamTool.dll')).readAsString(),
+      'original',
+    );
+    expect(service.backups.single.id, restored.backupId);
+    expect((await service.restore(restored.backupId!)).success, isTrue);
+    expect(
+      await File(p.join(steam.path, 'OpenSteamTool.dll')).readAsString(),
+      'core-two',
+    );
+    expect(service.backups, hasLength(1));
+    await service.setInjectionEntry(InjectionEntry.version);
+    expect(service.backups, hasLength(1));
+    final uninstallBackup = await service.uninstall();
+    expect(service.backups.single.id, uninstallBackup);
+    expect(service.backups.single.protectedFromCleanup, isFalse);
+  });
 
-  test(
-    'current operation backup survives retention even with future-dated old snapshots',
-    () async {
-      await service.setBackupRetentionCount(1);
-      await snapshot('future', DateTime(2100));
-      final result = await service.switchTo(await package('current'));
-      expect(result.success, isTrue);
-      expect(service.backups.single.id, result.backupId);
-    },
-  );
+  test('current operation backup survives retention even with future-dated old snapshots', () async {
+    await service.setBackupRetentionCount(1);
+    await snapshot('future', DateTime(2100));
+    final result = await service.switchTo(await package('current'));
+    expect(result.success, isTrue);
+    expect(service.backups.single.id, result.backupId);
+  });
 
-  test(
-    'backup cleanup cannot overlap an operation using rollback files',
-    () async {
-      final initial = await service.switchTo(await package('initial'));
-      final replacement = await package('replacement');
-      final entered = Completer<void>();
-      final resume = Completer<void>();
-      service.dispose();
-      service = createService(
-        writer: (file, bytes) async {
-          if (!entered.isCompleted) {
-            entered.complete();
-            await resume.future;
-          }
-          await file.parent.create(recursive: true);
-          await file.writeAsBytes(bytes);
-        },
+  test('backup cleanup waits for the operation using rollback files', () async {
+    final initial = await service.switchTo(await package('initial'));
+    final replacement = await package('replacement');
+    final entered = Completer<void>();
+    final resume = Completer<void>();
+    service.dispose();
+    service = createService(
+      writer: (file, bytes) async {
+        if (!entered.isCompleted) {
+          entered.complete();
+          await resume.future;
+        }
+        await file.parent.create(recursive: true);
+        await file.writeAsBytes(bytes);
+      },
+    );
+    await service.loadLocal();
+    var installationCompleted = false;
+    var cleanupOverlapped = false;
+    final switching = service.switchTo(replacement).then((result) {
+      installationCompleted = true;
+      return result;
+    });
+    await entered.future;
+    final pruning = service.pruneBackups().then((count) {
+      cleanupOverlapped |= !installationCompleted;
+      return count;
+    });
+    final deleting = service.deleteBackup(initial.backupId!).then((_) {
+      cleanupOverlapped |= !installationCompleted;
+    });
+    try {
+      expect(
+        await Directory(p.join(service.backupDirectory, initial.backupId!))
+            .exists(),
+        isTrue,
       );
-      await service.loadLocal();
-      final switching = service.switchTo(replacement);
-      await entered.future;
-      try {
-        await expectLater(service.pruneBackups(), throwsStateError);
-        await expectLater(
-          service.deleteBackup(initial.backupId!),
-          throwsStateError,
-        );
-      } finally {
-        resume.complete();
-      }
-      expect((await switching).success, isTrue);
-    },
-  );
+    } finally {
+      resume.complete();
+    }
+    final result = await switching;
+    expect(result.success, isTrue);
+    expect(await pruning, 0);
+    await deleting;
+    expect(cleanupOverlapped, isFalse);
+    expect(
+      await Directory(p.join(service.backupDirectory, result.backupId!))
+          .exists(),
+      isTrue,
+    );
+    expect(
+      await Directory(p.join(service.backupDirectory, initial.backupId!))
+          .exists(),
+      isFalse,
+    );
+  });
 
   test(
     'backup housekeeping failure does not roll back a successful install',
@@ -313,12 +321,12 @@ void main() {
           await file.writeAsBytes(bytes);
           if (sabotage) {
             sabotage = false;
-            final snapshotDirectory = await Directory(
-              service.backupDirectory,
-            ).list().where((entry) => entry is Directory).single;
-            await Directory(
-              p.join(snapshotDirectory.path, 'snapshot.json.tmp'),
-            ).create();
+            final snapshotDirectory = await Directory(service.backupDirectory)
+                .list()
+                .where((entry) => entry is Directory)
+                .single;
+            await Directory(p.join(snapshotDirectory.path, 'snapshot.json.tmp'))
+                .create();
           }
         },
       );

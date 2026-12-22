@@ -37,7 +37,6 @@ class _SteamLoginSheetState extends State<_SteamLoginSheet> {
   late final _username = TextEditingController(text: widget.accountName);
   final _password = TextEditingController();
   bool _busy = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -49,13 +48,13 @@ class _SteamLoginSheetState extends State<_SteamLoginSheet> {
   Future<void> _login() async {
     if (_busy) return;
     if (_username.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = context.l10n.luaExtractionCredentialsRequired);
+      appui.showAppError(
+        context,
+        context.l10n.luaExtractionCredentialsRequired,
+      );
       return;
     }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     try {
       await widget.steam.loginWithCredentials(
         _username.text.trim(),
@@ -74,7 +73,7 @@ class _SteamLoginSheetState extends State<_SteamLoginSheet> {
     } on TaskCancelled {
       // Dismissing Steam Guard keeps the account form available for another attempt.
     } catch (error) {
-      if (mounted) setState(() => _error = appui.appErrorText(context, error));
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -86,7 +85,6 @@ class _SteamLoginSheetState extends State<_SteamLoginSheet> {
     saveLabel: context.l10n.signIn,
     saving: _busy,
     canSave: !_busy,
-    error: _error,
     onSave: _login,
     children: [
       ui.generateSection(
@@ -124,7 +122,6 @@ class _SteamGuardSheet extends StatefulWidget {
 
 class _SteamGuardSheetState extends State<_SteamGuardSheet> {
   final _code = TextEditingController();
-  String? _error;
   @override
   void dispose() {
     _code.dispose();
@@ -134,7 +131,7 @@ class _SteamGuardSheetState extends State<_SteamGuardSheet> {
   void _confirm() {
     final code = _code.text.trim();
     if (widget.prompt.needsCode && code.isEmpty) {
-      setState(() => _error = context.l10n.sourceEnterVerificationCode);
+      appui.showAppError(context, context.l10n.sourceEnterVerificationCode);
       return;
     }
     Navigator.of(context).pop(code);
@@ -145,7 +142,6 @@ class _SteamGuardSheetState extends State<_SteamGuardSheet> {
     title: context.l10n.steamGuardVerification,
     saveLabel: context.l10n.confirm,
     onSave: _confirm,
-    error: _error,
     children: [
       ui.generateSection(
         footer: switch (widget.prompt.type) {

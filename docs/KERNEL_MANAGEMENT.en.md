@@ -10,7 +10,7 @@ New configuration defaults to GitHub `huanyuejue/OpenSteamTool`. Settings also o
 
 Release queries, attachments and TOML files use the selected source. Gitee bypasses GitHub mirror rewriting, and same-named versions from different sources have separate identities. Automatic source archives and Source packages are excluded. Local ZIPs and downloads share the kernel cache.
 
-Operations include version refresh, download, import, cache deletion, installation, switching, enable/disable and removal. Packages validate allowed files, DLLs, paths and sizes. Kernel or injection changes require Steam closed. The active injection entry can be `dwmapi.dll` or `version.dll`.
+Operations include version refresh, download, import, cache deletion, installation, switching, enable/disable and removal. Packages validate allowed files, DLLs, paths and sizes. Kernel or injection changes require Steam closed. The primary injection entry is chosen from the `dwmapi.dll` and `version.dll` files the installed package actually carries, and the two cannot be enabled together. When the package carries `xinput1_4.dll`, it appears as an independently toggleable backup entry that can run alongside the primary entry.
 
 ## Installation location
 

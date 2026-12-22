@@ -96,7 +96,9 @@ void main() {
     }
     expect(kernel.installed.installed, isTrue);
     expect(kernel.installed.enabled, isFalse);
-    expect(kernel.installed.entryState, InjectionEntryState.version);
+    expect(kernel.installed.entryState, InjectionEntryState.active);
+    expect(kernel.installed.injectionEntry, InjectionEntry.version);
+    expect(kernel.installed.backupEntryEnabled, isTrue);
     expect(
       await File(p.join(steam.path, 'OpenSteamTool.dll')).exists(),
       isFalse,

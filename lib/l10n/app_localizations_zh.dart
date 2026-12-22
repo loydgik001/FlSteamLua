@@ -662,7 +662,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get githubMirrorSmart => '智能（默认）';
 
   @override
-  String get githubMirrorSmartDescription => '每次下载前检测直连和镜像，使用首个可用来源。';
+  String get githubMirrorSmartDescription =>
+      '仅当未检测到系统代理或 VPN 虚拟网卡，且当前公网 IP 位于中国时，才启用来源选择：并发探测直连、预置镜像和自定义镜像，选用速度最快的来源。后续下载优先复用上次最优来源；若实际下载速度不佳则重新探测。其他情况直接访问 GitHub（仍遵循上面的 Dart 代理设置）。';
 
   @override
   String get quickStartSkip => '跳过引导';
@@ -1930,7 +1931,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get onlyTheSelectedEntryWillRemainActiveCloseSteamFirst =>
-      '将只保留所选入口处于激活状态。请先退出 Steam。';
+      '将启用所选主入口并停用其他主入口，备用入口保持当前状态。请先退出 Steam。';
 
   @override
   String get fetchSteamSignatures => '下载适配数据';
@@ -2124,7 +2125,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get proxySettingsDescription =>
-      '系统模式读取当前 Windows 代理配置；手动模式为 Dart 请求指定一个 HTTP 代理；直连模式完全绕过代理。';
+      '仅作用于本应用内由 Dart HttpClient 发起的网络请求；浏览器、Steam 及其他进程使用各自的代理设置。系统模式读取当前 Windows 代理配置，手动模式指定一个 HTTP 代理，直连模式绕过代理。';
 
   @override
   String
@@ -2175,7 +2176,7 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String
   get mirrorsApplyOnlyToAnonymousPublicGithubFileDownloadsSignInApiTokenAndCredentialBearin =>
-      '镜像仅用于匿名的 GitHub 公开文件下载。登录、API、令牌和带凭证的请求始终直连。选择镜像意味着由该服务处理这些公开下载请求。';
+      '镜像仅用于匿名的 GitHub 公开文件下载，登录、API、令牌和带凭证的请求不会经过镜像（仍遵循上面的 Dart 代理设置）。选择镜像意味着由该服务处理这些公开下载请求。';
 
   @override
   String get testPublicDownloadSources => '测试公开下载来源';
@@ -4618,12 +4619,26 @@ class AppLocalizationsZh extends AppLocalizations {
       '专注游戏库、成就与存档的开源桌面工具。';
 
   @override
+  String get projectThanks => '项目感谢';
+
+  @override
   String
   get uiComponentsAndMotionAreAdaptedFromFlclashFeaturesAreBasedOnFluentSteamLuaAndReimplem =>
       '界面组件与动效改编自 FlClash；功能基于 Fluent-Steam-Lua，以 Flutter 和 Dart 重新实现。';
 
   @override
   String get openSourceLicenses => '开源许可';
+
+  @override
+  String get searchLicenseComponents => '搜索组件';
+
+  @override
+  String licenseNoticeCount(int count) {
+    return '$count 份许可声明';
+  }
+
+  @override
+  String get noLicenseComponents => '未找到许可组件';
 
   @override
   String get browseFolders => '浏览文件夹';
@@ -5476,6 +5491,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get injectionEntry => '注入入口';
 
   @override
+  String get primaryInjectionEntry => '主注入入口';
+
+  @override
+  String get backupInjectionEntry => 'xinput1_4.dll 备用入口';
+
+  @override
   String get selectAnOutputFolder => '请选择输出文件夹。';
 
   @override
@@ -5941,6 +5962,65 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get lanTransferSettings => '此电脑';
+
+  @override
+  String get lanConnectionSettings => '传输设置';
+
+  @override
+  String get lanDeviceName => '设备名称';
+
+  @override
+  String get lanDeviceNameRequired => '设备名称不能为空。';
+
+  @override
+  String get lanNetworkSettings => '网络设置';
+
+  @override
+  String get lanListenPort => '监听端口 (TCP)';
+
+  @override
+  String get lanDiscoveryPort => '发现端口 (UDP)';
+
+  @override
+  String get lanMulticastAddress => '组播地址';
+
+  @override
+  String get lanPortInvalid => '端口必须是 1 到 65535 之间的整数。';
+
+  @override
+  String get lanMulticastInvalid =>
+      '请输入 IPv4 组播地址（224.0.0.0 至 239.255.255.255）。';
+
+  @override
+  String get lanNetworkSettingsDescription =>
+      '局域网内设备需要使用相同的发现端口和组播地址。更改网络设置前，请结束所有传输。';
+
+  @override
+  String get lanNetworkSettingsBusy => '当前有未结束的传输，暂时无法更改网络设置。请先完成或取消这些传输。';
+
+  @override
+  String get lanTransferOptions => '传输选项';
+
+  @override
+  String get lanParallelStreams => '并行传输数';
+
+  @override
+  String get lanParallelStreamsDescription =>
+      '增加并行传输数可提高吞吐量，也可能增加磁盘压力。更改对新任务生效。';
+
+  @override
+  String get lanAutoAcceptTrusted => '自动接收可信设备';
+
+  @override
+  String get lanAutoAcceptTrustedDescription =>
+      '自动接收已记住设备的新传输，其他设备仍需确认。更改对新任务生效。';
+
+  @override
+  String get lanReportEnabled => '输出传输报告';
+
+  @override
+  String get lanReportEnabledDescription =>
+      '立即控制额外的传输计时和性能探针；阶段及周期报告仅显示在任务日志，不生成报告文件。关闭后立即停止额外诊断采样。';
 
   @override
   String get lanNoLibrary => '没有找到可写的 Steam 库。';

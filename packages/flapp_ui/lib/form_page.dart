@@ -29,7 +29,6 @@ class FormPage extends StatelessWidget {
     required this.children,
     this.saveLabel,
     this.actions = const [],
-    this.error,
     this.saving = false,
     this.canSave = true,
     this.onCancel,
@@ -41,7 +40,6 @@ class FormPage extends StatelessWidget {
   final String title;
   final VoidCallback onSave;
   final List<FormPageAction> actions;
-  final String? error;
   final bool saving;
   final bool canSave;
   final VoidCallback? onCancel;
@@ -103,15 +101,12 @@ class FormPage extends StatelessWidget {
           padding: Scrollbar.pageContentPadding(
             context,
             horizontal: context.listInsets.margin,
-            top: sectioned && error == null
+            top: sectioned
                 ? context.sectionsTopPadding
                 : context.contentTopPadding,
             bottom: 20 + context.bottomInset,
           ),
-          children: [
-            _FormErrorBanner(message: error),
-            ...children,
-          ],
+          children: children,
         ),
       ),
     );
@@ -218,39 +213,6 @@ class _FormActions extends StatelessWidget {
       ],
     ),
   );
-}
-
-class _FormErrorBanner extends StatelessWidget {
-  const _FormErrorBanner({required this.message});
-
-  final String? message;
-
-  @override
-  Widget build(BuildContext context) {
-    final message = this.message;
-    return AnimatedSize(
-      duration: context.motionDuration(midDuration),
-      alignment: Alignment.topCenter,
-      child: message == null
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Card(
-                isError: true,
-                inert: true,
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 10,
-                  children: [
-                    const GlyphIcon(AppGlyphs.error, size: 20),
-                    Expanded(child: Text(message)),
-                  ],
-                ),
-              ),
-            ),
-    );
-  }
 }
 
 class FormRowSwitch extends StatelessWidget {

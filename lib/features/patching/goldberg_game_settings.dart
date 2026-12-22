@@ -235,9 +235,9 @@ class GoldbergGameSettingsService {
     final achievements = documents['achievements.json'];
     final referenced = <String>{
       if (achievements != null)
-        for (final definition
-            in (jsonDecode(achievements.rawText) as List)
-                .whereType<Map<String, dynamic>>())
+        for (final definition in (jsonDecode(
+          achievements.rawText,
+        ) as List).whereType<Map<String, dynamic>>())
           for (final key in ['icon', 'icongray'])
             if (definition[key] is String) definition[key] as String,
     };
@@ -472,8 +472,8 @@ class GoldbergGameSettingsService {
     ),
   ];
 
-  /// Returns the game root followed by distinct, sorted Steam API DLL parents.
-  /// Each absolute directory can be passed to [load] to edit its settings.
+  /// Returns distinct, sorted Steam API DLL parents, falling back to the game
+  /// root when no API DLL is present. Each path can be passed to [load].
   Future<List<String>> configurationLocations(String gameDirectory) async {
     final root = await _existingAbsoluteDirectory(
       gameDirectory,
@@ -487,11 +487,15 @@ class GoldbergGameSettingsService {
       final name = p.basename(entity.path).toLowerCase();
       if (name != 'steam_api.dll' && name != 'steam_api64.dll') continue;
       final directory = p.normalize(entity.parent.absolute.path);
-      if (p.equals(directory, root)) continue;
       locations.putIfAbsent(p.canonicalize(directory), () => directory);
     }
-    final nested = locations.values.toList()..sort();
-    return [root, ...nested];
+    if (locations.isEmpty) return [root];
+    return locations.values.toList()..sort((left, right) {
+      final depth = p.split(left).length.compareTo(p.split(right).length);
+      return depth == 0
+          ? left.toLowerCase().compareTo(right.toLowerCase())
+          : depth;
+    });
   }
 
   Future<GoldbergGameSettings> load(String gameDirectory) async {
@@ -565,31 +569,30 @@ class GoldbergGameSettingsService {
     }
 
     if (backupDirectory != null) {
-      await OfflinePatchBackupStore(backupDirectory!).transaction((
-        transaction,
-      ) async {
-        for (final path in settings.pendingAssetDeletions) {
-          final destination = _resolveRelative(targetRoot, path);
-          if (await File(destination).exists()) {
-            await transaction.deleteFile(destination);
-          }
-        }
-        for (final path in dirty) {
-          final document = settings[path];
-          if (!document.isDirty) continue;
-          final destination = _resolveRelative(targetRoot, path);
-          await transaction.writeBytes(
-            destination,
-            utf8.encode(document.rawText),
-          );
-        }
-        for (final entry in settings.pendingAssets.entries) {
-          await transaction.writeBytes(
-            _resolveRelative(targetRoot, entry.key),
-            entry.value,
-          );
-        }
-      });
+      await OfflinePatchBackupStore(backupDirectory!)
+          .transaction((transaction) async {
+            for (final path in settings.pendingAssetDeletions) {
+              final destination = _resolveRelative(targetRoot, path);
+              if (await File(destination).exists()) {
+                await transaction.deleteFile(destination);
+              }
+            }
+            for (final path in dirty) {
+              final document = settings[path];
+              if (!document.isDirty) continue;
+              final destination = _resolveRelative(targetRoot, path);
+              await transaction.writeBytes(
+                destination,
+                utf8.encode(document.rawText),
+              );
+            }
+            for (final entry in settings.pendingAssets.entries) {
+              await transaction.writeBytes(
+                _resolveRelative(targetRoot, entry.key),
+                entry.value,
+              );
+            }
+          });
       return load(game);
     }
 
@@ -687,9 +690,8 @@ class GoldbergGameSettingsService {
     return load(game);
   }
 
-  /// Merges the generated tool directory into a specific DLL-sibling
-  /// `steam_settings` directory. Existing content wins; this lets the caller
-  /// synchronize the game root and each discovered nested Steam API location.
+  /// Merges the generated tool directory into a specific `steam_settings`
+  /// directory. Existing content wins.
   Future<void> mergeGeneratedSettingsIntoDirectory({
     required String destinationSettingsDirectory,
     required String generatedSettingsDirectory,

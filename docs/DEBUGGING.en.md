@@ -16,7 +16,7 @@ The project uses a complete official Flutter SDK pinned to the same revision as 
 | Operating system | Windows 10/11 x64 |
 | PowerShell | 7 or later |
 | Native toolchain | Visual Studio 2022 Desktop development with C++, Windows SDK and CMake |
-| LAN engine | Go 1.25 |
+| LAN engine | Rust (MSVC) |
 
 Clone the official SDK, check out the pinned commit and copy the environment example. Replace the example SDK path with your local location:
 
@@ -38,7 +38,7 @@ Set `FLUTTER_ROOT` in `build.env` to `..\flutter-sdk` or the actual SDK path, th
 | Setting | Purpose |
 | --- | --- |
 | `FLUTTER_ROOT` / `FLUTTER_COMMAND` | SDK root or `bin/flutter.bat` entry point; Dart uses the same SDK. |
-| `GO_COMMAND`, `CMAKE_COMMAND`, `INNO_COMPILER` | Go, CMake and Inno Setup compiler entry points. |
+| `CARGO_COMMAND`, `CMAKE_COMMAND`, `INNO_COMPILER` | Cargo, CMake and Inno Setup compiler entry points. |
 | `PYTHON_COMMAND`, `NODE_COMMAND` | Python and Node.js used by release checks. |
 | `VISUAL_STUDIO_ROOT` / `VSWHERE_COMMAND` | Visual Studio directory or discovery tool; detected automatically when omitted. |
 

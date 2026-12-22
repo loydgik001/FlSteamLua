@@ -2,7 +2,6 @@ import 'package:prism_ui/prism_ui.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/feedback.dart' as appui;
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/prism_ui.dart';
 
 import '../../core/settings_store.dart';
 import 'preferences_controller.dart';
@@ -50,6 +49,12 @@ class _PreferencesPageState extends State<PreferencesPage> {
     }
   }
 
+  Future<void> _refreshPlatformState() async {
+    await widget.controller.refreshPlatformState();
+    final error = widget.controller.platformError;
+    if (mounted && error != null) appui.showAppError(context, error);
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = widget.controller;
@@ -64,7 +69,7 @@ class _PreferencesPageState extends State<PreferencesPage> {
           tooltip: context.l10n.refreshStartupState,
           onPressed: controller.isRefreshingPlatform
               ? null
-              : () => _save(controller.refreshPlatformState),
+              : () => _save(_refreshPlatformState),
         ),
       ],
       body: ListView(
@@ -155,8 +160,6 @@ class _PreferencesPageState extends State<PreferencesPage> {
               ),
             ],
           ),
-          if (controller.updateError != null)
-            _errorCard('${controller.updateError}'),
           ui.generateSection(
             title: context.l10n.startup,
             items: [
@@ -184,14 +187,6 @@ class _PreferencesPageState extends State<PreferencesPage> {
               ),
             ],
           ),
-          if (controller.platformError != null)
-            _errorCard('${controller.platformError}'),
-          if (controller.backgroundError != null)
-            _errorCard(
-              context.l10n.lastBackgroundTaskFailure(
-                (controller.backgroundError).toString(),
-              ),
-            ),
         ],
       ),
     );
@@ -229,17 +224,5 @@ class _PreferencesPageState extends State<PreferencesPage> {
       _ => context.l10n.everyHours('${seconds ~/ 3600}'),
     },
     onChanged: enabled ? onChanged : null,
-  );
-
-  Widget _errorCard(String error) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: ui.Card(
-      isError: true,
-      inert: true,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SelectableText(error),
-      ),
-    ),
   );
 }

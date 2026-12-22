@@ -14,7 +14,11 @@ Source lists do not guarantee ongoing availability. Settings speed tests check n
 
 ## Public GitHub downloads
 
-`githubMirror` defaults to direct access, with `gh-proxy.com`, `ghfast.top` and `gh-proxy.org` available. Only anonymous HTTPS GET/HEAD requests for GitHub release and raw files can use mirrors, falling back to the original public URL on failure.
+`githubMirror` defaults to smart mode, while a fixed choice can select direct GitHub, a preset mirror or a custom mirror. Smart mode is active only when no Windows system proxy or active-routing VPN virtual adapter is detected and the public IP is in China. It concurrently probes direct GitHub, preset mirrors and a valid custom mirror, then uses the fastest source. During the same run, later requests reuse the best source; an actual download failure, or sustained initial throughput below about 64 KiB/s (measured with a 4-second, 256 KiB sample window), clears it so the next request probes again. Other network environments access the original GitHub URL directly.
+
+Preset mirrors are `gh-proxy.com`, `ghfast.top`, `gh-proxy.org`, `github.moeyy.xyz`, `ghps.cc`, `gh.api.99988866.xyz` and `fastly.jsdelivr.net`. The jsDelivr `gh` route handles GitHub raw files only, not release assets; ordinary mirrors prepend their base to the original URL. Only anonymous HTTPS GET/HEAD requests for GitHub release and raw files can use mirrors, falling back to the original public URL when an actual download fails.
+
+“Dart HTTP proxy” applies only to requests initiated by Dart `HttpClient` inside this app; it does not modify proxy settings for browsers, Steam or other processes. System mode reads the static Windows system proxy configuration, manual mode specifies one HTTP proxy, and direct mode bypasses proxies. These modes still apply to smart probes and actual GitHub downloads.
 
 Queries, user information, Authorization, Cookie, unknown custom headers, nonstandard ports, POST and GitHub API requests remain direct. Mirrors do not handle Steam, business APIs or cloud credentials. The default application client and script HTTP host honor the setting; explicitly injected specialized clients retain their own policy.
 

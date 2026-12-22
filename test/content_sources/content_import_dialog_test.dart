@@ -598,7 +598,6 @@ void main() {
       await tester.tap(find.widgetWithText(TextButton, 'Preview content'));
       await tester.pumpAndSettle();
       final form = tester.widget<flapp.FormPage>(find.byType(flapp.FormPage));
-      expect(form.error, isNull);
       expect(form.canSave, isTrue);
       expect(find.textContaining('invalid'), findsOneWidget);
       expect(find.text('Details'), findsOneWidget);
@@ -1012,7 +1011,6 @@ void main() {
         findsOneWidget,
       );
       final form = tester.widget<flapp.FormPage>(find.byType(flapp.FormPage));
-      expect(form.error, isNull);
       expect(form.canSave, isTrue);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

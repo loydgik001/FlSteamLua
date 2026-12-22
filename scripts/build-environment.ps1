@@ -24,6 +24,11 @@ function Enter-BuildEnvironment {
             if ($value) { $values[$name] = $value }
         }
     }
+    foreach ($name in @('CARGO_HOME', 'RUSTUP_HOME')) {
+        if ($values.ContainsKey($name)) {
+            $values[$name] = Resolve-BuildPath -ProjectRoot $ProjectRoot -Path $values[$name]
+        }
+    }
     $previous = @{}
     foreach ($name in (@('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'VISUAL_STUDIO_ROOT') + @($values.Keys) | Sort-Object -Unique)) {
         $previous[$name] = [Environment]::GetEnvironmentVariable($name, 'Process')
@@ -119,10 +124,10 @@ if ($args.Count) {
         $program = switch ($tool) {
             'flutter' { (Get-FlutterToolchain -ProjectRoot $projectRoot).Flutter }
             'dart' { (Get-FlutterToolchain -ProjectRoot $projectRoot).Dart }
-            'go' { Get-BuildCommand -ProjectRoot $projectRoot -Variable 'GO_COMMAND' -Names @('go.exe', 'go') }
+            'cargo' { Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CARGO_COMMAND' -Names @('cargo.exe', 'cargo') }
             'python' { Get-BuildCommand -ProjectRoot $projectRoot -Variable 'PYTHON_COMMAND' -Names @('python.exe', 'python') }
             'node' { Get-BuildCommand -ProjectRoot $projectRoot -Variable 'NODE_COMMAND' -Names @('node.exe', 'node') }
-            default { throw 'Supported tools: flutter, dart, go, python, node.' }
+            default { throw 'Supported tools: flutter, dart, cargo, python, node.' }
         }
         & $program @toolArguments
         if ($LASTEXITCODE -ne 0) { throw "$tool failed with exit code $LASTEXITCODE." }

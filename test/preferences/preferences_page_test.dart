@@ -53,6 +53,7 @@ void main() {
   late TaskCenter tasks;
   late PreferencesController controller;
   late List<List<String>> commands;
+  Object? startupReadError;
 
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('flsl-preferences-page-');
@@ -62,6 +63,7 @@ void main() {
     library = LibraryService(paths: paths, settings: settings);
     tasks = TaskCenter();
     commands = [];
+    startupReadError = null;
     var startupEnabled = false;
     const executable = r'C:\Fixture\FlSteamLua.exe';
     controller = PreferencesController(
@@ -79,6 +81,9 @@ void main() {
         runner: (command, arguments) async {
           expect(command, 'reg.exe');
           commands.add(List.of(arguments));
+          if (arguments.first == 'query' && startupReadError != null) {
+            throw startupReadError!;
+          }
           if (arguments.first == 'add') startupEnabled = true;
           if (arguments.first == 'delete') startupEnabled = false;
           return ProcessResult(
@@ -368,9 +373,11 @@ void main() {
   });
 
   testWidgets(
-    'background update errors do not extend the automatic-task row group',
+    'recorded errors do not add inline feedback to background preferences',
     (tester) async {
       controller.updateError = const HttpException('Update unavailable');
+      controller.platformError = 'Startup state unavailable';
+      controller.backgroundError = 'Background refresh unavailable';
       await render(tester, const Size(1100, 1000));
       final lastRow = find.byKey(const ValueKey('auto-key-cache-update'));
       await reveal(tester, lastRow);
@@ -378,12 +385,24 @@ void main() {
         ui.ItemPositionProvider.of(tester.element(lastRow))?.position,
         ui.ItemPosition.end,
       );
-      final card = find.ancestor(
-        of: find.textContaining('Update unavailable'),
-        matching: find.byType(ui.Card),
+      expect(find.textContaining('Update unavailable'), findsNothing);
+      await reveal(tester, find.byKey(const ValueKey('remember-last-tab')));
+      expect(find.textContaining('Startup state unavailable'), findsNothing);
+      expect(
+        find.textContaining('Background refresh unavailable'),
+        findsNothing,
       );
-      expect(tester.getTopLeft(card).dy - tester.getBottomLeft(lastRow).dy, 12);
-      expect(tester.widget<ui.Card>(card).inert, isTrue);
+
+      startupReadError = const FileSystemException('Startup state unavailable');
+      await tester.runAsync(() async {
+        await tester.tap(
+          find.byKey(const ValueKey('refresh-preference-state')),
+        );
+        await controller.refreshPlatformState();
+      });
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.textContaining('Startup state unavailable'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

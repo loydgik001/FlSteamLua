@@ -160,6 +160,7 @@ void main() {
           locale: resolveAppLocale(services.settings.language),
           localizationsDelegates: appLocalizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
+          builder: (_, child) => flapp.StatusManager(child: child!),
           home: Builder(
             builder: (context) => SettingsPage(
               services: services,
@@ -342,7 +343,13 @@ void main() {
       p.join(directory.path, 'missing'),
     );
     await press(tester, find.byKey(const ValueKey('save-paths')));
-    expect(find.textContaining('包含 steam.exe'), findsAtLeastNWidgets(1));
+    expect(
+      find.text(
+        localizationsFor('zh')
+            .chooseTheSteamInstallationFolderContainingSteamExe,
+      ),
+      findsNWidgets(2),
+    );
     expect(services.settings.steamPath, isEmpty);
     expect(services.tasks.tasks, isEmpty);
   });
@@ -990,7 +997,7 @@ void main() {
     skip: !Platform.isWindows,
   );
 
-  testWidgets('update failure stays outside the rounded settings group', (
+  testWidgets('About does not repeat a recorded update failure inline', (
     tester,
   ) async {
     services.preferences.updateError = const HttpException(
@@ -1006,14 +1013,7 @@ void main() {
       ui.ItemPositionProvider.of(tester.element(row))?.position,
       ui.ItemPosition.middle,
     );
-    final error = find.textContaining('Release check failed: HTTP 403');
-    expect(error, findsOneWidget);
-    final card = find.ancestor(of: error, matching: find.byType(ui.Card));
-    expect(
-      tester.getTopLeft(card).dy - tester.getBottomLeft(row).dy,
-      greaterThanOrEqualTo(12),
-    );
-    expect(tester.widget<ui.Card>(card).inert, isTrue);
+    expect(find.textContaining('Release check failed: HTTP 403'), findsNothing);
   });
 
   testWidgets('open-source licenses are reachable from About', (tester) async {
@@ -1047,5 +1047,66 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  testWidgets('About groups FlClash and links the project repositories', (
+    tester,
+  ) async {
+    await render(tester);
+    await reveal(tester, find.byKey(const ValueKey('about-settings')));
+    await tester.tap(find.byKey(const ValueKey('about-settings')));
+    await tester.pumpAndSettle();
+
+    final row = find.byKey(const ValueKey('project-thanks-flclash'));
+    await reveal(tester, row);
+    expect(
+      ui.ItemPositionProvider.of(tester.element(row))?.position,
+      ui.ItemPosition.startAndEnd,
+    );
+    expect(find.text(localizationsFor('zh').projectThanks), findsOneWidget);
+    expect(
+      find.descendant(of: row, matching: find.text('FlClash')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text('github.com/chen08209/FlClash'),
+      ),
+      findsOneWidget,
+    );
+
+    final github = find.byKey(const ValueKey('project-github-entry'));
+    await reveal(tester, github);
+    expect(
+      find.descendant(of: github, matching: find.text('GitHub')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: github,
+        matching: find.text('github.com/loydgik001/FlSteamLua'),
+      ),
+      findsOneWidget,
+    );
+
+    final gitee = find.byKey(const ValueKey('project-gitee-entry'));
+    await reveal(tester, gitee);
+    expect(
+      find.descendant(of: gitee, matching: find.text('Gitee')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: gitee,
+        matching: find.text('gitee.com/LoyDgIk/FlSteamLua'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      ui.ItemPositionProvider.of(tester.element(gitee))?.position,
+      ui.ItemPosition.end,
+    );
+    expect(find.text('Fluent-Steam-Lua'), findsNothing);
   });
 }

@@ -21,7 +21,7 @@
 
 默认配置为 `Release`，输出分别位于 `build/windows/x64/runner/Debug` 和 `build/windows/x64/runner/Release`，无需 Inno Setup。启动调试会话和热重载使用 `debug-windows.ps1`，见[调试指南](DEBUGGING.md)。
 
-完整发布包需要 PowerShell 7、固定 Flutter SDK、Go、Git、Visual Studio C++ 和 Inno Setup，默认检查还使用 Python 和 Node.js。就绪后运行：
+完整发布包需要 PowerShell 7、固定 Flutter SDK、Rust、Git、Visual Studio C++ 和 Inno Setup，默认检查还使用 Python 和 Node.js。就绪后运行：
 
 ```powershell
 ./scripts/build-release.ps1

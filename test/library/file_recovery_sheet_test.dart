@@ -53,6 +53,7 @@ void main() {
         late SettingsStore settings;
         late _Library library;
         late File target;
+        File? backupSource;
         final tasks = TaskCenter();
         await tester.runAsync(() async {
           temp = await Directory.systemTemp.createTemp('file-recovery-ui-');
@@ -67,7 +68,11 @@ void main() {
             await backup.parent.create(recursive: true);
             await backup.writeAsString('original');
           } else {
-            await library.fileRecovery.capture(target, operation: 'luaEdit');
+            final captured = await library.fileRecovery.capture(
+              target,
+              operation: 'luaEdit',
+            );
+            backupSource = File(captured!);
           }
           await target.writeAsString('current');
         });
@@ -97,7 +102,10 @@ void main() {
               supportedLocales: AppLocalizations.supportedLocales,
               localizationsDelegates: appLocalizationsDelegates,
               theme: appui.buildAppTheme(),
-              builder: (_, child) => flapp.StatusManager(child: child!),
+              builder: (_, child) => flapp.StatusManager(
+                topOffset: ui.pageToolbarHeight,
+                child: child!,
+              ),
               home: TestPage(
                 child: Builder(
                   builder: (context) => ui.TonalButton(
@@ -115,6 +123,9 @@ void main() {
           );
           await tester.tap(find.text('History'));
           await waitFor(() => find.text('440.lua').evaluate().isNotEmpty);
+          if (!legacy) {
+            await tester.runAsync(() => backupSource!.writeAsString('damaged'));
+          }
           await tester.tap(find.text('440.lua'));
           final restore = find.byKey(const ValueKey('restore-content-backup'));
           await waitFor(() {
@@ -125,6 +136,56 @@ void main() {
                 tester.widget<ui.DecorationListItem>(targetRow).onPressed !=
                     null;
           });
+          if (!legacy) {
+            final errorState = find.byKey(
+              const ValueKey('file-recovery-preview-error'),
+            );
+            expect(errorState, findsOneWidget);
+            expect(
+              tester.widget<flapp.SideSheetHeaderButton>(restore).onPressed,
+              isNull,
+            );
+            expect(find.text(texts.fileOperationFailedHint), findsOneWidget);
+            await tester.runAsync(
+              () => backupSource!.writeAsString('original'),
+            );
+            await tester.tap(find.text(texts.retry));
+            await waitFor(
+              () =>
+                  tester
+                      .widget<flapp.SideSheetHeaderButton>(restore)
+                      .onPressed !=
+                  null,
+            );
+            expect(errorState, findsNothing);
+
+            final invalidTarget = Directory(
+              p.join(p.dirname(target.path), 'Disable', '440.lua'),
+            );
+            await tester.runAsync(() => invalidTarget.create(recursive: true));
+            final targetRow = find.byKey(
+              const ValueKey('file-recovery-target'),
+            );
+            await tester.tap(targetRow);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text(invalidTarget.path));
+            await waitFor(
+              () => find
+                  .text(texts.fileOperationFailedHint)
+                  .evaluate()
+                  .isNotEmpty,
+            );
+            expect(
+              find.descendant(of: targetRow, matching: find.text(target.path)),
+              findsOneWidget,
+            );
+            expect(errorState, findsNothing);
+            await tester.drag(
+              find.text(texts.fileOperationFailedHint),
+              const Offset(500, 0),
+            );
+            await tester.pumpAndSettle();
+          }
           if (legacy) {
             expect(
               tester.widget<flapp.SideSheetHeaderButton>(restore).onPressed,

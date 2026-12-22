@@ -229,7 +229,6 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
       text: binding?.trainerPath ?? trainer?.path ?? '',
     );
     var enabled = binding?.enabled ?? true;
-    String? formError;
     Future<void> pick(TextEditingController controller, String title) async {
       final result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -263,7 +262,7 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
                 ? context.l10n.chooseTrainerExecutable
                 : null;
             if (error != null) {
-              update(() => formError = error);
+              appui.showAppError(context, error);
               return;
             }
             Navigator.of(sheetContext).pop(next);
@@ -277,7 +276,6 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
                     child: flapp.FormRowTextField(
                       controller: controller,
                       hintText: context.l10n.notSelected,
-                      onChanged: (_) => update(() => formError = null),
                     ),
                   ),
                   ui.MinIconButtonTheme(
@@ -298,7 +296,6 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
                 ? context.l10n.addGameBinding
                 : context.l10n.editGameBinding,
             onSave: save,
-            error: formError,
             children: [
               ui.generateSection(
                 title: context.l10n.basicInfo,
@@ -309,11 +306,9 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
                       controller: appId,
                       hintText: 'AppID',
                       keyboardType: TextInputType.number,
-                      onChanged: (_) => update(() => formError = null),
                       onGamePicked: (selected) {
                         name.text = selected.name;
                         gamePath.text = selected.executablePath ?? '';
-                        update(() => formError = null);
                       },
                     ),
                   ),
@@ -322,7 +317,6 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
                     trailing: flapp.FormRowTextField(
                       controller: name,
                       hintText: context.l10n.gameName,
-                      onChanged: (_) => update(() => formError = null),
                     ),
                   ),
                   flapp.FormRow(
@@ -352,7 +346,6 @@ class _TrainerToolsPageState extends State<TrainerToolsPage> {
                       onChanged: (path) {
                         if (path == null) return;
                         trainerPath.text = path;
-                        update(() => formError = null);
                       },
                     ),
                   flapp.FormRowSwitch(

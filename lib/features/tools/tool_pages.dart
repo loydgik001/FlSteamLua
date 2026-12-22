@@ -377,9 +377,10 @@ class ManifestPinsPage extends StatefulWidget {
 
 class _ManifestPinsPageState extends State<ManifestPinsPage> {
   List<LuaDepot> _depots = const [];
+  bool _hasLoaded = false;
   bool _loading = true;
   bool _busy = false;
-  String? _error;
+  Object? _loadError;
 
   @override
   void initState() {
@@ -390,13 +391,23 @@ class _ManifestPinsPageState extends State<ManifestPinsPage> {
   Future<void> _load() async {
     setState(() {
       _loading = true;
-      _error = null;
+      _loadError = null;
     });
     try {
       final depots = await widget.service.depots(widget.game);
-      if (mounted) setState(() => _depots = depots);
+      if (mounted) {
+        setState(() {
+          _depots = depots;
+          _hasLoaded = true;
+        });
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (!mounted) return;
+      if (_hasLoaded) {
+        appui.showAppError(context, error);
+      } else {
+        setState(() => _loadError = error);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -406,17 +417,14 @@ class _ManifestPinsPageState extends State<ManifestPinsPage> {
     String title,
     Future<void> Function(TaskContext task) action,
   ) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     try {
       await widget.tasks.run(title, action, appId: widget.game.appId);
       if (!mounted) return;
       appui.showAppSuccess(context, title);
       await _load();
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -470,76 +478,81 @@ class _ManifestPinsPageState extends State<ManifestPinsPage> {
         icon: const ui.GlyphIcon(flapp.AppGlyphs.refresh),
       ),
     ],
-    body: ListView(
-      padding: ui.Scrollbar.pageContentPadding(
-        context,
-        top: flapp.pageContentTopInset,
-        bottom: 24 + MediaQuery.paddingOf(context).bottom,
-      ),
-      children: [
-        _StatusCard(
-          glyph: flapp.AppGlyphs.pin,
-          title: widget.game.name,
-          subtitle:
-              'AppID ${widget.game.appId} · ${context.l10n.depotEntryCount('${_depots.length}')}',
-          tone: context.colorScheme.primary,
-        ),
-        ui.generateSection(
-          title: context.l10n.actionsLabel,
-          items: [
-            _ToolActionCard(
-              glyph: flapp.AppGlyphs.pin,
-              title: context.l10n.pinCurrentlyInstalledManifests,
-              subtitle: context.l10n.pinInstalledDescription,
-              onPressed: _busy ? null : _pinInstalled,
+    body: _loadError != null
+        ? ui.NullStatus(
+            label: context.l10n.operationFailed,
+            description: appui.appErrorText(context, _loadError!),
+            illustration: flapp.AppIllustration.error,
+            action: ui.TonalButton(
+              glyph: flapp.AppGlyphs.refresh,
+              label: context.l10n.retry,
+              onPressed: _load,
             ),
-            _ToolActionCard(
-              glyph: flapp.AppGlyphs.cloudDownload,
-              title: context.l10n.pinLatestPublicManifests,
-              subtitle: context.l10n.latestPublicDescription,
-              onPressed: _busy ? null : _pinLatest,
+          )
+        : ListView(
+            padding: ui.Scrollbar.pageContentPadding(
+              context,
+              top: flapp.pageContentTopInset,
+              bottom: 24 + MediaQuery.paddingOf(context).bottom,
             ),
-            _ToolActionCard(
-              glyph: flapp.AppGlyphs.undo,
-              title: context.l10n.unpinKeepCommentedRecords,
-              subtitle: context.l10n.unpinDescription,
-              onPressed: _busy ? null : _unpin,
-            ),
-          ],
-        ),
-        if (_error case final error?) ...[
-          const SizedBox(height: 12),
-          ui.Card(
-            isError: true,
-            inert: true,
-            padding: const EdgeInsets.all(16),
-            child: SelectableText(error),
-          ),
-        ],
-        ui.generateSection(
-          title: context.l10n.depotEntries,
-          items: [
-            for (final depot in _depots)
-              ui.DecorationListItem(
-                leading: const ui.GlyphIcon(flapp.AppGlyphs.layers, size: 20),
-                title: Text('Depot ${depot.id}'),
-                subtitle: Text(
-                  'Manifest ${depot.manifestId ?? context.l10n.notConfigured}'
-                  '${depot.key == null ? '' : ' · Key'}',
-                ),
-                trailing: ui.MetaChip(
-                  label: depot.pinned
-                      ? context.l10n.pinned
-                      : context.l10n.notPinned,
-                ),
+            children: [
+              _StatusCard(
+                glyph: flapp.AppGlyphs.pin,
+                title: widget.game.name,
+                subtitle:
+                    'AppID ${widget.game.appId} · ${context.l10n.depotEntryCount('${_depots.length}')}',
+                tone: context.colorScheme.primary,
               ),
-          ],
-          footer: _depots.isEmpty
-              ? context.l10n.noDepotEntries
-              : context.l10n.manifestPinFooter,
-        ),
-      ],
-    ),
+              ui.generateSection(
+                title: context.l10n.actionsLabel,
+                items: [
+                  _ToolActionCard(
+                    glyph: flapp.AppGlyphs.pin,
+                    title: context.l10n.pinCurrentlyInstalledManifests,
+                    subtitle: context.l10n.pinInstalledDescription,
+                    onPressed: _loading || _busy ? null : _pinInstalled,
+                  ),
+                  _ToolActionCard(
+                    glyph: flapp.AppGlyphs.cloudDownload,
+                    title: context.l10n.pinLatestPublicManifests,
+                    subtitle: context.l10n.latestPublicDescription,
+                    onPressed: _loading || _busy ? null : _pinLatest,
+                  ),
+                  _ToolActionCard(
+                    glyph: flapp.AppGlyphs.undo,
+                    title: context.l10n.unpinKeepCommentedRecords,
+                    subtitle: context.l10n.unpinDescription,
+                    onPressed: _loading || _busy ? null : _unpin,
+                  ),
+                ],
+              ),
+              ui.generateSection(
+                title: context.l10n.depotEntries,
+                items: [
+                  for (final depot in _depots)
+                    ui.DecorationListItem(
+                      leading: const ui.GlyphIcon(
+                        flapp.AppGlyphs.layers,
+                        size: 20,
+                      ),
+                      title: Text('Depot ${depot.id}'),
+                      subtitle: Text(
+                        'Manifest ${depot.manifestId ?? context.l10n.notConfigured}'
+                        '${depot.key == null ? '' : ' · Key'}',
+                      ),
+                      trailing: ui.MetaChip(
+                        label: depot.pinned
+                            ? context.l10n.pinned
+                            : context.l10n.notPinned,
+                      ),
+                    ),
+                ],
+                footer: _depots.isEmpty
+                    ? context.l10n.noDepotEntries
+                    : context.l10n.manifestPinFooter,
+              ),
+            ],
+          ),
   );
 }
 
@@ -554,8 +567,9 @@ class DiagnosticsPage extends StatefulWidget {
 
 class _DiagnosticsPageState extends State<DiagnosticsPage> {
   List<DiagnosticItem> _items = const [];
+  bool _hasLoaded = false;
   bool _loading = true;
-  String? _error;
+  Object? _loadError;
 
   @override
   void initState() {
@@ -566,13 +580,23 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
   Future<void> _load() async {
     setState(() {
       _loading = true;
-      _error = null;
+      _loadError = null;
     });
     try {
       final items = await widget.service.diagnose();
-      if (mounted) setState(() => _items = items);
+      if (mounted) {
+        setState(() {
+          _items = items;
+          _hasLoaded = true;
+        });
+      }
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (!mounted) return;
+      if (_hasLoaded) {
+        appui.showAppError(context, error);
+      } else {
+        setState(() => _loadError = error);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -591,69 +615,70 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
           icon: const ui.GlyphIcon(flapp.AppGlyphs.refresh),
         ),
       ],
-      body: ListView(
-        padding: ui.Scrollbar.pageContentPadding(
-          context,
-          top: flapp.pageContentTopInset,
-          bottom: 24 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          _StatusCard(
-            glyph: passed == _items.length
-                ? flapp.AppGlyphs.verified
-                : flapp.AppGlyphs.warning,
-            title: context.l10n.diagnosticsSummary(
-              '$passed',
-              '${_items.length}',
-            ),
-            subtitle: context.l10n.steamPathClientAndDataDirectories,
-            tone: passed == _items.length
-                ? context.colorScheme.primary
-                : context.colorScheme.error,
-          ),
-          if (_error case final error?)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: ui.Card(
-                isError: true,
-                inert: true,
-                padding: const EdgeInsets.all(16),
-                child: SelectableText(error),
+      body: _loadError != null
+          ? ui.NullStatus(
+              label: context.l10n.operationFailed,
+              description: appui.appErrorText(context, _loadError!),
+              illustration: flapp.AppIllustration.error,
+              action: ui.TonalButton(
+                glyph: flapp.AppGlyphs.refresh,
+                label: context.l10n.retry,
+                onPressed: _load,
               ),
-            ),
-          ui.generateSection(
-            title: context.l10n.diagnostics,
-            items: [
-              for (final item in _items)
-                ui.DecorationListItem(
-                  leading: ui.GlyphIcon(
-                    item.ok
-                        ? flapp.AppGlyphs.checkCircle
-                        : flapp.AppGlyphs.error,
-                    size: 20,
-                    color: item.ok
-                        ? context.colorScheme.primary
-                        : context.colorScheme.error,
+            )
+          : ListView(
+              padding: ui.Scrollbar.pageContentPadding(
+                context,
+                top: flapp.pageContentTopInset,
+                bottom: 24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              children: [
+                _StatusCard(
+                  glyph: passed == _items.length
+                      ? flapp.AppGlyphs.verified
+                      : flapp.AppGlyphs.warning,
+                  title: context.l10n.diagnosticsSummary(
+                    '$passed',
+                    '${_items.length}',
                   ),
-                  title: Text(item.name),
-                  subtitle: Text(
-                    item.detail,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: ui.MetaChip(
-                    label: item.ok
-                        ? context.l10n.available
-                        : context.l10n.missing,
-                  ),
+                  subtitle: context.l10n.steamPathClientAndDataDirectories,
+                  tone: passed == _items.length
+                      ? context.colorScheme.primary
+                      : context.colorScheme.error,
                 ),
-            ],
-            footer: _items.isEmpty
-                ? context.l10n.noDiagnosticsFound
-                : context.l10n.diagnosticsFooter,
-          ),
-        ],
-      ),
+                ui.generateSection(
+                  title: context.l10n.diagnostics,
+                  items: [
+                    for (final item in _items)
+                      ui.DecorationListItem(
+                        leading: ui.GlyphIcon(
+                          item.ok
+                              ? flapp.AppGlyphs.checkCircle
+                              : flapp.AppGlyphs.error,
+                          size: 20,
+                          color: item.ok
+                              ? context.colorScheme.primary
+                              : context.colorScheme.error,
+                        ),
+                        title: Text(item.name),
+                        subtitle: Text(
+                          item.detail,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: ui.MetaChip(
+                          label: item.ok
+                              ? context.l10n.available
+                              : context.l10n.missing,
+                        ),
+                      ),
+                  ],
+                  footer: _items.isEmpty
+                      ? context.l10n.noDiagnosticsFound
+                      : context.l10n.diagnosticsFooter,
+                ),
+              ],
+            ),
     );
   }
 }
@@ -681,13 +706,9 @@ class CoverDownloadPage extends StatefulWidget {
 class _CoverDownloadPageState extends State<CoverDownloadPage> {
   bool _busy = false;
   String? _savedPath;
-  String? _error;
 
   Future<void> _download() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() => _busy = true);
     try {
       final file = await widget.tasks.run(
         context.l10n.downloadCover,
@@ -700,7 +721,7 @@ class _CoverDownloadPageState extends State<CoverDownloadPage> {
       widget.onChanged?.call();
       appui.showAppSuccess(context, context.l10n.downloadCover);
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) appui.showAppError(context, error);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -752,15 +773,6 @@ class _CoverDownloadPageState extends State<CoverDownloadPage> {
             inert: true,
             padding: const EdgeInsets.all(16),
             child: SelectableText(savedPath),
-          ),
-        ],
-        if (_error case final error?) ...[
-          const SizedBox(height: 12),
-          ui.Card(
-            isError: true,
-            inert: true,
-            padding: const EdgeInsets.all(16),
-            child: SelectableText(error),
           ),
         ],
         const SizedBox(height: 16),

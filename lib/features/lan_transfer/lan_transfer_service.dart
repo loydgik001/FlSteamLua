@@ -52,12 +52,29 @@ class LanTransferService extends ChangeNotifier {
   String? _networkError;
   String _fingerprint = '';
   String? _configuredLuaRoot;
+  LanTransferSettings? _configuredTransferSettings;
 
   bool get initialized => _initialized;
   bool get receiveEnabled => _receiveEnabled;
   bool get isDiscovering => _discovering;
   String? get networkError => _networkError;
   String get fingerprint => _fingerprint;
+  LanTransferSettings get transferSettings => LanTransferSettings(
+    displayName: settings.get<String>(
+      'lanTransferDisplayName',
+      Platform.environment['USERNAME'] ?? 'FlSteamLua',
+    ),
+    port: settings.lanTransferPort,
+    discoveryPort: settings.lanTransferDiscoveryPort,
+    multicastAddress: settings.lanTransferMulticastAddress,
+    parallelStreams: settings.lanTransferParallelStreams,
+    autoAcceptTrusted: settings.lanTransferAutoAcceptTrusted,
+    reportEnabled: settings.lanTransferReportEnabled,
+  );
+
+  bool canApplyTransferSettings(LanTransferSettings value) =>
+      activeSessions.isEmpty ||
+      value.hasSameNetwork(_configuredTransferSettings ?? transferSettings);
   List<LanPeer> get peers => List.unmodifiable(_peers);
   List<TransferSession> get sessions {
     final values = [..._sessions]
@@ -225,6 +242,27 @@ class LanTransferService extends ChangeNotifier {
     await _configure();
   }
 
+  Future<void> saveTransferSettings(LanTransferSettings value) async {
+    if (!_initialized) await initialize();
+    final previous = _configuredTransferSettings ?? transferSettings;
+    await _configure(value);
+    try {
+      await settings.setValues({
+        'lanTransferDisplayName': value.displayName,
+        'lanTransferPort': value.port,
+        'lanTransferDiscoveryPort': value.discoveryPort,
+        'lanTransferMulticastAddress': value.multicastAddress,
+        'lanTransferParallelStreams': value.parallelStreams,
+        'lanTransferAutoAcceptTrusted': value.autoAcceptTrusted,
+        'lanTransferReportEnabled': value.reportEnabled,
+      });
+    } catch (_) {
+      await _configure(previous);
+      rethrow;
+    }
+    _emit();
+  }
+
   Future<void> setReceiveEnabled(bool enabled, {bool persist = true}) async {
     if (!_initialized) await initialize();
     if (persist) await settings.set('lanTransferEnabled', enabled);
@@ -249,9 +287,9 @@ class LanTransferService extends ChangeNotifier {
       'name': game.name,
       'installPath': game.installPath ?? '',
       'libraryPath': game.libraryPath ?? '',
-      'luaPath': game.luaPath,
+      'luaPath': game.luaPath ?? '',
       'luaEnabled': game.luaEnabled,
-      'coverUrl': game.coverUrl,
+      'coverUrl': game.coverUrl ?? '',
       'sizeOnDisk': game.sizeOnDisk,
     }, timeout: const Duration(minutes: 5));
     return LanTransferPlanSummary.fromJson(_map(result));
@@ -389,14 +427,11 @@ class LanTransferService extends ChangeNotifier {
     _emit();
   }
 
-  Future<LanPeer> addManualPeer(
-    String address, {
-    int port = lanTransferPort,
-  }) async {
+  Future<LanPeer> addManualPeer(String address, {int? port}) async {
     if (!_initialized) await initialize();
     final result = await _engine.request('peer.probe', {
       'address': address,
-      'port': port,
+      'port': port ?? settings.lanTransferPort,
     });
     final peer = LanTransferPeerJson.fromEngineJson(_map(result));
     _upsertPeer(peer);
@@ -521,32 +556,42 @@ class LanTransferService extends ChangeNotifier {
 
   void releaseStorageEvents() => _storagePaused = false;
 
-  Future<void> _configure() async {
+  Future<void> _configure([LanTransferSettings? proposed]) async {
+    final value = proposed ?? transferSettings;
     final directories = await library.contentDirectories();
     _configuredLuaRoot = directories.lua;
+    final roots = await libraryTargets();
+    if (!canApplyTransferSettings(value)) {
+      throw StateError(
+        localizationsFor(settings.language).lanNetworkSettingsBusy,
+      );
+    }
     final result = _map(
       await _engine.request('configure', {
         'dataDir': paths.file(p.join('data', 'lan_transfer_engine')),
         'steamPath': settings.steamPath,
         'luaRoot': directories.lua,
         'keyCacheRoot': paths.file(p.join('cache', 'key-subscriptions')),
-        'displayName': settings.get<String>(
-          'lanTransferDisplayName',
-          Platform.environment['USERNAME'] ?? 'FlSteamLua',
-        ),
+        'displayName': value.displayName,
+        'port': value.port,
+        'discoveryPort': value.discoveryPort,
+        'multicastAddress': value.multicastAddress,
+        'parallelStreams': value.parallelStreams,
         'receiveEnabled': settings.lanTransferEnabled,
-        'autoAcceptTrusted': false,
-        'libraryRoots': await libraryTargets(),
+        'autoAcceptTrusted': value.autoAcceptTrusted,
+        'reportEnabled': value.reportEnabled,
+        'libraryRoots': roots,
       }, timeout: const Duration(seconds: 30)),
     );
     _receiveEnabled = settings.lanTransferEnabled;
+    _configuredTransferSettings = value;
     _fingerprint = '${result['fingerprint'] ?? ''}';
     _networkError = null;
     _emit();
   }
 
   void _engineEvent(LanTransferEngineEvent event) {
-    if (_storagePaused) return;
+    if (_disposed || _storagePaused) return;
     switch (event.name) {
       case 'peers.changed':
         final values = event.data['value'];
@@ -566,6 +611,8 @@ class LanTransferService extends ChangeNotifier {
         _offers.insert(0, offer);
       case 'session.updated':
         _upsertSession(transferSessionFromEngine(event.data));
+      case 'task.log':
+        _recordTransferLog(event.data);
       case 'engine.error':
         _networkError = '${event.data['message'] ?? event.data}';
         _failActiveTasks(_networkError!);
@@ -584,10 +631,33 @@ class LanTransferService extends ChangeNotifier {
         if (!_disposed && !_shuttingDown) {
           unawaited(_restartEngine());
         }
-      case 'ready' || 'plan.ready' || 'task.log':
+      case 'ready' || 'plan.ready':
         break;
     }
     _emit();
+  }
+
+  ({TransferSession session, TaskContext context})? _transferTask(String id) {
+    final session = _sessions.where((session) => session.id == id).firstOrNull;
+    if (session == null) return null;
+    final actionId = session.belongsToSendBatch
+        ? '$_batchTaskPrefix${session.batchId}'
+        : session.id;
+    final context = _sessionTasks[actionId] ?? tasks.contextForAction(actionId);
+    return context == null ? null : (session: session, context: context);
+  }
+
+  void _recordTransferLog(Map<String, dynamic> data) {
+    if (data['sessionId'] case final String id) {
+      if (data['message'] case final String message) {
+        final value = message.trim();
+        if (value.isEmpty) return;
+        final task = _transferTask(id);
+        if (task != null) {
+          task.context.log('${task.session.peer.alias}: $value');
+        }
+      }
+    }
   }
 
   bool _upsertSession(TransferSession session, {bool syncTask = true}) {

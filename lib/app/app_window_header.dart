@@ -239,7 +239,7 @@ class KernelPluginStatusIndicator extends StatelessWidget {
         ? texts.kernelStateDisabled
         : switch (kernel.entryState) {
             InjectionEntryState.none => texts.kernelStateMissingEntry,
-            InjectionEntryState.bothActive => texts.kernelStateConflict,
+            InjectionEntryState.conflict => texts.kernelStateConflict,
             _ =>
               kernel.enabled
                   ? texts.configurationEnabled

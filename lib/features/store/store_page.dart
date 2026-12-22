@@ -154,6 +154,7 @@ class _StorePageState extends State<StorePage>
           _error = error.toString();
           _pageLoadFailed = true;
         });
+        if (_items.isNotEmpty) _showRequestError();
       }
     } finally {
       if (mounted && generation == _generation) {
@@ -196,6 +197,7 @@ class _StorePageState extends State<StorePage>
     } catch (error) {
       if (mounted && generation == _generation) {
         setState(() => _error = error.toString());
+        if (_items.isNotEmpty) _showRequestError();
       }
     } finally {
       if (mounted && generation == _generation) {
@@ -241,6 +243,18 @@ class _StorePageState extends State<StorePage>
 
   Future<void> _retry() =>
       _items.isEmpty || _pageLoadFailed ? _reload() : _more(retry: true);
+
+  void _showRequestError() => appui.showAppFeedback(
+    context,
+    context.l10n.storeUnavailable,
+    level: flapp.MessageLevel.error,
+    actionState: flapp.MessageActionState(
+      actionText: context.l10n.retry,
+      action: () {
+        if (mounted) unawaited(_retry());
+      },
+    ),
+  );
 
   Future<void> _loadTypes(
     Iterable<StoreGame> games,
@@ -373,31 +387,6 @@ class _StorePageState extends State<StorePage>
       ],
       body: Column(
         children: [
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                16,
-                flapp.pageContentTopInset,
-                16,
-                8,
-              ),
-              child: ui.Card(
-                isError: true,
-                inert: true,
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const ui.GlyphIcon(flapp.AppGlyphs.wifiOff, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(child: Text(_error!)),
-                    TextButton(
-                      onPressed: () => unawaited(_retry()),
-                      child: Text(context.l10n.retry),
-                    ),
-                  ],
-                ),
-              ),
-            ),
           Expanded(
             child: Stack(
               children: [
@@ -405,12 +394,16 @@ class _StorePageState extends State<StorePage>
                   child: ui.NullStatusSwitcher(
                     isLoading: _loading && _items.isEmpty,
                     isEmpty: !_loading && _items.isEmpty,
-                    isSearching: _search.text.trim().isNotEmpty,
+                    isSearching:
+                        _error == null && _search.text.trim().isNotEmpty,
                     nullStatus: ui.NullStatus(
                       label: _error == null
                           ? context.l10n.noMatchingGames2
                           : context.l10n.storeUnavailable,
-                      illustration: flapp.AppIllustration.steam,
+                      description: _error,
+                      illustration: _error == null
+                          ? flapp.AppIllustration.steam
+                          : flapp.AppIllustration.error,
                       action: FilledButton.icon(
                         onPressed: _reload,
                         icon: const ui.GlyphIcon(
@@ -426,9 +419,7 @@ class _StorePageState extends State<StorePage>
                     ),
                     child: _content(
                       context,
-                      topPadding: _error == null
-                          ? flapp.pageContentTopInset
-                          : 0,
+                      topPadding: flapp.pageContentTopInset,
                     ),
                   ),
                 ),

@@ -84,6 +84,9 @@ def main() -> None:
             run([worker, "--cli", str(dll), str(result_file), "provider-info", "steam760"])
             assert json.loads(result_file.read_text(encoding="utf-8")) == {
                 "success": True, "command": "provider-info", "argument": "steam760"}
+            run([worker, "--cli", str(dll), str(result_file), "provider-quota", "steam760"])
+            assert json.loads(result_file.read_text(encoding="utf-8")) == {
+                "success": True, "command": "provider-quota", "argument": "steam760"}
             shutil.copyfile(cli_fixture, dll)  # Process exit releases the pinned DLL.
             run([worker, "--cli", str(dll), str(result_file), "list-all-stats", "数据源 带空格"])
             assert json.loads(result_file.read_text(encoding="utf-8")) == {

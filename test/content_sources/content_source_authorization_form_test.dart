@@ -193,10 +193,6 @@ void main() {
       ),
       findsNothing,
     );
-    expect(
-      tester.widget<flapp.FormPage>(find.byType(flapp.FormPage)).error,
-      isNull,
-    );
     for (final field in tester.widgetList<TextField>(find.byType(TextField))) {
       expect(field.decoration?.errorText, isNull);
     }

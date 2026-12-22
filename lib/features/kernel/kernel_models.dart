@@ -113,11 +113,22 @@ class KernelRepositoryInfo {
   final DateTime? pushedAt;
 }
 
-enum InjectionMode { dwmapi, version }
+enum InjectionEntry {
+  dwmapi('dwmapi.dll', ['bin/dwmapi.dll', 'dwmapi.dll']),
+  version('version.dll', ['version.dll', 'bin/version.dll']),
+  xinput1_4('xinput1_4.dll', ['xinput1_4.dll']);
+
+  const InjectionEntry(this.fileName, this.files);
+
+  final String fileName;
+  final List<String> files;
+
+  bool get isBackup => this == InjectionEntry.xinput1_4;
+}
 
 enum KernelInstallMode { steamDirectory, dedicatedDirectory }
 
-enum InjectionEntryState { none, dwmapi, version, bothActive, external }
+enum InjectionEntryState { none, active, conflict, external }
 
 enum KernelResidualCategory {
   openSteamTool,
@@ -266,6 +277,9 @@ class KernelInstallation {
     this.installed = false,
     this.enabled = false,
     this.entryState = InjectionEntryState.none,
+    this.injectionEntry,
+    this.availableInjectionEntries = const [],
+    this.backupEntryEnabled = false,
     this.version,
     this.files = const [],
   });
@@ -273,11 +287,12 @@ class KernelInstallation {
   final bool installed;
   final bool enabled;
   final InjectionEntryState entryState;
+  final InjectionEntry? injectionEntry;
+  final List<InjectionEntry> availableInjectionEntries;
+  final bool backupEntryEnabled;
   final String? version;
   final List<String> files;
-  bool get disabled =>
-      files.contains('OpenSteamTool.dll.off') ||
-      files.contains('xinput1_4.dll.off');
+  bool get disabled => files.contains('OpenSteamTool.dll.off');
 }
 
 class KernelSwitchResult {

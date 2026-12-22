@@ -57,7 +57,7 @@ Lua paths come from `[lua].paths` in the Steam root's `opensteamtool.toml`. The 
 | WebDAV NTLM/Negotiate | Windows WinHTTP FFI in a worker isolate; see [WebDAV](WEBDAV_TRANSPORT.en.md). |
 | CloudRedirect | Automatic synchronization inside Steam; explicit commands in `cloud_sync_worker.exe`. |
 | Steam 760 management | Application → cloud worker → independent `cloud760_tool.exe`, without loading the plugin DLL. |
-| LAN transfer | Dedicated Go engine owns discovery, TLS, plans, chunks and installation; Dart uses JSON-RPC. |
+| LAN transfer | Dedicated Rust engine owns discovery, TLS, plans, chunks and installation; Dart uses JSON-RPC. |
 | Store import | Extension calls `store_native_host.exe` through Native Messaging to start or wake the application. |
 
 See [native bindings](NATIVE_BINDINGS.en.md), [cloud saves](CLOUD_SAVES.en.md) and [LAN transfer](LAN_TRANSFER.en.md) for their detailed interfaces and operations.

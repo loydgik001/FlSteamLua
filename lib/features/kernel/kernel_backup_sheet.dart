@@ -152,31 +152,57 @@ class _KernelBackupSheetState extends State<_KernelBackupSheet> {
         ],
         body: ui.Scrollbar(
           controller: null,
-          child: ListView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              flapp.SideSheetScaffold.headerHeight + 16,
-              16,
-              20 + MediaQuery.paddingOf(context).bottom,
-            ),
-            children: [
-              ui.ListHeader(title: context.l10n.kernelBackupKeepCount(count)),
-              ui.AnimatedEntries(
-                grouped: true,
-                children: [for (final backup in backups) _backupRow(backup)],
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  flapp.SideSheetScaffold.headerHeight + 16,
+                  16,
+                  backups.isEmpty
+                      ? 0
+                      : 20 + MediaQuery.paddingOf(context).bottom,
+                ),
+                sliver: SliverList.list(
+                  children: [
+                    ui.ListHeader(
+                      title: context.l10n.kernelBackupKeepCount(count),
+                    ),
+                    if (backups.isEmpty)
+                      ui.ListFooter(
+                        text: context.l10n.kernelBackupRetentionDescription,
+                      ),
+                    if (backups.isNotEmpty) ...[
+                      ui.AnimatedEntries(
+                        grouped: true,
+                        children: [
+                          for (final backup in backups) _backupRow(backup),
+                        ],
+                      ),
+                      ui.ListFooter(
+                        text: context.l10n.kernelBackupRetentionDescription,
+                      ),
+                    ],
+                  ],
+                ),
               ),
               if (backups.isEmpty)
-                ui.NullStatus(
-                  scrollable: false,
-                  label: context.l10n.switchAndRecoveryBackups,
-                  description: context
-                      .l10n
-                      .aRecoverableSnapshotIsSavedBeforeSwitchingOrUninstalling,
-                  illustration: flapp.AppIllustration.data,
+                flapp.RemainingContentSliver(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    0,
+                    16,
+                    20 + MediaQuery.paddingOf(context).bottom,
+                  ),
+                  child: ui.NullStatus(
+                    scrollable: false,
+                    label: context.l10n.switchAndRecoveryBackups,
+                    description: context
+                        .l10n
+                        .aRecoverableSnapshotIsSavedBeforeSwitchingOrUninstalling,
+                    illustration: flapp.AppIllustration.data,
+                  ),
                 ),
-              ui.ListFooter(
-                text: context.l10n.kernelBackupRetentionDescription,
-              ),
             ],
           ),
         ),

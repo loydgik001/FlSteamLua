@@ -57,7 +57,7 @@ Lua 加载路径以 Steam 根目录 `opensteamtool.toml` 的 `[lua].paths` 为�
 | WebDAV NTLM/Negotiate | worker isolate 中的 Windows WinHTTP FFI，详见 [WebDAV](WEBDAV_TRANSPORT.md)。 |
 | CloudRedirect | 插件在 Steam 内自动同步；显式命令在 `cloud_sync_worker.exe` 中执行。 |
 | Steam 760 管理 | 应用 → cloud worker →独立 `cloud760_tool.exe`，不加载插件 DLL。 |
-| 局域网传输 | 独立 Go 引擎拥有发现、TLS、计划、块传输与安装，Dart 使用 JSON-RPC。 |
+| 局域网传输 | 独立 Rust 引擎拥有发现、TLS、计划、块传输与安装，Dart 使用 JSON-RPC。 |
 | 商店导入 | 扩展通过 Native Messaging 调用 `store_native_host.exe`，启动或唤醒应用。 |
 
 绑定生成见[原生绑定](NATIVE_BINDINGS.md)，存档操作见[云存档](CLOUD_SAVES.md)，LAN 协议见[局域网传输](LAN_TRANSFER.md)。

@@ -95,19 +95,20 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
   String? _avatarAccountId;
   GoldbergGenerationSession? _generation;
   bool _textMode = false;
-  String? _error;
-  late String _location = widget.gameDirectory;
-  late List<String> _locations = _orderedLocations(
-    widget.configurationLocations ?? const [],
-  );
+  Object? _loadError;
+  late String _location;
+  late final String _initialLocation;
+  late List<String> _locations;
+  int _loadRequest = 0;
 
   List<String> _orderedLocations(Iterable<String> configured) {
-    final locations = [widget.gameDirectory];
+    final locations = <String>[];
     for (final location in configured) {
       if (!locations.any((known) => p.equals(known, location))) {
         locations.add(location);
       }
     }
+    if (locations.isEmpty) locations.add(widget.gameDirectory);
     return locations;
   }
 
@@ -120,6 +121,9 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
   @override
   void initState() {
     super.initState();
+    _locations = _orderedLocations(widget.configurationLocations ?? const []);
+    _location = _locations.first;
+    _initialLocation = _location;
     _rawEditorListener = _rawChanged;
     _rawEditor.addListener(_rawEditorListener);
     _load();
@@ -128,10 +132,16 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
 
   late final VoidCallback _rawEditorListener;
 
-  Future<void> _load() async {
+  Future<void> _load({String? location}) async {
+    final requestedLocation = location ?? _location;
+    final request = ++_loadRequest;
+    setState(() {
+      _loading = true;
+      _loadError = null;
+    });
     try {
-      final profile = await widget.service.load(_location);
-      if (!mounted) return;
+      final profile = await widget.service.load(requestedLocation);
+      if (!mounted || request != _loadRequest) return;
       final first = profile.files.values.firstWhere(
         (document) =>
             document.category == _category &&
@@ -141,17 +151,27 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
         ),
       );
       setState(() {
+        _location = requestedLocation;
         _profile = profile;
         _category = first.category;
         _selectedPath = first.path;
-        _loading = false;
+        _textMode = false;
+        _query = '';
+        _avatarAccountId = null;
       });
     } catch (error) {
-      if (mounted) {
+      if (!mounted || request != _loadRequest) return;
+      if (_profile == null) {
         setState(() {
-          _error = '$error';
-          _loading = false;
+          _location = requestedLocation;
+          _loadError = error;
         });
+      } else {
+        appui.showAppError(context, error);
+      }
+    } finally {
+      if (mounted && request == _loadRequest) {
+        setState(() => _loading = false);
       }
     }
   }
@@ -162,7 +182,19 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       final locations = await widget.service.configurationLocations(
         widget.gameDirectory,
       );
-      if (mounted) setState(() => _locations = _orderedLocations(locations));
+      if (!mounted) return;
+      final ordered = _orderedLocations(locations);
+      final usesInitialLocation = p.equals(_location, _initialLocation);
+      final switchesToDefault = !p.equals(_location, ordered.first);
+      setState(() {
+        _locations = ordered;
+        if (usesInitialLocation && switchesToDefault) {
+          _location = ordered.first;
+        }
+      });
+      if (usesInitialLocation && switchesToDefault) {
+        await _load(location: _location);
+      }
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
     }
@@ -170,15 +202,7 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
 
   Future<void> _selectLocation(String location) async {
     if (location == _location || !await _canClose(context) || !mounted) return;
-    setState(() {
-      _location = location;
-      _loading = true;
-      _textMode = false;
-      _error = null;
-      _query = '';
-      _avatarAccountId = null;
-    });
-    await _load();
+    await _load(location: location);
   }
 
   void _handleSearch(String value) {
@@ -260,7 +284,7 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
 
   bool get _pageExitBlocked => widget.busy || _saving || _loadingAvatar;
 
-  bool get _inputBlocked => _pageExitBlocked || _generating;
+  bool get _inputBlocked => _pageExitBlocked || _generating || _loading;
 
   void _cancelGeneration() {
     final session = _generation;
@@ -367,7 +391,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
         if (mounted) {
           setState(() {
             _profile = staged.settings;
-            _error = null;
           });
           if (_textMode) _rawEditor.text = _document!.rawText;
         }
@@ -416,7 +439,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
     setState(() {
       _category = category;
       _selectedPath = files.first.path;
-      _error = null;
       _textMode = false;
     });
   }
@@ -428,7 +450,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       _category = document.category;
       _selectedPath = document.path;
       _textMode = false;
-      _error = null;
     });
   }
 
@@ -443,7 +464,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
     }
     setState(() {
       _profile = profile.withDocument(document.withRawText(rawText));
-      _error = null;
     });
   }
 
@@ -458,7 +478,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
     _rawEditor.text = document.rawText;
     setState(() {
       _textMode = true;
-      _error = null;
     });
   }
 
@@ -470,12 +489,11 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       _validateDocument(document);
       setState(() {
         _textMode = false;
-        _error = null;
       });
     } on FormatException catch (error) {
-      setState(() => _error = error.message);
+      appui.showAppError(context, error);
     } on GoldbergUnsupportedFeatureException {
-      setState(() => _error = context.l10n.offlinePatchUnsupportedFeature);
+      appui.showAppError(context, context.l10n.offlinePatchUnsupportedFeature);
     }
   }
 
@@ -519,10 +537,7 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       )) {
         _validateDocument(document);
       }
-      setState(() {
-        _saving = true;
-        _error = null;
-      });
+      setState(() => _saving = true);
       final saved = await widget.service.save(
         profile,
         capabilities: widget.capabilities,
@@ -530,18 +545,19 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       if (!mounted) return;
       setState(() {
         _profile = saved;
-        _saving = false;
       });
       appui.showAppSuccess(context, context.l10n.goldbergManagerSaved);
     } catch (error) {
       if (mounted) {
-        setState(() {
-          _saving = false;
-          _error = error is GoldbergUnsupportedFeatureException
+        appui.showAppError(
+          context,
+          error is GoldbergUnsupportedFeatureException
               ? context.l10n.offlinePatchUnsupportedFeature
-              : '$error';
-        });
+              : error,
+        );
       }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
   }
 
@@ -683,20 +699,42 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
                                   16,
                                   24,
                                 ),
-                                child: _loading
+                                child: _loading && _profile == null
                                     ? ui.NullStatus(
                                         label: texts.goldbergManagerLoading,
                                         illustration:
                                             flapp.AppIllustration.data,
                                         scrollable: false,
                                       )
-                                    : _error != null && _profile == null
+                                    : _loadError != null && _profile == null
                                     ? ui.NullStatus(
                                         label: texts.operationFailed,
-                                        description: _error,
+                                        description: appui.appErrorText(
+                                          context,
+                                          _loadError!,
+                                        ),
                                         illustration:
                                             flapp.AppIllustration.error,
                                         scrollable: false,
+                                        action: Wrap(
+                                          spacing: 12,
+                                          children: [
+                                            ui.TonalButton(
+                                              label: texts.retry,
+                                              onPressed: _load,
+                                            ),
+                                            ui.TonalButton(
+                                              label: texts.details,
+                                              onPressed: () =>
+                                                  appui.AppDialogs.alert(
+                                                    context,
+                                                    title:
+                                                        texts.operationFailed,
+                                                    message: '$_loadError',
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
                                       )
                                     : constraints.maxWidth >= 860
                                     ? Row(
@@ -967,13 +1005,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
             ],
           ),
         ),
-        if (_error != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: flapp.CommonNotice(
-              message: '${context.l10n.goldbergManagerInvalidText}\n$_error',
-            ),
-          ),
         const SizedBox(height: 12),
         Expanded(
           child: AbsorbPointer(
@@ -1317,7 +1348,7 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       ]);
       _updateDocument(raw);
     } on FormatException catch (error) {
-      setState(() => _error = error.message);
+      appui.showAppError(context, error);
     }
   }
 
@@ -1438,7 +1469,6 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       setState(() {
         _profile = staged;
         _avatarAccountId = accountId;
-        _error = null;
       });
     } on GoldbergAccountAvatarException {
       if (mounted) {
@@ -1582,7 +1612,6 @@ class _GoldbergIniEntryFormState extends State<_GoldbergIniEntryForm> {
   final _section = TextEditingController();
   final _key = TextEditingController();
   final _value = TextEditingController();
-  String? _error;
 
   @override
   void dispose() {
@@ -1599,7 +1628,7 @@ class _GoldbergIniEntryFormState extends State<_GoldbergIniEntryForm> {
       value: _value.text,
     );
     if (entry.key.isEmpty) {
-      setState(() => _error = context.l10n.goldbergManagerKeyRequired);
+      appui.showAppError(context, context.l10n.goldbergManagerKeyRequired);
       return;
     }
     if (!widget.capabilities.supportsField(
@@ -1607,14 +1636,14 @@ class _GoldbergIniEntryFormState extends State<_GoldbergIniEntryForm> {
       entry.section,
       entry.key,
     )) {
-      setState(() => _error = context.l10n.offlinePatchUnsupportedFeature);
+      appui.showAppError(context, context.l10n.offlinePatchUnsupportedFeature);
       return;
     }
     if (widget.document.iniEntries.any(
       (existing) =>
           existing.section == entry.section && existing.key == entry.key,
     )) {
-      setState(() => _error = context.l10n.jsonEditorDuplicateKey);
+      appui.showAppError(context, context.l10n.jsonEditorDuplicateKey);
       return;
     }
     try {
@@ -1626,9 +1655,7 @@ class _GoldbergIniEntryFormState extends State<_GoldbergIniEntryForm> {
       );
       Navigator.pop(context, entry);
     } on FormatException catch (error) {
-      setState(
-        () => _error = '${context.l10n.invalidInputHint}\n${error.message}',
-      );
+      appui.showAppError(context, error);
     }
   }
 
@@ -1642,7 +1669,6 @@ class _GoldbergIniEntryFormState extends State<_GoldbergIniEntryForm> {
     return flapp.FormPage(
       title: texts.goldbergManagerAddEntry,
       onSave: _save,
-      error: _error,
       children: [
         ui.generateSection(
           items: [
