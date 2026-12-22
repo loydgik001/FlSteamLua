@@ -43,7 +43,7 @@ try {
     )
     $cargoCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CARGO_COMMAND' -Names @('cargo.exe', 'cargo')
 
-    Invoke-Checked -Program $flutterCommand -Arguments @('--suppress-analytics', 'pub', 'get')
+    Invoke-Checked -Program $flutterCommand -Arguments @('--suppress-analytics', 'pub', 'get', '--enforce-lockfile')
     Invoke-Checked -Program $flutterCommand -Arguments @(
         '--suppress-analytics', 'build', 'windows', "--$($Configuration.ToLowerInvariant())",
         '--no-pub', '--target=lib/main.dart', "--dart-define=APP_VERSION=$buildVersion"

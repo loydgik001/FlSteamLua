@@ -31,6 +31,8 @@
 
 脚本读取本机 `build.env`，未配置的工具自动查找。配置项和格式见[环境配置](DEBUGGING.md#开发环境)。CMake 和 Inno Setup 的命令行覆盖参数分别为 `-CMake` 和 `-InnoCompiler`。
 
+Windows 构建通过 `--enforce-lockfile` 保持 `pubspec.lock` 的依赖版本与内容摘要。当前锁文件使用 `https://pub.flutter-io.cn`，GitHub CI 使用相同的 `PUB_HOSTED_URL`；本机使用其他依赖源时，先明确更新并验证锁文件，再发布。
+
 发布测试清单 `scripts/release-tests.txt` 按本次相对于上个稳定版的核心行为及契约影响选择，包含版本/changelog 检查，不累积过去发布的历史测试。应用、Prism、Flapp 分别在自身上下文运行。单独执行清单可用 `scripts/test-flutter.ps1`；明确需要完整回归时使用 `-FullTests`。
 
 ## Gitee 认证与一键发布

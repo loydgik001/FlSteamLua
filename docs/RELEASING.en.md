@@ -31,6 +31,8 @@ Complete release packages require PowerShell 7, the pinned Flutter SDK, Rust, Gi
 
 Scripts read local `build.env` and discover unconfigured tools automatically. See [environment configuration](DEBUGGING.en.md#environment) for settings and syntax. Command-line overrides for CMake and Inno Setup are `-CMake` and `-InnoCompiler`, respectively.
 
+Windows builds use `--enforce-lockfile` to retain the dependency versions and content hashes in `pubspec.lock`. The current lockfile uses `https://pub.flutter-io.cn`, and GitHub CI sets the same `PUB_HOSTED_URL`. If a local environment uses another package source, explicitly update and verify the lockfile before releasing.
+
 `scripts/release-tests.txt` selects core behavior and contracts affected since the preceding stable release, including version/changelog checks, rather than accumulating earlier release tests. Application, Prism and Flapp run in their own contexts. Run `scripts/test-flutter.ps1` separately for the manifest, or `-FullTests` for an explicitly required full regression.
 
 ## Gitee authentication and one-command release
