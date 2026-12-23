@@ -10,7 +10,6 @@
 - [数据位置与迁移](DATA_MANAGEMENT.md)
 - [操作备份与恢复](BACKUP_RECOVERY.md)
 - [云存档与插件](CLOUD_SAVES.md)
-- [SteamTools 存档污染修复](CLOUD_CLEANUP.md)
 - [OpenSteamTool 内核管理](KERNEL_MANAGEMENT.md)
 - [游戏补丁与离线配置](GAME_PATCHES.md)
 - [局域网游戏传输](LAN_TRANSFER.md)

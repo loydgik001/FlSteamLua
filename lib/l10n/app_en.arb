@@ -8,7 +8,7 @@
   "shortcutIconChanged": "The shortcut changed. Scan again.",
   "shortcutIconInvalidSteamPath": "Set a valid Steam installation directory first.",
   "shortcutIconTitle": "Repair blank icons",
-  "shortcutIconDescription": "Scan shortcuts and restore missing game icons",
+  "shortcutIconDescription": "Restore missing game shortcut icons",
   "shortcutIconChooseFolder": "Choose scan folder",
   "shortcutIconScan": "Scan shortcuts",
   "shortcutIconRepair": "Repair selected icons",
@@ -40,7 +40,7 @@
   },
   "shortcutIconRefreshFailed": "Icons were saved, but the system icon cache could not be refreshed",
   "customStatusTitle": "Custom status",
-  "customStatusDescription": "Show a custom game status in the Steam friends list",
+  "customStatusDescription": "Customize your game status in the Steam friends list",
   "customStatusConnect": "Connect Steam account",
   "customStatusNonSteam": "Non-Steam game",
   "customStatusOwnedApp": "Owned game",
@@ -222,14 +222,9 @@
   "v38NoConfiguration": "No V38 configuration files found",
   "v38NoConfigurationHint": "This installation does not include configs.user.ini or configs.app.ini.",
   "v38NoUserConfiguration": "This installation plan has no writable configs.user.ini.",
-  "cloudCleanupScanHint": "Scan Lua games for files spread from the shared AppID 760 cloud. Review suspect files before cleaning; a verified backup is kept for restoration.",
-  "cloudCleanupScanSummary": "Scanned {games} games; {count} suspect files in {affected} games",
-  "cloudCleanupGameFiles": "{count} files · {size}",
-  "cloudCleanupSuspectFiles": "{count} suspect files · {size}",
-  "cloudCleanupCleanAll": "Clean all suspect files",
-  "cloudCleanupViewFiles": "View files",
-  "cloudCleanupCollapse": "Collapse",
-  "cloudCleanupSkippedPaths": "Linked paths and unreadable or invalid caches were skipped. Their save files were left unchanged.",
+  "cloudGameFiles": "{count} files · {size}",
+  "cloudViewFiles": "View files",
+  "cloudCollapse": "Collapse",
   "cloudCacheReset": "Reset local CloudRedirect cache",
   "cloudCacheResetDescription": "Delete the plugin's local cache. The provider will synchronize again the next time Steam starts.",
   "cloudCacheResetConfirm": "The cache directories below will be cleared, including local changes that have not been uploaded. Plugin settings, provider repositories and cloud files are kept. Synchronization resumes the next time Steam starts.",
@@ -238,30 +233,7 @@
   "cloudCacheResetPathChanged": "The runtime directory changed. Review the cache reset again.",
   "cloudCacheResetLinkedPath": "The cache path contains a link and cannot be reset.",
   "cloudCacheResetStorageOverlap": "The cache directory overlaps a storage folder and cannot be reset.",
-  "@cloudCleanupScanSummary": {
-    "placeholders": {
-      "games": {
-        "type": "int"
-      },
-      "affected": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@cloudCleanupGameFiles": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "@cloudCleanupSuspectFiles": {
+  "@cloudGameFiles": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -424,7 +396,6 @@
   "onlineFixes": "Online fixes",
   "dlcAnalysis": "DLC management",
   "keySubscriptionsOfflineLua": "Get Lua / manifests",
-  "gameToolsAndVersionManagement": "Game tools and version management",
   "installOrRestorePatches": "Install or restore patches",
   "extractAccountGameData": "Extract account game data",
   "running": "Running",
@@ -469,8 +440,6 @@
   "viewAndManageGameAchievements": "View and manage game achievements",
   "cloudSaves": "Cloud saves",
   "backUpSyncAndRestoreProgress": "View save locations and backups",
-  "gameManagement": "Game management",
-  "trainersMultiplayerAndMore": "Trainers, multiplayer and more",
   "luaRecord": "Lua record",
   "enabledTakesEffectAfterRestartingSteam": "Enabled; the core can reload this Lua automatically",
   "disabledFileIsPreserved": "Disabled; file is preserved",
@@ -614,9 +583,15 @@
   },
   "rescan": "Rescan",
   "view": "View",
+  "style": "Style",
   "gridView": "Grid view",
+  "coverView": "Cover view",
   "listView": "List view",
   "tableView": "Table view",
+  "libraryItemSize": "Size",
+  "small": "Small",
+  "medium": "Medium",
+  "large": "Large",
   "sort": "Sort",
   "filter": "Filter",
   "nameAscending": "Name ascending",
@@ -1112,7 +1087,7 @@
   "goldbergSettings": "Goldberg settings",
   "goldbergDescription": "Download, deploy and configure the Goldberg emulator for this game.",
   "goldbergSettingsFooter": "Only the standardized Goldberg deployment is automated. Generic patch archives remain manual.",
-  "authorizationTicketDescription": "Import and verify FlSteamLua TXT or CW authorization files while preserving the existing identity by default.",
+  "authorizationTicketDescription": "Import and verify TXT or CW ticket files",
   "matchingLua": "Matching Lua",
   "matchingLuaFound": "A matching Lua file was found for this game.",
   "matchingLuaMissing": "No matching Lua file was found. The ticket can still be applied.",
@@ -1349,7 +1324,7 @@
   "extractionStageWriting": "Writing to the folder",
   "extractionOutputFolder": "Output folder",
   "luaExtractionAppIdsHint": "Enter one or more AppIDs…",
-  "luaExtractionDescription": "Extract Lua and optional manifests for one or more games using an independently selected Steam account. Tasks show progress; extraction history manages the files. The account must own the games.",
+  "luaExtractionDescription": "Extract game Lua files and manifests",
   "luaExtractionBatchHint": "Enter one or more AppIDs, separated by spaces, commas or new lines. Picking a local game adds it to the list.",
   "luaExtractionManagedOutput": "The app manages extraction files. Tasks show live progress and logs; completed files are available from extraction history.",
   "luaExtractionAccountHint": "The selected account connects independently of the Steam client. Current is the default; you can select a remembered account or sign in to another account.",
@@ -1539,7 +1514,7 @@
       }
     }
   },
-  "denuvoExtractionValidityNotice": "Each CW export starts a new 30-minute file validity window. Exporting again does not fetch new Steam credentials.",
+  "denuvoExtractionValidityNotice": "Obtaining ETicket starts a 30-minute validity window immediately. Exporting again does not fetch new Steam credentials or reset the timer.",
   "denuvoExtractionQueued": "Ticket extraction added to tasks. You can continue extracting other games.",
   "denuvoExtractionManagedOutput": "The app manages ticket files. View progress and logs in Tasks, and manage completed files from extraction history in the toolbar.",
   "denuvoExtractionHistory": "Ticket extraction history",
@@ -1554,16 +1529,6 @@
       }
     }
   },
-  "denuvoCwNotExported": "CW file has not been exported",
-  "denuvoCwRemaining": "CW expires in {time}",
-  "@denuvoCwRemaining": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "denuvoCwRemainingLabel": "CW time remaining",
   "denuvoShareTxt": "Share TXT tickets",
   "denuvoShareCw": "Share CW tickets",
   "denuvoExtractionRecordedAt": "Extracted · {time}",
@@ -1582,9 +1547,10 @@
       }
     }
   },
-  "denuvoDeleteExpiredRecords": "Delete records with expired CW files",
+  "denuvoDeleteExpiredRecords": "Delete records with expired ETickets",
   "denuvoTicketExtraction": "Denuvo ticket extraction",
   "denuvoTicketExtractionDescription": "Extract AppTicket and ETicket from the signed-in local Steam user. The account must own the game.",
+  "denuvoTicketExtractionSummary": "Extract game authorization tickets from Steam",
   "steamLoginRequired": "Sign in to Steam before extracting Lua content.",
   "useLocalSteamLogin": "Use local Steam login",
   "useLocalSteamLoginDescription": "Read the signed-in Steam account from local.vdf without entering a password.",
@@ -1693,7 +1659,6 @@
   "existingConfigurationWillBeBackedUpBeforeReplacementContinue": "Existing configuration will be backed up before replacement. Continue?",
   "importGoldbergConfiguration": "Import Goldberg configuration",
   "authorizationTickets": "Authorization",
-  "authorization": "Authorization",
   "authorizationInformation": "Authorization details",
   "noActiveAuthorization": "No authorization file is loaded.",
   "ticketWarnings": "Attention",
@@ -1709,12 +1674,12 @@
   "ticketRecordLoadFailed": "Authorization records could not be read. The record file may be damaged.",
   "ticketSourceText": "FlSteamLua TXT",
   "denuvoAuthorization": "Denuvo authorization",
-  "denuvoAuthorizationDescription": "Extract, import and manage AppTicket, ETicket and usage records in TXT or CW authorization files. Changing authorization identity requires an explicit selection.",
-  "importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW": "Imported TXT or CW authorization files are checked for AppID, identity and payload lengths. Applying a ticket automatically creates an encrypted backup of the credentials being replaced; the Steam registry changes only on apply.",
+  "denuvoAuthorizationDescription": "Extract, import and manage AppTicket, ETicket and usage records in TXT or CW ticket files. Changing authorization identity requires an explicit selection.",
+  "importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW": "Imported TXT or CW ticket files are checked for AppID, identity and payload lengths. Applying a ticket automatically creates an encrypted backup of the credentials being replaced; the Steam registry changes only on apply.",
   "importTicketFile": "Import ticket file",
   "importOneTicketFileAtATime": "Import one ticket file at a time.",
   "dropAuthorizationTicketFile": "Drop to import an authorization file",
-  "ticketFileTypeUnsupported": "Only TXT or CW authorization files are supported.",
+  "ticketFileTypeUnsupported": "Only TXT or CW ticket files are supported.",
   "applyToSteam": "Apply to Steam",
   "exportPlaintextFile": "Export plaintext file",
   "validateTicketFile": "Validate ticket file",
@@ -2002,10 +1967,6 @@
   "chooseSourceFolder": "Choose source folder",
   "batchConversion": "Batch conversion",
   "pinGameVersion": "Pin game version",
-  "pinCurrentlyInstalledManifests": "Pin currently installed manifests",
-  "pinLatestPublicManifests": "Pin latest public manifests",
-  "unpinKeepCommentedRecords": "Unpin (keep commented records)",
-  "updateManifestPins2": "Update manifest pins",
   "addDlcAppids": "Add DLC AppIDs",
   "dlcAppidsSeparatedBySpacesCommasOrNewlines": "DLC AppIDs separated by spaces, commas or newlines",
   "addToLua": "Add to Lua",
@@ -2017,20 +1978,15 @@
   "stopMonitoring": "Stop monitoring",
   "startMonitoring": "Start monitoring",
   "tools": "Tools",
-  "openToolsAsNeededOrStartFromAGameSDetailPage": "Open tools as needed, or start from a game’s detail page.",
-  "filesAndManifests": "Files and manifests",
   "convertLuaVdfAndAcfFilesToASeparateOutputFolder": "Convert Lua, VDF and ACF files or folders",
   "convertAFolder": "Convert a folder",
   "processAllSupportedFilesInAFolder": "Process all supported files in a folder",
   "manifestMonitoring": "Manifest request monitoring",
-  "fetchMissingManifestsRequestedBySteam": "Fetch missing manifests requested by Steam",
-  "manifestVersionPins": "Manifest version pins",
-  "installedManifestsLatestPublicManifestsOrUnpin": "Installed manifests, latest public manifests or unpin",
+  "fetchMissingManifestsRequestedBySteam": "Fetch missing manifests for Steam downloads",
   "appendDlcEntriesWithoutDuplicatingExistingRecords": "Append DLC entries without duplicating existing records",
-  "downloadCover": "Download cover",
-  "saveToTheApplicationCoverCache": "Save to the application cover cache",
   "gameTools": "Game tools",
-  "searchDownloadAndBindTrainers": "Search, download and bind trainers",
+  "gamePatchesToolDescription": "Get and manage online and offline patches",
+  "searchDownloadAndBindTrainers": "Find, download and bind game trainers",
   "findOnlineFixesAndDownloadFiles": "Find online fixes and download files",
   "openTool": "Open tool",
   "maintenance": "Maintenance",
@@ -2820,22 +2776,6 @@
   "monitorRunning": "Monitoring Steam content requests",
   "monitorStopped": "Manifest monitor is stopped",
   "activityLog": "Activity log",
-  "depotEntryCount": "{count} depot entries",
-  "@depotEntryCount": {
-    "placeholders": {
-      "count": {
-        "type": "String"
-      }
-    }
-  },
-  "pinInstalledDescription": "Use the manifest IDs already recorded by the installed Steam app.",
-  "latestPublicDescription": "Read the latest public manifest IDs from SteamCMD metadata.",
-  "unpinDescription": "Comment out manifest pins while retaining them for later recovery.",
-  "depotEntries": "Depot entries",
-  "pinned": "Pinned",
-  "notPinned": "Not pinned",
-  "noDepotEntries": "No depot entries were found in this Lua file.",
-  "manifestPinFooter": "Changes are written to the game's Lua file after creating a backup.",
   "enterValidDlcAppIds": "Enter one or more valid DLC AppIDs.",
   "addedDlcCount": "Added {count} DLC entries.",
   "@addedDlcCount": {
@@ -2941,7 +2881,6 @@
   "managePatchesAndLicenses": "Apply patches and manage license configuration.",
   "kernelDownloadsAndNetwork": "Kernel, downloads and network",
   "conversionResults": "Conversion results",
-  "noMatchingManifestsFound": "No matching manifests were found.",
   "versionLabel": "Version",
   "platformLabel": "Platform",
   "updatedLabel": "Updated",
@@ -2949,9 +2888,8 @@
   "sourceLabel": "Source",
   "destinationLabel": "Destination",
   "actionsLabel": "Actions",
-  "selectAGameToShowGameTools": "Select a game to show its specific tools.",
   "lanTransfer": "LAN transfer",
-  "lanTransferDescription": "Send an installed game, its Lua and the related manifests directly to another FlSteamLua PC on this network.",
+  "lanTransferDescription": "Transfer games and related files over LAN",
   "allowLanTransfers": "Allow transfers to this device",
   "allowLanTransfersDescription": "Run the encrypted receiver while FlSteamLua stays open or in the tray.",
   "lanTransferTask": "Transfer {game}",
@@ -3153,21 +3091,30 @@
   "currentSteamLoginAccount": "Current Steam account",
   "ticketOwnerAccount": "Ticket owner",
   "cachedAuthorizationIdentity": "Cached authorization identity for this game",
-  "ticketCwMetadata": "CW authorization",
+  "ticketCwMetadata": "CW format",
   "ticketSourceFormat": "Authorization file format",
   "ticketSourceCw": "CloudRedirect CW {version}",
-  "ticketValidity": "Authorization window",
-  "ticketCwTimeRange": "Created {created} · expires {expires}",
-  "ticketCwExpiredLabel": "CW authorization expired",
-  "ticketCwExpired": "This CW authorization expired on {expires}. The tickets can still be imported, but only starting the game can confirm whether authorization succeeds.",
-  "ticketCwDecryptFailed": "The CW authorization file could not be decrypted. It may be damaged or use an incompatible encryption format.",
-  "ticketCwUnsupportedVersion": "This CW authorization file version is not supported.",
-  "ticketCwInvalidFile": "The CW authorization file is invalid or its AppID, SteamID and ticket data could not be verified.",
-  "exportCwTicket": "Export as CW authorization",
+  "ticketValidity": "ETicket validity",
+  "ticketTimeRange": "Valid from {created} · expires {expires}",
+  "ticketRemaining": "ETicket expires in {time}",
+  "@ticketRemaining": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketRemainingLabel": "ETicket time remaining",
+  "ticketExpiredLabel": "ETicket expired",
+  "ticketExpired": "This ETicket expired on {expires}. The tickets can still be imported, but only starting the game can confirm whether authorization succeeds.",
+  "ticketCwDecryptFailed": "The CW file could not be decrypted. It may be damaged or use an incompatible encryption format.",
+  "ticketCwUnsupportedVersion": "This CW file version is not supported.",
+  "ticketCwInvalidFile": "The CW file is invalid or its AppID, SteamID and ticket data could not be verified.",
+  "exportCwTicket": "Export as CW file",
   "ticketExportFormat": "Extracted file format",
   "ticketFormatTxt": "TXT plaintext",
   "ticketFormatCw": "CW encrypted",
-  "ticketExtractionFormatDescription": "TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Each CW export starts a new 30-minute validity window.",
+  "ticketExtractionFormatDescription": "TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Obtaining ETicket starts a 30-minute validity window immediately.",
   "ticketIdentityNotSet": "Not set",
   "ticketAccountUnavailable": "Not signed in or unavailable",
   "applyTicketPreserveIdentity": "Apply tickets, preserve identity",
@@ -3222,7 +3169,7 @@
       }
     }
   },
-  "@ticketCwTimeRange": {
+  "@ticketTimeRange": {
     "placeholders": {
       "created": {
         "type": "String"
@@ -3232,7 +3179,7 @@
       }
     }
   },
-  "@ticketCwExpired": {
+  "@ticketExpired": {
     "placeholders": {
       "expires": {
         "type": "String"
@@ -3438,7 +3385,7 @@
   "cloudDisconnectConfirm": "Remove this storage’s local credentials. Remote files are retained.",
   "cloudNoFiles": "No files",
   "steamVersionTitle": "Steam client versions",
-  "steamVersionDescription": "Browse, verify, install and restore Steam client versions",
+  "steamVersionDescription": "Download, install and restore Steam client versions",
   "steamVersionBusy": "Wait for the current version operation to finish.",
   "steamVersionInvalidCatalog": "The version catalogue is invalid or incomplete.",
   "steamVersionManifestMismatch": "The manifest architecture or build does not match the request.",
@@ -3698,28 +3645,7 @@
   "cloudPluginSource": "Installed from",
   "cloudPluginHash": "SHA256",
   "cloudPluginReplace": "Replace the installed plugin?",
-  "cloudCleanupTitle": "SteamTools save contamination repair",
-  "cloudCleanupRefresh": "Scan for contamination",
-  "cloudCleanupCleanSelected": "Clean selected suspect files",
-  "cloudCleanupExecuteCleanup": "Back up and clean",
-  "cloudCleanupRestoreBackup": "Restore backup",
-  "cloudCleanupNoFindings": "No cleanup candidates were found.",
-  "cloudCleanupSelectedCount": "{count} selected",
-  "cloudCleanupBackupAt": "Verified backup: {path}",
-  "cloudCleanupGhost": "Ghost remotecache entry",
-  "cloudCleanupForeignAppId": "Foreign AppID directory",
-  "cloudCleanupMangledPath": "Mangled AppID filename",
-  "cloudCleanupCrossAppName": "Cross-app filename",
-  "cloudCleanupOrphanUnknown": "Untracked file; review only",
-  "cloudCleanupTrackedSave": "Tracked save",
-  "cloudCleanupReviewOnly": "Review only",
-  "cloudCleanupBackupVerified": "Backup verified",
-  "cloudCleanupAccountLabel": "Account {account}",
-  "cloudCleanupGameLabel": "App {appId}",
-  "cloudCleanupConfirmCleanup": "Clean these suspect files?",
-  "cloudCleanupConfirmCleanupMessage": "A verified backup will be created before any selected files are changed. Steam must remain closed.",
-  "cloudCleanupConfirmRestore": "Restore this backup?",
-  "cloudCleanupConfirmRestoreMessage": "Existing files will be preserved in a new backup before the saved files are restored. Steam must remain closed.",
+  "cloudGameLabel": "App {appId}",
   "cloudStatsSummary": "{playtime} · {unlocked}/{total} achievements",
   "@cloudStatsSummary": {
     "placeholders": {
@@ -3915,28 +3841,7 @@
       }
     }
   },
-  "@cloudCleanupSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@cloudCleanupBackupAt": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "@cloudCleanupAccountLabel": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
-  "@cloudCleanupGameLabel": {
+  "@cloudGameLabel": {
     "placeholders": {
       "appId": {
         "type": "int"
@@ -4272,7 +4177,7 @@
     }
   },
   "ksLuaConversion": "KS to Lua",
-  "ksLuaConversionDescription": "Convert KS files to Lua, individually or by folder",
+  "ksLuaConversionDescription": "Convert KS files to Lua",
   "conversionInput": "Input files",
   "conversionAddFiles": "Add files",
   "conversionAddFolder": "Add folder",
@@ -4739,6 +4644,28 @@
   "goldbergManagerKeyRequired": "This key cannot be empty.",
   "goldbergManagerInvalidJsonValue": "Enter a valid JSON value.",
   "goldbergManagerSelectLocalAccount": "Select local Steam account",
+  "goldbergGetTicket": "Get encrypted app ticket",
+  "goldbergTicketFromRegistry": "Find in registry",
+  "goldbergFillTicket": "Fill ticket",
+  "goldbergTicketNotFound": "No encrypted app ticket was found for AppID {appId} in the registry.",
+  "@goldbergTicketNotFound": {
+    "placeholders": {
+      "appId": {
+        "type": "int"
+      }
+    }
+  },
+  "goldbergTicketAppIdMismatch": "The authorization file is for AppID {actual}. The current game is AppID {expected}.",
+  "@goldbergTicketAppIdMismatch": {
+    "placeholders": {
+      "expected": {
+        "type": "int"
+      },
+      "actual": {
+        "type": "int"
+      }
+    }
+  },
   "goldbergManagerFillCurrentAppId": "Fill current game's AppID",
   "goldbergManagerUseConfiguredToolLanguage": "Use the language selected in the patch tool",
   "goldbergManagerUseGameLanguage": "Use the language selected for this Steam game",

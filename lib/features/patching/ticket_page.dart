@@ -177,12 +177,7 @@ class _TicketPageState extends State<TicketPage> {
     final texts = context.l10n;
     if (error is TicketLuaCleanupException) return texts.ticketLuaManualCleanup;
     if (error is CwAuthorizationException) {
-      return switch (error.failure) {
-        CwAuthorizationFailure.decrypt => texts.ticketCwDecryptFailed,
-        CwAuthorizationFailure.unsupportedVersion =>
-          texts.ticketCwUnsupportedVersion,
-        CwAuthorizationFailure.invalidFile => texts.ticketCwInvalidFile,
-      };
+      return appui.appErrorText(context, error);
     }
     if (error is TicketOperationException) {
       return switch (error.failure) {
@@ -318,15 +313,8 @@ class _TicketPageState extends State<TicketPage> {
       return;
     }
     await _run(texts.validateTicketFile, (task) async {
-      final file = File(path);
-      if (await file.length() > 2 * 1024 * 1024) {
-        throw const FormatException('Ticket file exceeds 2 MiB');
-      }
       task.checkCancelled();
-      final ticket = parseAuthorizationTicketFile(
-        path,
-        await file.readAsBytes(),
-      );
+      final ticket = await readAuthorizationTicketFile(path);
       await _setTicket(ticket);
     });
   }
@@ -409,7 +397,7 @@ class _TicketPageState extends State<TicketPage> {
     await _run(texts.exportTicket, (task) async {
       task.checkCancelled();
       final bytes = cw
-          ? CwAuthorizationFile.encode(ticket)
+          ? CwAuthorizationFile.encode(ticket, createdAt: ticket.createdAt)
           : utf8.encode(ticket.exportText());
       await File(path).writeAsBytes(bytes, flush: true);
     });
@@ -427,7 +415,7 @@ class _TicketPageState extends State<TicketPage> {
             .clamp(0, 1800);
     final time =
         '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
-    return context.l10n.denuvoCwRemaining(time);
+    return context.l10n.ticketRemaining(time);
   }
 
   Widget _recordRow(AppLocalizations texts, TicketAuthorizationRecord record) {
@@ -530,10 +518,8 @@ class _TicketPageState extends State<TicketPage> {
     final ticket = _ticket;
     final game = ticket == null ? null : _matchingGame(ticket.appId);
     final expiresAt = ticket?.expiresAt;
-    final cwExpired =
-        ticket?.source == AuthorizationTicketSource.cw &&
-        expiresAt != null &&
-        !DateTime.now().toUtc().isBefore(expiresAt);
+    final ticketExpired =
+        expiresAt != null && !DateTime.now().toUtc().isBefore(expiresAt);
     final warningRows = <Widget>[
       if (_warning != null)
         ui.DecorationListItem(
@@ -542,12 +528,12 @@ class _TicketPageState extends State<TicketPage> {
           title: Text(texts.ticketIdentityWarningLabel),
           subtitle: Text(_warning!),
         ),
-      if (cwExpired)
+      if (ticketExpired)
         ui.DecorationListItem(
-          key: const ValueKey('ticket-cw-expired-warning'),
+          key: const ValueKey('ticket-expired-warning'),
           leading: const ui.GlyphIcon(flapp.AppGlyphs.warning, size: 20),
-          title: Text(texts.ticketCwExpiredLabel),
-          subtitle: Text(texts.ticketCwExpired(_formatDateTime(expiresAt))),
+          title: Text(texts.ticketExpiredLabel),
+          subtitle: Text(texts.ticketExpired(_formatDateTime(expiresAt))),
         ),
     ];
     return flapp.AppScaffold(
@@ -645,6 +631,21 @@ class _TicketPageState extends State<TicketPage> {
                                         texts.ticketIdentityNotSet,
                             ),
                           ),
+                          if (ticket.createdAt != null && expiresAt != null)
+                            ui.DecorationListItem(
+                              title: Text(texts.ticketValidity),
+                              subtitle: Text(
+                                texts.ticketTimeRange(
+                                  _formatDateTime(ticket.createdAt!),
+                                  _formatDateTime(expiresAt),
+                                ),
+                              ),
+                            ),
+                          if (expiresAt != null && !ticketExpired)
+                            ui.DecorationListItem(
+                              title: Text(texts.ticketRemainingLabel),
+                              subtitle: Text(_remaining(expiresAt)),
+                            ),
                           if (_luaFound != null)
                             ui.DecorationListItem(
                               leading: ui.GlyphIcon(
@@ -674,22 +675,6 @@ class _TicketPageState extends State<TicketPage> {
                                 ),
                               ),
                             ),
-                            if (ticket.createdAt != null &&
-                                ticket.expiresAt != null)
-                              ui.DecorationListItem(
-                                title: Text(texts.ticketValidity),
-                                subtitle: Text(
-                                  texts.ticketCwTimeRange(
-                                    _formatDateTime(ticket.createdAt!),
-                                    _formatDateTime(ticket.expiresAt!),
-                                  ),
-                                ),
-                              ),
-                            if (expiresAt != null && !cwExpired)
-                              ui.DecorationListItem(
-                                title: Text(texts.denuvoCwRemainingLabel),
-                                subtitle: Text(_remaining(expiresAt)),
-                              ),
                           ],
                         ),
                       if (warningRows.isNotEmpty)

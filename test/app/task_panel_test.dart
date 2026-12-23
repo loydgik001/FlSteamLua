@@ -149,6 +149,79 @@ void main() {
   );
 
   for (final sidebar in [false, true]) {
+    testWidgets('clear completed tasks animate out with sidebar=$sidebar', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(900, 650);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final tasks = TaskCenter();
+      addTearDown(tasks.dispose);
+      final oldest = tasks.begin('Oldest completed task');
+      tasks.complete(oldest);
+      final newest = tasks.begin('Newest completed task');
+      tasks.complete(newest);
+      final running = tasks.begin('Current transfer')
+        ..reportProgress('Receiving files', .25);
+
+      await tester.pumpWidget(
+        TestApp(
+          home: Builder(
+            builder: (context) => TestPage(
+              child: TextButton(
+                onPressed: () => showTaskPanel(
+                  context: context,
+                  tasks: tasks,
+                  sidebar: sidebar,
+                ),
+                child: const Text('open tasks'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open tasks'));
+      await tester.pumpAndSettle();
+
+      final oldestCard = find.byKey(ValueKey(oldest.task.id));
+      final newestCard = find.byKey(ValueKey(newest.task.id));
+      final fullHeight = tester.getSize(oldestCard).height;
+      tasks.clearCompleted();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 30));
+      final oldestSlide = tester.widget<SlideTransition>(
+        find.descendant(of: oldestCard, matching: find.byType(SlideTransition)),
+      );
+      final newestSlide = tester.widget<SlideTransition>(
+        find.descendant(of: newestCard, matching: find.byType(SlideTransition)),
+      );
+      expect(oldestSlide.position.value.dx, greaterThan(0));
+      expect(newestSlide.position.value.dx, closeTo(0, .001));
+      expect(tester.getSize(newestCard).height, closeTo(fullHeight, .01));
+
+      await tester.pump(const Duration(milliseconds: 45));
+      await tester.pump(const Duration(milliseconds: 105));
+      expect(oldestCard, findsOneWidget);
+      expect(newestCard, findsOneWidget);
+      expect(tester.getSize(oldestCard).height, lessThan(fullHeight));
+      final slide = tester.widget<SlideTransition>(
+        find.descendant(of: newestCard, matching: find.byType(SlideTransition)),
+      );
+      expect(slide.position.value.dx, greaterThan(0));
+      expect(find.text('Current transfer'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(oldestCard, findsNothing);
+      expect(newestCard, findsNothing);
+      expect(find.text('Current transfer'), findsOneWidget);
+      expect(tasks.tasks, contains(running.task));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final sidebar in [false, true]) {
     testWidgets(
       'expanded logs cap their height and scroll independently with sidebar=$sidebar',
       (tester) async {

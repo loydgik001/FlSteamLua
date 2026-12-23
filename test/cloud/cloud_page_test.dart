@@ -532,6 +532,18 @@ void main() {
         expect(tester.widget(pluginEntry), isA<flapp.DashboardIconButton>());
         expect(find.byTooltip('CloudRedirect save plugin'), findsOneWidget);
         expect(find.text('CloudRedirect save plugin'), findsNothing);
+        await tester.tap(find.byKey(const ValueKey('cloud-maintenance')));
+        await tester.pumpAndSettle();
+        final texts = localizationsFor(settings.language);
+        final maintenanceMenu = tester.widget<ui.PopupMenu>(
+          find.byType(ui.PopupMenu),
+        );
+        expect(maintenanceMenu.items.map((item) => item.label), [
+          texts.cloudPluginCache,
+          texts.cloudRemoteMigration,
+        ]);
+        Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
+        await tester.pumpAndSettle();
         final firstGame = find.byKey(const ValueKey('cloud-game-440-123')).last;
         final firstTop = tester.getTopLeft(firstGame).dy;
         await tester.tap(find.byKey(const ValueKey('cloud-account-filter')));

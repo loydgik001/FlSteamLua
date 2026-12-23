@@ -14,9 +14,11 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter/services.dart';
 
+import '../core/async_setting.dart';
 import '../core/game_entry.dart';
 import '../core/settings_store.dart';
 import '../features/library/library_service.dart';
+import '../features/library/library_preferences.dart';
 import '../features/library/game_file_validation.dart';
 import '../features/content_sources/content_import_dialog.dart';
 import '../features/library/lua_editor_page.dart';
@@ -27,6 +29,7 @@ import '../features/patching/cw_authorization.dart';
 import '../features/patching/clear_game_tickets.dart';
 import '../features/patching/ticket_authorization.dart';
 import '../features/patching/ticket_page.dart';
+import '../features/preferences/settings_controller.dart';
 import '../features/tools/online/online_pages.dart';
 import '../features/store/store_service.dart';
 import 'app_services.dart';
@@ -185,6 +188,31 @@ Future<bool?> _showLibraryResult(
   ),
 );
 
+typedef _LibraryView = ({
+  int scope,
+  LibraryStyle style,
+  LibraryLayout layout,
+  LibrarySize size,
+});
+
+extension on _LibraryView {
+  bool get compact => layout == LibraryLayout.compact;
+  bool get showActions => !compact || scope == 1;
+  bool get showStatus => size != LibrarySize.small;
+  int get titleLines => size == LibrarySize.large ? 2 : 1;
+  double get spacing => switch (layout) {
+    LibraryLayout.compact => 8,
+    LibraryLayout.standard => 16,
+    LibraryLayout.comfortable => 24,
+  };
+
+  Size get thumbnail => switch (size) {
+    LibrarySize.small => const Size(72, 40),
+    LibrarySize.medium => const Size(100, 54),
+    LibrarySize.large => const Size(136, 74),
+  };
+}
+
 class LibraryPage extends StatefulWidget {
   const LibraryPage({
     super.key,
@@ -192,14 +220,14 @@ class LibraryPage extends StatefulWidget {
     required this.detailBuilder,
     required this.onSettings,
     this.onDestination,
-    this.initialTab = 0,
+    this.initialTab,
     this.tabRequest = 0,
   });
   final AppServices services;
   final Widget Function(GameEntry) detailBuilder;
   final VoidCallback onSettings;
   final void Function(String destination, GameEntry game)? onDestination;
-  final int initialTab;
+  final int? initialTab;
   final int tabRequest;
   @override
   State<LibraryPage> createState() => _LibraryPageState();
@@ -219,10 +247,9 @@ class _LibraryPageState extends State<LibraryPage>
   final _metadataErrors = <int, String>{};
   final _metadataCancellation = Completer<void>();
   late final flapp.AppBarSearchState _searchState;
-  int _scope = 0;
-  String _filter = 'all';
-  String _sort = 'name';
-  String _view = 'grid';
+  SettingsController get _preferences => widget.services.settingsController;
+  late int? _requestedTab = widget.initialTab;
+  int get _scope => _requestedTab ?? _preferences.libraryTab.value;
   bool _selectionMode = false;
   bool _dragging = false;
   bool _importing = false;
@@ -239,7 +266,6 @@ class _LibraryPageState extends State<LibraryPage>
   @override
   void initState() {
     super.initState();
-    _scope = widget.initialTab;
     _searchState = flapp.AppBarSearchState(
       onSearch: (query) {
         _search.text = query;
@@ -253,13 +279,10 @@ class _LibraryPageState extends State<LibraryPage>
   @override
   void didUpdateWidget(LibraryPage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.initialTab != widget.initialTab ||
-        oldWidget.tabRequest != widget.tabRequest) {
-      _scope = widget.initialTab;
-      _filter = 'all';
-      resetGroup();
-      _selected.clear();
-      _selectionMode = false;
+    final requested = oldWidget.tabRequest != widget.tabRequest;
+    if (requested || oldWidget.initialTab != widget.initialTab) {
+      if (requested || _scope != widget.initialTab) _resetSelection();
+      _requestedTab = widget.initialTab;
     }
     if (oldWidget.services.library != _library) {
       oldWidget.services.library.removeListener(_libraryChanged);
@@ -367,50 +390,61 @@ class _LibraryPageState extends State<LibraryPage>
     super.dispose();
   }
 
+  void _save<T>(AsyncSetting<T> setting, T value) {
+    if (setting.value == value) return;
+    unawaited(showAction(context, () => setting.set(value)));
+  }
+
+  void _resetSelection() {
+    resetGroup();
+    _selected.clear();
+    _selectionMode = false;
+  }
+
   void _selectScope(int scope) {
     if (_scope == scope) return;
     setState(() {
-      _scope = scope;
-      _filter = 'all';
-      resetGroup();
-      _selected.clear();
-      _selectionMode = false;
+      _requestedTab = null;
+      _resetSelection();
     });
+    _save(_preferences.libraryTab, scope);
   }
 
-  List<GameEntry> _scopeGames(LibraryService library) => library.games
-      .where((game) => _scope == 0 ? game.hasLua : game.isInstalled)
-      .toList();
+  List<GameEntry> _scopeGames(LibraryService library) {
+    final lua = _scope == 0;
+    return library.games
+        .where((game) => lua ? game.hasLua : game.isInstalled)
+        .toList();
+  }
 
-  List<GameEntry> _filtered(List<GameEntry> scopeGames) {
+  List<GameEntry> _filtered(List<GameEntry> scopeGames, LibraryFilter filter) {
     final term = _search.text.trim().toLowerCase();
+    final sort = _preferences.librarySort.value;
     final games = scopeGames
         .where(
           (game) =>
               (term.isEmpty ||
                   game.name.toLowerCase().contains(term) ||
                   '${game.appId}'.contains(term)) &&
-              switch (_filter) {
-                'enabled' => game.luaEnabled,
-                'disabled' => !game.luaEnabled,
-                'running' => game.isRunning,
-                'favorites' => game.isFavorite,
-                _ => true,
-              },
+              filter.matches(game),
         )
         .toList();
     games.sort(
-      (a, b) => switch (_sort) {
-        'name-desc' => b.name.toLowerCase().compareTo(a.name.toLowerCase()),
-        'app-id' => a.appId.compareTo(b.appId),
-        'app-id-desc' => b.appId.compareTo(a.appId),
-        'recent' => (b.lastPlayed ?? DateTime(1970)).compareTo(
+      (a, b) => switch (sort) {
+        LibrarySort.nameDescending => b.name.toLowerCase().compareTo(
+          a.name.toLowerCase(),
+        ),
+        LibrarySort.appId => a.appId.compareTo(b.appId),
+        LibrarySort.appIdDescending => b.appId.compareTo(a.appId),
+        LibrarySort.recent => (b.lastPlayed ?? DateTime(1970)).compareTo(
           a.lastPlayed ?? DateTime(1970),
         ),
-        'playtime' => (b.playtimeMinutes ?? -1).compareTo(
+        LibrarySort.playtime => (b.playtimeMinutes ?? -1).compareTo(
           a.playtimeMinutes ?? -1,
         ),
-        _ => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        LibrarySort.name => a.name.toLowerCase().compareTo(
+          b.name.toLowerCase(),
+        ),
       },
     );
     return games;
@@ -951,12 +985,11 @@ class _LibraryPageState extends State<LibraryPage>
   Future<void> _toggleLua(int appId, bool enabled) =>
       showAction(context, () => _library.toggleLua(appId, enabled));
 
-  Widget _actions(GameEntry game) {
-    if (_selectionMode) return const SizedBox.shrink();
+  Widget _actions(GameEntry game, _LibraryView view) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (_scope == 1) ...[
+        if (view.scope == 1) ...[
           ui.PopupAnchor(
             targetBuilder: (open) => IconButton(
               key: ValueKey('online-launch-${game.appId}'),
@@ -1006,8 +1039,7 @@ class _LibraryPageState extends State<LibraryPage>
                   : _library.launch(game.appId),
             ),
           ),
-        ],
-        if (_scope == 0 && game.hasLua) ...[
+        ] else ...[
           IconButton(
             tooltip: context.l10n.editLua,
             icon: const ui.GlyphIcon(flapp.AppGlyphs.edit, size: 19),
@@ -1018,15 +1050,16 @@ class _LibraryPageState extends State<LibraryPage>
             onChanged: (enabled) => _toggleLua(game.appId, enabled),
           ),
         ],
-        ui.PopupAnchor(
-          targetBuilder: (open) => IconButton(
-            tooltip: context.l10n.manage2((game.name).toString()),
-            onPressed: open,
-            icon: const ui.GlyphIcon(flapp.AppGlyphs.more, size: 20),
+        if (!view.compact)
+          ui.PopupAnchor(
+            targetBuilder: (open) => IconButton(
+              tooltip: context.l10n.manage2(game.name),
+              onPressed: open,
+              icon: const ui.GlyphIcon(flapp.AppGlyphs.more, size: 20),
+            ),
+            popupBuilder: (_) =>
+                ui.PopupMenu(items: _menuItems(game), maxVisibleItems: 9),
           ),
-          popupBuilder: (_) =>
-              ui.PopupMenu(items: _menuItems(game), maxVisibleItems: 9),
-        ),
       ],
     );
   }
@@ -1036,53 +1069,89 @@ class _LibraryPageState extends State<LibraryPage>
     onChanged: (_) => _toggleSelection(game),
   );
 
-  Widget _card(GameEntry game) => ui.ContextMenuRegion(
-    menuBuilder: _selectionMode ? null : (_) => _menuItems(game),
-    maxVisibleItems: 9,
-    child: Stack(
+  Widget _cardCaption(GameEntry game, _LibraryView view) {
+    final caption = Text(
+      view.scope == 0
+          ? context.l10n.appIdFallback(game.appId.toString())
+          : formatGamePlaytime(context.l10n, game.playtimeMinutes),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: ui.AppTextStyle.caption1
+          .of(context)
+          .copyWith(color: context.colorScheme.onSurfaceVariant),
+    );
+    if (view.showStatus || view.showActions) return caption;
+    return Row(
+      spacing: 6,
       children: [
-        Positioned.fill(
-          child: GameCard(
-            game: game,
-            settings: widget.services.settings,
-            detailBuilder: widget.detailBuilder,
-            onFavorite: _selectionMode ? null : () => _action('favorite', game),
-            onTap: _selectionMode ? () => _toggleSelection(game) : null,
-            footer: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _scope == 0
-                      ? 'AppID ${game.appId}'
-                      : formatGamePlaytime(context.l10n, game.playtimeMinutes),
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.ellipsis,
-                  style: ui.AppTextStyle.caption1
-                      .of(context)
-                      .copyWith(color: context.colorScheme.onSurfaceVariant),
-                ),
-                Align(alignment: Alignment.centerRight, child: _actions(game)),
-              ],
-            ),
+        Flexible(child: caption),
+        ui.Tooltip(
+          message: game.luaEnabled
+              ? context.l10n.luaEnabled
+              : context.l10n.luaDisabled2,
+          child: ui.GlyphIcon(
+            game.luaEnabled
+                ? flapp.AppGlyphs.checkCircle
+                : flapp.AppGlyphs.block,
+            size: 14,
+            color: game.luaEnabled
+                ? context.colorScheme.primary
+                : context.colorScheme.onSurfaceVariant,
           ),
         ),
-        if (_selectionMode)
-          Positioned(
-            top: 6,
-            left: 6,
-            child: ui.Surface(
-              color: Theme.of(context).colorScheme.surface,
-              shape: ui.AppShape.circle,
-              child: _selectBox(game),
-            ),
-          ),
       ],
-    ),
-  );
+    );
+  }
 
-  Widget _listTile(GameEntry game, {String? tableDetail}) =>
+  Widget _card(GameEntry game, _LibraryView view, double? coverHeight) =>
       ui.ContextMenuRegion(
+        key: ValueKey(game.appId),
+        menuBuilder: _selectionMode ? null : (_) => _menuItems(game),
+        maxVisibleItems: 9,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GameCard(
+                game: game,
+                settings: widget.services.settings,
+                detailBuilder: widget.detailBuilder,
+                coverHeight: coverHeight,
+                showStatus: view.showStatus,
+                titleLines: view.titleLines,
+                onFavorite: _selectionMode
+                    ? null
+                    : () => _action('favorite', game),
+                onTap: _selectionMode ? () => _toggleSelection(game) : null,
+                footer: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _cardCaption(game, view),
+                    if (!_selectionMode && view.showActions)
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: _actions(game, view),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (_selectionMode)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: ui.Surface(
+                  color: Theme.of(context).colorScheme.surface,
+                  shape: ui.AppShape.circle,
+                  child: _selectBox(game),
+                ),
+              ),
+          ],
+        ),
+      );
+
+  Widget _listTile(GameEntry game, _LibraryView view, {String? tableDetail}) =>
+      ui.ContextMenuRegion(
+        key: ValueKey(game.appId),
         menuBuilder: _selectionMode ? null : (_) => _menuItems(game),
         maxVisibleItems: 9,
         child: ui.Card(
@@ -1090,15 +1159,17 @@ class _LibraryPageState extends State<LibraryPage>
           onPressed: () =>
               _selectionMode ? _toggleSelection(game) : _openDetails(game),
           child: ui.ListRow(
+            minHeight: view.thumbnail.height + view.spacing,
+            minVerticalPadding: view.spacing / 2,
+            horizontalTitleGap: view.spacing,
             leading: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (_selectionMode) _selectBox(game),
                 ClipPath(
                   clipper: ShapeBorderClipper(shape: ui.AppShape.sm),
-                  child: SizedBox(
-                    width: 100,
-                    height: 54,
+                  child: SizedBox.fromSize(
+                    size: view.thumbnail,
                     child: GameCoverImage(
                       game: game,
                       settings: widget.services.settings,
@@ -1109,15 +1180,15 @@ class _LibraryPageState extends State<LibraryPage>
             ),
             title: Text(
               game.name,
-              maxLines: 1,
+              maxLines: view.titleLines,
               overflow: TextOverflow.ellipsis,
             ),
             subtitle: Text(
               [
                 [
-                  'AppID ${game.appId}',
+                  context.l10n.appIdFallback(game.appId.toString()),
                   if (game.isInstalled) context.l10n.installed,
-                  if (tableDetail != null && game.hasLua)
+                  if ((tableDetail != null || !view.showActions) && game.hasLua)
                     game.luaEnabled
                         ? context.l10n.luaEnabled
                         : context.l10n.luaDisabled2,
@@ -1129,16 +1200,18 @@ class _LibraryPageState extends State<LibraryPage>
               maxLines: tableDetail == null ? null : 3,
               overflow: tableDetail == null ? null : TextOverflow.ellipsis,
             ),
-            trailing: _actions(game),
+            trailing: !_selectionMode && view.showActions
+                ? _actions(game, view)
+                : null,
           ),
         ),
       );
 
-  String _tableDetail(GameEntry game) => _scope == 0
+  String _tableDetail(GameEntry game, int scope) => scope == 0
       ? game.luaPath!
       : formatGamePlaytime(context.l10n, game.playtimeMinutes);
 
-  List<flapp.RecordColumn<GameEntry>> _tableColumns() => [
+  List<flapp.RecordColumn<GameEntry>> _tableColumns(_LibraryView view) => [
     if (_selectionMode)
       flapp.RecordColumn(
         ui.TableColumn(
@@ -1170,77 +1243,146 @@ class _LibraryPageState extends State<LibraryPage>
     flapp.RecordColumn(
       ui.TableColumn(
         'detail',
-        _scope == 0 ? context.l10n.luaFile : context.l10n.playtime,
+        view.scope == 0 ? context.l10n.luaFile : context.l10n.playtime,
         flex: 2,
       ),
-      cell: (_, game) => flapp.RecordCellText(_tableDetail(game)),
+      cell: (_, game) => flapp.RecordCellText(_tableDetail(game, view.scope)),
     ),
-    if (!_selectionMode)
+    if (!_selectionMode && view.showActions)
       flapp.RecordColumn(
         ui.TableColumn(
           'actions',
           context.l10n.manage,
-          width: 176,
+          width: view.compact ? 112 : 176,
           end: true,
           resizable: false,
         ),
         cell: (_, game) => ui.TonalButtonTheme(
           size: ui.TonalButtonSize.section,
-          child: _actions(game),
+          child: _actions(game, view),
         ),
       ),
   ];
 
-  Widget _table(List<GameEntry> games, {required double topPadding}) => Padding(
-    padding: EdgeInsets.only(top: topPadding),
-    child: flapp.RecordTableFrame<GameEntry>(
-      tableId: 'library-$_scope-$_selectionMode',
+  bool get _motionEnabled =>
+      !context.disableAnimations &&
+      appui.AppPageMotionScope.of(context) != appui.AppPageMotion.none;
+
+  Widget _groupItems(
+    List<GameEntry> games, {
+    required IndexedWidgetBuilder itemBuilder,
+    required Widget Function(IndexedWidgetBuilder, ChildIndexGetter?) builder,
+  }) {
+    if (!_motionEnabled) return builder(itemBuilder, null);
+    return flapp.ItemReflow<GameEntry>(
+      group: selectedGroup,
       items: games,
-      contentEndInset: ui.Scrollbar.gutterOf(context),
-      columnsOf: (_) => _tableColumns(),
-      builder: (context, table, items) => ui.Scrollbar(
-        controller: null,
-        child: table == null
-            ? ListView.separated(
-                key: PageStorageKey('library-$_scope-table-compact'),
-                padding: ui.Scrollbar.pageContentPadding(context, bottom: 24),
-                itemCount: items.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 12),
-                itemBuilder: (_, index) => _listTile(
-                  items[index],
-                  tableDetail: _tableDetail(items[index]),
-                ),
-              )
-            : ListView.builder(
-                key: PageStorageKey('library-$_scope-table'),
-                padding: const EdgeInsets.only(top: 4, bottom: 24),
-                itemCount: items.length,
-                itemExtent: table.rowHeight,
-                itemBuilder: (context, index) {
-                  final game = items[index];
-                  return ui.ContextMenuRegion(
-                    key: ValueKey('library-table-row-${game.appId}'),
-                    menuBuilder: _selectionMode
-                        ? null
-                        : (_) => _menuItems(game),
-                    maxVisibleItems: 9,
-                    child: Semantics(
-                      selected: _selected.contains(game.appId),
-                      child: flapp.RecordTableRow(
-                        table: table,
-                        cells: table.cellsOf(context, game),
-                        striped: index.isEven,
-                        onTap: () => _selectionMode
-                            ? _toggleSelection(game)
-                            : _openDetails(game),
-                      ),
-                    ),
-                  );
-                },
-              ),
+      idOf: (game) => game.appId,
+      itemBuilder: itemBuilder,
+      builder: builder,
+    );
+  }
+
+  Widget _list(
+    List<GameEntry> games,
+    _LibraryView view, {
+    double topPadding = 0,
+  }) {
+    final table = view.style == LibraryStyle.table;
+    final key = table ? 'table-compact' : 'list';
+    return ui.ListTextScope(
+      scale: view.size == LibrarySize.small
+          ? ui.ListTextScale.compact
+          : ui.ListTextScale.regular,
+      child: _groupItems(
+        games,
+        itemBuilder: (_, index) => _listTile(
+          games[index],
+          view,
+          tableDetail: table ? _tableDetail(games[index], view.scope) : null,
+        ),
+        builder: (buildItem, indexOf) => ListView.separated(
+          key: PageStorageKey('library-${view.scope}-$key'),
+          padding: ui.Scrollbar.pageContentPadding(
+            context,
+            top: topPadding,
+            bottom: 24,
+          ),
+          itemCount: games.length,
+          findItemIndexCallback: indexOf,
+          addRepaintBoundaries: indexOf == null,
+          addSemanticIndexes: indexOf == null,
+          separatorBuilder: (_, _) => SizedBox(height: view.spacing * .75),
+          itemBuilder: buildItem,
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _table(List<GameEntry> games, _LibraryView view, double topPadding) {
+    final gap = switch (view.layout) {
+      LibraryLayout.compact => 0.0,
+      LibraryLayout.standard => 4.0,
+      LibraryLayout.comfortable => 8.0,
+    };
+    final sizeAdjustment = switch (view.size) {
+      LibrarySize.small => -8.0,
+      LibrarySize.medium => 0.0,
+      LibrarySize.large => 12.0,
+    };
+    final rowAdjustment = sizeAdjustment + (view.showActions ? 8 : 0);
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding),
+      child: flapp.RecordTableFrame<GameEntry>(
+        tableId: 'library-${view.scope}-${view.compact}-$_selectionMode',
+        items: games,
+        contentEndInset: ui.Scrollbar.gutterOf(context),
+        columnsOf: (_) => _tableColumns(view),
+        builder: (context, table, items) => ui.Scrollbar(
+          controller: null,
+          child: table == null
+              ? _list(items, view)
+              : _groupItems(
+                  items,
+                  builder: (buildItem, indexOf) => ListView.builder(
+                    key: PageStorageKey('library-${view.scope}-table'),
+                    padding: const EdgeInsets.only(top: 4, bottom: 24),
+                    itemCount: items.length,
+                    itemExtent: table.rowHeight + rowAdjustment + gap,
+                    findChildIndexCallback: indexOf,
+                    addRepaintBoundaries: indexOf == null,
+                    addSemanticIndexes: indexOf == null,
+                    itemBuilder: buildItem,
+                  ),
+                  itemBuilder: (context, index) {
+                    final game = items[index];
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: gap),
+                      child: ui.ContextMenuRegion(
+                        key: ValueKey('library-table-row-${game.appId}'),
+                        menuBuilder: _selectionMode
+                            ? null
+                            : (_) => _menuItems(game),
+                        maxVisibleItems: 9,
+                        child: Semantics(
+                          selected: _selected.contains(game.appId),
+                          child: flapp.RecordTableRow(
+                            table: table,
+                            cells: table.cellsOf(context, game),
+                            striped: index.isEven,
+                            onTap: () => _selectionMode
+                                ? _toggleSelection(game)
+                                : _openDetails(game),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ),
+    );
+  }
 
   List<List<Widget>> _batchActionGroups(
     List<GameEntry> games,
@@ -1404,104 +1546,117 @@ class _LibraryPageState extends State<LibraryPage>
     ],
   ];
 
-  ui.Glyph _viewGlyph() => switch (_view) {
-    'list' => flapp.AppGlyphs.appsList,
-    'table' => flapp.AppGlyphs.dragHandle,
-    _ => flapp.AppGlyphs.dashboard,
-  };
-
-  List<(String, String, int)> _filterValues(List<GameEntry> games) => [
-    ('all', context.l10n.all, games.length),
-    if (_scope == 0) ...[
-      (
-        'enabled',
-        context.l10n.enabled,
-        games.where((game) => game.luaEnabled).length,
-      ),
-      (
-        'disabled',
-        context.l10n.disabled,
-        games.where((game) => !game.luaEnabled).length,
-      ),
-    ] else
-      (
-        'running',
-        context.l10n.running,
-        games.where((game) => game.isRunning).length,
-      ),
-    (
-      'favorites',
-      context.l10n.favorites,
-      games.where((game) => game.isFavorite).length,
-    ),
-  ];
-
-  List<(String, String)> _sortValues() => [
-    ('name', context.l10n.nameAscending),
-    ('name-desc', context.l10n.nameDescending),
-    ('app-id', 'AppID ↑'),
-    ('app-id-desc', 'AppID ↓'),
-    ('recent', context.l10n.recentlyPlayed),
-    ('playtime', context.l10n.playtime),
-  ];
-
-  List<ui.PopupMenuItem> _filterItems(List<GameEntry> games) => [
-    for (final filter in _filterValues(games))
-      ui.PopupMenuItem(
-        label: '${filter.$2}  ${filter.$3}',
-        checked: _filter == filter.$1,
-        onPressed: () => setState(() => _filter = filter.$1),
-      ),
-  ];
-
-  Widget _viewMenu() => ui.PopupAnchor(
-    key: const ValueKey('library-view-menu'),
-    targetBuilder: (open) => flapp.DashboardIconButton(
-      glyph: _viewGlyph(),
-      tooltip: context.l10n.view,
-      onPressed: open,
-    ),
-    popupBuilder: (_) => ui.PopupMenu(
-      items: [
-        for (final view in [
-          ('grid', context.l10n.gridView),
-          ('list', context.l10n.listView),
-          ('table', context.l10n.tableView),
-        ])
-          ui.PopupMenuItem(
-            label: view.$2,
-            checked: _view == view.$1,
-            onPressed: () => setState(() => _view = view.$1),
-          ),
-      ],
-    ),
-  );
+  List<ui.PopupMenuItem> _filterItems(List<GameEntry> games) {
+    final filter = _preferences.libraryFilter(_scope);
+    final options = _scope == 0 ? LibraryFilter.lua : LibraryFilter.steam;
+    return [
+      for (final option in options)
+        ui.PopupMenuItem(
+          label: switch (option) {
+            LibraryFilter.all => context.l10n.all,
+            LibraryFilter.enabled => context.l10n.enabled,
+            LibraryFilter.disabled => context.l10n.disabled,
+            LibraryFilter.running => context.l10n.running,
+            LibraryFilter.favorites => context.l10n.favorites,
+          },
+          detail: games.where(option.matches).length.toString(),
+          checked: filter.value == option,
+          onPressed: () => _save(filter, option),
+        ),
+    ];
+  }
 
   Widget _filterMenu(List<GameEntry> scopeGames) => ui.PopupAnchor(
     key: const ValueKey('library-filter-menu'),
     targetBuilder: (open) => flapp.DashboardIconButton(
       glyph: flapp.AppGlyphs.filter,
       tooltip: context.l10n.filter,
+      selected: _preferences.libraryFilter(_scope).value != LibraryFilter.all,
+      onPressed: open,
+    ),
+    popupBuilder: (_) => ui.PopupMenu(items: _filterItems(scopeGames)),
+  );
+
+  ui.PopupMenuItem _options<T>({
+    required ui.Glyph glyph,
+    required String label,
+    required AsyncSetting<T> setting,
+    required List<T> options,
+    required String Function(T) textOf,
+  }) => ui.PopupMenuItem(
+    glyph: glyph,
+    label: label,
+    subItems: [
+      for (final option in options)
+        ui.PopupMenuItem(
+          label: textOf(option),
+          checked: setting.value == option,
+          onPressed: () => _save(setting, option),
+        ),
+    ],
+  );
+
+  Widget _viewMenu() => ui.PopupAnchor(
+    key: const ValueKey('library-view-menu'),
+    targetBuilder: (open) => flapp.DashboardIconButton(
+      glyph: switch (_preferences.libraryStyle.value) {
+        LibraryStyle.grid => flapp.AppGlyphs.dashboard,
+        LibraryStyle.covers => flapp.AppGlyphs.photos,
+        LibraryStyle.list => flapp.AppGlyphs.appsList,
+        LibraryStyle.table => flapp.AppGlyphs.dragHandle,
+      },
+      tooltip: context.l10n.view,
       onPressed: open,
     ),
     popupBuilder: (_) => ui.PopupMenu(
       items: [
-        ui.PopupMenuItem(
-          label: context.l10n.filter,
-          glyph: flapp.AppGlyphs.filter,
-          subItems: _filterItems(scopeGames),
+        _options(
+          glyph: flapp.AppGlyphs.appsList,
+          label: context.l10n.style,
+          setting: _preferences.libraryStyle,
+          options: LibraryStyle.values,
+          textOf: (style) => switch (style) {
+            LibraryStyle.grid => context.l10n.gridView,
+            LibraryStyle.covers => context.l10n.coverView,
+            LibraryStyle.list => context.l10n.listView,
+            LibraryStyle.table => context.l10n.tableView,
+          },
         ),
-        ui.PopupMenuItem(
-          label: context.l10n.sort,
+        _options(
           glyph: flapp.AppGlyphs.sort,
-          subItems: [
-            for (final sort in _sortValues())
-              ui.PopupMenuItem(
-                label: sort.$2,
-                checked: _sort == sort.$1,
-                onPressed: () => setState(() => _sort = sort.$1),
-              ),
-          ],
+          label: context.l10n.sort,
+          setting: _preferences.librarySort,
+          options: LibrarySort.values,
+          textOf: (sort) => switch (sort) {
+            LibrarySort.name => context.l10n.nameAscending,
+            LibrarySort.nameDescending => context.l10n.nameDescending,
+            LibrarySort.appId => context.l10n.appidAscending,
+            LibrarySort.appIdDescending => context.l10n.appidDescending,
+            LibrarySort.recent => context.l10n.recentlyPlayed,
+            LibrarySort.playtime => context.l10n.playtime,
+          },
+        ),
+        _options(
+          glyph: flapp.AppGlyphs.dashboard,
+          label: context.l10n.layout,
+          setting: _preferences.libraryLayout,
+          options: LibraryLayout.values,
+          textOf: (layout) => switch (layout) {
+            LibraryLayout.compact => context.l10n.compact,
+            LibraryLayout.standard => context.l10n.standard,
+            LibraryLayout.comfortable => context.l10n.comfortable,
+          },
+        ),
+        _options(
+          glyph: flapp.AppGlyphs.textSize,
+          label: context.l10n.libraryItemSize,
+          setting: _preferences.librarySize,
+          options: LibrarySize.values,
+          textOf: (size) => switch (size) {
+            LibrarySize.small => context.l10n.small,
+            LibrarySize.medium => context.l10n.medium,
+            LibrarySize.large => context.l10n.large,
+          },
         ),
       ],
     ),
@@ -1606,59 +1761,122 @@ class _LibraryPageState extends State<LibraryPage>
     );
   }
 
-  Widget _content(List<GameEntry> games, {required double topPadding}) =>
-      switch (_view) {
-        'table' => _table(games, topPadding: topPadding),
-        'list' => ListView.separated(
-          key: PageStorageKey('library-$_scope-list'),
-          padding: ui.Scrollbar.pageContentPadding(
+  Widget _grid(List<GameEntry> games, _LibraryView view, double topPadding) =>
+      ui.WidthBuilder(
+        builder: (context, width) {
+          final padding = ui.Scrollbar.pageContentPadding(
             context,
             top: topPadding,
             bottom: 24,
-          ),
-          itemCount: games.length,
-          separatorBuilder: (_, _) => const SizedBox(height: 12),
-          itemBuilder: (_, index) => _listTile(games[index]),
-        ),
-        _ => ui.WidthBuilder(
-          builder: (context, width) {
-            final padding = ui.Scrollbar.pageContentPadding(
-              context,
-              top: topPadding,
-              bottom: 24,
-            );
-            final measure = ui.MeasureScope.of(context);
-            final captionHeight = measure.textHeight(ui.AppTextStyle.caption1);
-            final minCardWidth = 360 * math.max(1, captionHeight / 16);
-            final columns = math.max(
-              1,
-              ((width - padding.horizontal + 16) / (minCardWidth + 16)).floor(),
-            );
-            final height = math.max(
-              160.0,
-              20 +
-                  math.max(40, measure.cardHeaderHeight) +
-                  6 +
-                  24 +
-                  4 +
-                  captionHeight +
-                  kMinInteractiveDimension,
-            );
-            return GridView.builder(
-              key: PageStorageKey('library-$_scope-grid'),
+          );
+          final measure = ui.MeasureScope.of(context);
+          final covers = view.style == LibraryStyle.covers;
+          final minWidth = switch (view.layout) {
+            LibraryLayout.compact => covers ? 208.0 : 264.0,
+            LibraryLayout.standard => covers ? 260.0 : 360.0,
+            LibraryLayout.comfortable => covers ? 320.0 : 440.0,
+          };
+          final scale = math.max(
+            1.0,
+            measure.textHeight(ui.AppTextStyle.caption1) /
+                ui.AppTextStyle.caption1.leading,
+          );
+          final available =
+              width - padding.horizontal - ui.Scrollbar.gutterOf(context);
+          final stride = minWidth * scale + view.spacing;
+          final columns = math.max(
+            1,
+            ((available + view.spacing) / stride).floor(),
+          );
+          final tileWidth = (available + view.spacing) / columns - view.spacing;
+          final coverHeight = covers
+              ? tileWidth *
+                    switch (view.size) {
+                      LibrarySize.small => .4,
+                      LibrarySize.medium => .46,
+                      LibrarySize.large => .56,
+                    }
+              : null;
+          final height = GameCard.libraryHeight(
+            measure,
+            showActions: view.showActions,
+            showStatus: view.showStatus,
+            titleLines: view.titleLines,
+            coverHeight: coverHeight,
+          );
+          return _groupItems(
+            games,
+            itemBuilder: (_, index) => _card(games[index], view, coverHeight),
+            builder: (buildItem, indexOf) => GridView.builder(
+              key: PageStorageKey('library-${view.scope}-${view.style.name}'),
               padding: padding,
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: columns,
                 mainAxisExtent: height,
-                crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
+                crossAxisSpacing: view.spacing,
+                mainAxisSpacing: view.spacing,
               ),
               itemCount: games.length,
-              itemBuilder: (_, index) => _card(games[index]),
-            );
-          },
+              findChildIndexCallback: indexOf,
+              addRepaintBoundaries: indexOf == null,
+              addSemanticIndexes: indexOf == null,
+              itemBuilder: buildItem,
+            ),
+          );
+        },
+      );
+
+  Widget _content(List<GameEntry> games, {required double topPadding}) {
+    final view = (
+      scope: _scope,
+      style: _preferences.libraryStyle.value,
+      layout: _preferences.libraryLayout.value,
+      size: _preferences.librarySize.value,
+    );
+    final content = switch (view.style) {
+      LibraryStyle.table => _table(games, view, topPadding),
+      LibraryStyle.list => _list(games, view, topPadding: topPadding),
+      LibraryStyle.grid ||
+      LibraryStyle.covers => _grid(games, view, topPadding),
+    };
+    if (!_motionEnabled) return content;
+    final motion = appui.AppPageMotionScope.of(context);
+    return ui.PageTransitionSwitcher(
+      duration: ui.fadeTabDuration,
+      layoutBuilder: _transitionLayout,
+      transitionBuilder: (child, animation, secondary) =>
+          motion == appui.AppPageMotion.slide
+          ? flapp.SharedXContentTransition(
+              animation: animation,
+              secondaryAnimation: secondary,
+              child: child,
+            )
+          : ui.FadeThroughTransition(
+              animation: animation,
+              secondaryAnimation: secondary,
+              child: child,
+            ),
+      child: KeyedSubtree(key: ValueKey(view), child: content),
+    );
+  }
+
+  static Widget _transitionLayout(List<Widget> entries) => Stack(
+    fit: StackFit.expand,
+    children: [
+      for (final entry in entries)
+        IgnorePointer(
+          key: entry.key,
+          ignoring: entry != entries.last,
+          child: ExcludeFocus(
+            excluding: entry != entries.last,
+            child: ExcludeSemantics(
+              excluding: entry != entries.last,
+              child: entry,
+            ),
+          ),
         ),
-      };
+    ],
+  );
 
   Rect? _warningBounds() {
     final box = _contentKey.currentContext?.findRenderObject() as RenderBox?;
@@ -1763,6 +1981,13 @@ class _LibraryPageState extends State<LibraryPage>
       _library,
       _library.luaChanges,
       groupSettings,
+      _preferences.libraryTab,
+      _preferences.libraryFilter(0),
+      _preferences.libraryFilter(1),
+      _preferences.libraryStyle,
+      _preferences.librarySort,
+      _preferences.libraryLayout,
+      _preferences.librarySize,
     ]),
     builder: (context, _) {
       final library = _library;
@@ -1780,8 +2005,21 @@ class _LibraryPageState extends State<LibraryPage>
                 )
                 .toList()
           : scopeGames;
-      final games = _filtered(grouped);
-      final filtering = _search.text.trim().isNotEmpty || _filter != 'all';
+      final filter = _preferences.libraryFilter(_scope).value;
+      final games = _filtered(grouped, filter);
+      final filtering =
+          _search.text.trim().isNotEmpty || filter != LibraryFilter.all;
+      final searchStatus = ui.NullStatus(
+        label: context.l10n.noSearchResults,
+        illustration: flapp.AppIllustration.search,
+      );
+      final emptyGroup = games.isEmpty && groupSelected;
+      final groupStatus = filtering
+          ? searchStatus
+          : ui.NullStatus(
+              label: context.l10n.emptyGroup,
+              illustration: flapp.AppIllustration.data,
+            );
       final selectedCount = games
           .where((game) => _selected.contains(game.appId))
           .length;
@@ -1839,21 +2077,16 @@ class _LibraryPageState extends State<LibraryPage>
                 child: ui.NullStatusSwitcher(
                   isLoading:
                       library.isScanning && scopeGames.isEmpty && !filtering,
-                  isEmpty: games.isEmpty,
+                  isEmpty: games.isEmpty && !groupSelected,
                   isSearching: filtering,
-                  nullStatus: groupSelected
-                      ? ui.NullStatus(
-                          label: context.l10n.emptyGroup,
-                          illustration: flapp.AppIllustration.data,
-                        )
-                      : _emptyStatus(library),
-                  searchStatus: ui.NullStatus(
-                    label: context.l10n.noSearchResults,
-                    illustration: flapp.AppIllustration.search,
-                  ),
-                  child: games.isEmpty
-                      ? const SizedBox.expand()
-                      : Builder(
+                  nullStatus: _emptyStatus(library),
+                  searchStatus: searchStatus,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Keep the viewport mounted while its last items exit.
+                      if (games.isNotEmpty || (emptyGroup && _motionEnabled))
+                        Builder(
                           builder: (context) => _content(
                             games,
                             topPadding: header == null
@@ -1861,6 +2094,12 @@ class _LibraryPageState extends State<LibraryPage>
                                 : context.contentTopPadding,
                           ),
                         ),
+                      if (emptyGroup)
+                        _motionEnabled
+                            ? ui.FadeScaleEnterBox(child: groupStatus)
+                            : groupStatus,
+                    ],
+                  ),
                 ),
               ),
               if (_dragging)

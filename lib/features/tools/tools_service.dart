@@ -8,10 +8,8 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_paths.dart';
-import '../../core/download_manager.dart';
 import '../../core/game_entry.dart';
 import '../../core/settings_store.dart';
-import '../../core/task_center.dart';
 import '../kernel/kernel_install_paths.dart';
 import '../library/kv1.dart';
 import '../library/library_service.dart';
@@ -46,7 +44,6 @@ class ToolsService {
   final LibraryService library;
   final http.Client _client;
   final bool _ownsClient;
-  late final DownloadManager _downloads = DownloadManager(_client);
   final LuaVdfConverter converter = LuaVdfConverter();
 
   static final _pin = RegExp(
@@ -267,78 +264,6 @@ class ToolsService {
       if (RegExp(r'^[1-9]\d*$').hasMatch(gid)) result[id] = gid;
     }
     return result;
-  }
-
-  Future<File> downloadCover(
-    int appId, {
-    String kind = 'header',
-    TaskContext? task,
-  }) async {
-    if (appId <= 0 ||
-        !{'header', 'library_600x900', 'library_hero', 'logo'}.contains(kind)) {
-      throw const FormatException('Invalid cover request');
-    }
-    final extension = kind == 'logo' ? 'png' : 'jpg';
-    final original = Uri.https(
-      'shared.akamai.steamstatic.com',
-      '/store_item_assets/steam/apps/$appId/$kind.$extension',
-    );
-    task?.checkCancelled();
-    var urls = [original.toString()];
-    if (kind == 'header') {
-      try {
-        urls = await NetworkPreferences(
-          settings,
-          client: _client,
-        ).coverUrls(appId, fallback: original.toString());
-      } on Exception {
-        // The requested source may be offline; preserve the original download.
-      }
-    }
-    List<int>? content;
-    Object? failure;
-    for (final url in urls) {
-      task?.checkCancelled();
-      try {
-        final candidate = await _downloads.bytes(
-          Uri.parse(url),
-          task: task,
-          maxBytes: 20 * 1024 * 1024,
-          label: 'Downloading cover',
-        );
-        if (!NetworkPreferences.isImage(candidate)) {
-          throw const FormatException('Invalid image response');
-        }
-        content = candidate;
-        break;
-      } on Exception catch (error) {
-        failure = error;
-      }
-    }
-    if (content == null) throw failure!;
-    final bytes = content;
-    final png = bytes.length > 8 && bytes[0] == 0x89 && bytes[1] == 0x50;
-    final webp = bytes.length >= 12 && bytes[0] == 0x52 && bytes[1] == 0x49;
-    if (!NetworkPreferences.isImage(bytes) || bytes.length > 20 * 1024 * 1024) {
-      throw const FormatException('Invalid image response');
-    }
-    task?.checkCancelled();
-    final directory = paths.directory('cache/covers');
-    await directory.create(recursive: true);
-    final file = File(
-      p.join(
-        directory.path,
-        '${appId}_$kind.${png
-            ? 'png'
-            : webp
-            ? 'webp'
-            : 'jpg'}',
-      ),
-    );
-    await file.writeAsBytes(bytes, flush: true);
-    task?.reportProgress(file.path, 1);
-    task?.setOutputPath(file.path);
-    return file;
   }
 
   Future<List<DiagnosticItem>> diagnose() async {

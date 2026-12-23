@@ -153,7 +153,7 @@ abstract class AppLocalizations {
   /// No description provided for @shortcutIconDescription.
   ///
   /// In en, this message translates to:
-  /// **'Scan shortcuts and restore missing game icons'**
+  /// **'Restore missing game shortcut icons'**
   String get shortcutIconDescription;
 
   /// No description provided for @shortcutIconChooseFolder.
@@ -225,7 +225,7 @@ abstract class AppLocalizations {
   /// No description provided for @customStatusDescription.
   ///
   /// In en, this message translates to:
-  /// **'Show a custom game status in the Steam friends list'**
+  /// **'Customize your game status in the Steam friends list'**
   String get customStatusDescription;
 
   /// No description provided for @customStatusConnect.
@@ -1026,53 +1026,23 @@ abstract class AppLocalizations {
   /// **'This installation plan has no writable configs.user.ini.'**
   String get v38NoUserConfiguration;
 
-  /// No description provided for @cloudCleanupScanHint.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan Lua games for files spread from the shared AppID 760 cloud. Review suspect files before cleaning; a verified backup is kept for restoration.'**
-  String get cloudCleanupScanHint;
-
-  /// No description provided for @cloudCleanupScanSummary.
-  ///
-  /// In en, this message translates to:
-  /// **'Scanned {games} games; {count} suspect files in {affected} games'**
-  String cloudCleanupScanSummary(int games, int affected, int count);
-
-  /// No description provided for @cloudCleanupGameFiles.
+  /// No description provided for @cloudGameFiles.
   ///
   /// In en, this message translates to:
   /// **'{count} files · {size}'**
-  String cloudCleanupGameFiles(int count, String size);
+  String cloudGameFiles(int count, String size);
 
-  /// No description provided for @cloudCleanupSuspectFiles.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} suspect files · {size}'**
-  String cloudCleanupSuspectFiles(int count, String size);
-
-  /// No description provided for @cloudCleanupCleanAll.
-  ///
-  /// In en, this message translates to:
-  /// **'Clean all suspect files'**
-  String get cloudCleanupCleanAll;
-
-  /// No description provided for @cloudCleanupViewFiles.
+  /// No description provided for @cloudViewFiles.
   ///
   /// In en, this message translates to:
   /// **'View files'**
-  String get cloudCleanupViewFiles;
+  String get cloudViewFiles;
 
-  /// No description provided for @cloudCleanupCollapse.
+  /// No description provided for @cloudCollapse.
   ///
   /// In en, this message translates to:
   /// **'Collapse'**
-  String get cloudCleanupCollapse;
-
-  /// No description provided for @cloudCleanupSkippedPaths.
-  ///
-  /// In en, this message translates to:
-  /// **'Linked paths and unreadable or invalid caches were skipped. Their save files were left unchanged.'**
-  String get cloudCleanupSkippedPaths;
+  String get cloudCollapse;
 
   /// No description provided for @cloudCacheReset.
   ///
@@ -1492,12 +1462,6 @@ abstract class AppLocalizations {
   /// **'Get Lua / manifests'**
   String get keySubscriptionsOfflineLua;
 
-  /// No description provided for @gameToolsAndVersionManagement.
-  ///
-  /// In en, this message translates to:
-  /// **'Game tools and version management'**
-  String get gameToolsAndVersionManagement;
-
   /// No description provided for @installOrRestorePatches.
   ///
   /// In en, this message translates to:
@@ -1677,18 +1641,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'View save locations and backups'**
   String get backUpSyncAndRestoreProgress;
-
-  /// No description provided for @gameManagement.
-  ///
-  /// In en, this message translates to:
-  /// **'Game management'**
-  String get gameManagement;
-
-  /// No description provided for @trainersMultiplayerAndMore.
-  ///
-  /// In en, this message translates to:
-  /// **'Trainers, multiplayer and more'**
-  String get trainersMultiplayerAndMore;
 
   /// No description provided for @luaRecord.
   ///
@@ -2164,11 +2116,23 @@ abstract class AppLocalizations {
   /// **'View'**
   String get view;
 
+  /// No description provided for @style.
+  ///
+  /// In en, this message translates to:
+  /// **'Style'**
+  String get style;
+
   /// No description provided for @gridView.
   ///
   /// In en, this message translates to:
   /// **'Grid view'**
   String get gridView;
+
+  /// No description provided for @coverView.
+  ///
+  /// In en, this message translates to:
+  /// **'Cover view'**
+  String get coverView;
 
   /// No description provided for @listView.
   ///
@@ -2181,6 +2145,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Table view'**
   String get tableView;
+
+  /// No description provided for @libraryItemSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get libraryItemSize;
+
+  /// No description provided for @small.
+  ///
+  /// In en, this message translates to:
+  /// **'Small'**
+  String get small;
+
+  /// No description provided for @medium.
+  ///
+  /// In en, this message translates to:
+  /// **'Medium'**
+  String get medium;
+
+  /// No description provided for @large.
+  ///
+  /// In en, this message translates to:
+  /// **'Large'**
+  String get large;
 
   /// No description provided for @sort.
   ///
@@ -4167,7 +4155,7 @@ abstract class AppLocalizations {
   /// No description provided for @authorizationTicketDescription.
   ///
   /// In en, this message translates to:
-  /// **'Import and verify FlSteamLua TXT or CW authorization files while preserving the existing identity by default.'**
+  /// **'Import and verify TXT or CW ticket files'**
   String get authorizationTicketDescription;
 
   /// No description provided for @matchingLua.
@@ -4753,7 +4741,7 @@ abstract class AppLocalizations {
   /// No description provided for @luaExtractionDescription.
   ///
   /// In en, this message translates to:
-  /// **'Extract Lua and optional manifests for one or more games using an independently selected Steam account. Tasks show progress; extraction history manages the files. The account must own the games.'**
+  /// **'Extract game Lua files and manifests'**
   String get luaExtractionDescription;
 
   /// No description provided for @luaExtractionBatchHint.
@@ -4967,7 +4955,7 @@ abstract class AppLocalizations {
   /// No description provided for @denuvoExtractionValidityNotice.
   ///
   /// In en, this message translates to:
-  /// **'Each CW export starts a new 30-minute file validity window. Exporting again does not fetch new Steam credentials.'**
+  /// **'Obtaining ETicket starts a 30-minute validity window immediately. Exporting again does not fetch new Steam credentials or reset the timer.'**
   String get denuvoExtractionValidityNotice;
 
   /// No description provided for @denuvoExtractionQueued.
@@ -5012,24 +5000,6 @@ abstract class AppLocalizations {
   /// **'Delete {count} ticket extraction records and their saved files?'**
   String denuvoExtractionDeleteConfirmation(int count);
 
-  /// No description provided for @denuvoCwNotExported.
-  ///
-  /// In en, this message translates to:
-  /// **'CW file has not been exported'**
-  String get denuvoCwNotExported;
-
-  /// No description provided for @denuvoCwRemaining.
-  ///
-  /// In en, this message translates to:
-  /// **'CW expires in {time}'**
-  String denuvoCwRemaining(String time);
-
-  /// No description provided for @denuvoCwRemainingLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'CW time remaining'**
-  String get denuvoCwRemainingLabel;
-
   /// No description provided for @denuvoShareTxt.
   ///
   /// In en, this message translates to:
@@ -5057,7 +5027,7 @@ abstract class AppLocalizations {
   /// No description provided for @denuvoDeleteExpiredRecords.
   ///
   /// In en, this message translates to:
-  /// **'Delete records with expired CW files'**
+  /// **'Delete records with expired ETickets'**
   String get denuvoDeleteExpiredRecords;
 
   /// No description provided for @denuvoTicketExtraction.
@@ -5071,6 +5041,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Extract AppTicket and ETicket from the signed-in local Steam user. The account must own the game.'**
   String get denuvoTicketExtractionDescription;
+
+  /// No description provided for @denuvoTicketExtractionSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Extract game authorization tickets from Steam'**
+  String get denuvoTicketExtractionSummary;
 
   /// No description provided for @steamLoginRequired.
   ///
@@ -5582,12 +5558,6 @@ abstract class AppLocalizations {
   /// **'Authorization'**
   String get authorizationTickets;
 
-  /// No description provided for @authorization.
-  ///
-  /// In en, this message translates to:
-  /// **'Authorization'**
-  String get authorization;
-
   /// No description provided for @authorizationInformation.
   ///
   /// In en, this message translates to:
@@ -5681,13 +5651,13 @@ abstract class AppLocalizations {
   /// No description provided for @denuvoAuthorizationDescription.
   ///
   /// In en, this message translates to:
-  /// **'Extract, import and manage AppTicket, ETicket and usage records in TXT or CW authorization files. Changing authorization identity requires an explicit selection.'**
+  /// **'Extract, import and manage AppTicket, ETicket and usage records in TXT or CW ticket files. Changing authorization identity requires an explicit selection.'**
   String get denuvoAuthorizationDescription;
 
   /// No description provided for @importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW.
   ///
   /// In en, this message translates to:
-  /// **'Imported TXT or CW authorization files are checked for AppID, identity and payload lengths. Applying a ticket automatically creates an encrypted backup of the credentials being replaced; the Steam registry changes only on apply.'**
+  /// **'Imported TXT or CW ticket files are checked for AppID, identity and payload lengths. Applying a ticket automatically creates an encrypted backup of the credentials being replaced; the Steam registry changes only on apply.'**
   String
   get importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW;
 
@@ -5712,7 +5682,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketFileTypeUnsupported.
   ///
   /// In en, this message translates to:
-  /// **'Only TXT or CW authorization files are supported.'**
+  /// **'Only TXT or CW ticket files are supported.'**
   String get ticketFileTypeUnsupported;
 
   /// No description provided for @applyToSteam.
@@ -7008,30 +6978,6 @@ abstract class AppLocalizations {
   /// **'Pin game version'**
   String get pinGameVersion;
 
-  /// No description provided for @pinCurrentlyInstalledManifests.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin currently installed manifests'**
-  String get pinCurrentlyInstalledManifests;
-
-  /// No description provided for @pinLatestPublicManifests.
-  ///
-  /// In en, this message translates to:
-  /// **'Pin latest public manifests'**
-  String get pinLatestPublicManifests;
-
-  /// No description provided for @unpinKeepCommentedRecords.
-  ///
-  /// In en, this message translates to:
-  /// **'Unpin (keep commented records)'**
-  String get unpinKeepCommentedRecords;
-
-  /// No description provided for @updateManifestPins2.
-  ///
-  /// In en, this message translates to:
-  /// **'Update manifest pins'**
-  String get updateManifestPins2;
-
   /// No description provided for @addDlcAppids.
   ///
   /// In en, this message translates to:
@@ -7099,18 +7045,6 @@ abstract class AppLocalizations {
   /// **'Tools'**
   String get tools;
 
-  /// No description provided for @openToolsAsNeededOrStartFromAGameSDetailPage.
-  ///
-  /// In en, this message translates to:
-  /// **'Open tools as needed, or start from a game’s detail page.'**
-  String get openToolsAsNeededOrStartFromAGameSDetailPage;
-
-  /// No description provided for @filesAndManifests.
-  ///
-  /// In en, this message translates to:
-  /// **'Files and manifests'**
-  String get filesAndManifests;
-
   /// No description provided for @convertLuaVdfAndAcfFilesToASeparateOutputFolder.
   ///
   /// In en, this message translates to:
@@ -7138,20 +7072,8 @@ abstract class AppLocalizations {
   /// No description provided for @fetchMissingManifestsRequestedBySteam.
   ///
   /// In en, this message translates to:
-  /// **'Fetch missing manifests requested by Steam'**
+  /// **'Fetch missing manifests for Steam downloads'**
   String get fetchMissingManifestsRequestedBySteam;
-
-  /// No description provided for @manifestVersionPins.
-  ///
-  /// In en, this message translates to:
-  /// **'Manifest version pins'**
-  String get manifestVersionPins;
-
-  /// No description provided for @installedManifestsLatestPublicManifestsOrUnpin.
-  ///
-  /// In en, this message translates to:
-  /// **'Installed manifests, latest public manifests or unpin'**
-  String get installedManifestsLatestPublicManifestsOrUnpin;
 
   /// No description provided for @appendDlcEntriesWithoutDuplicatingExistingRecords.
   ///
@@ -7159,28 +7081,22 @@ abstract class AppLocalizations {
   /// **'Append DLC entries without duplicating existing records'**
   String get appendDlcEntriesWithoutDuplicatingExistingRecords;
 
-  /// No description provided for @downloadCover.
-  ///
-  /// In en, this message translates to:
-  /// **'Download cover'**
-  String get downloadCover;
-
-  /// No description provided for @saveToTheApplicationCoverCache.
-  ///
-  /// In en, this message translates to:
-  /// **'Save to the application cover cache'**
-  String get saveToTheApplicationCoverCache;
-
   /// No description provided for @gameTools.
   ///
   /// In en, this message translates to:
   /// **'Game tools'**
   String get gameTools;
 
+  /// No description provided for @gamePatchesToolDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Get and manage online and offline patches'**
+  String get gamePatchesToolDescription;
+
   /// No description provided for @searchDownloadAndBindTrainers.
   ///
   /// In en, this message translates to:
-  /// **'Search, download and bind trainers'**
+  /// **'Find, download and bind game trainers'**
   String get searchDownloadAndBindTrainers;
 
   /// No description provided for @findOnlineFixesAndDownloadFiles.
@@ -10213,60 +10129,6 @@ abstract class AppLocalizations {
   /// **'Activity log'**
   String get activityLog;
 
-  /// No description provided for @depotEntryCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} depot entries'**
-  String depotEntryCount(String count);
-
-  /// No description provided for @pinInstalledDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Use the manifest IDs already recorded by the installed Steam app.'**
-  String get pinInstalledDescription;
-
-  /// No description provided for @latestPublicDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Read the latest public manifest IDs from SteamCMD metadata.'**
-  String get latestPublicDescription;
-
-  /// No description provided for @unpinDescription.
-  ///
-  /// In en, this message translates to:
-  /// **'Comment out manifest pins while retaining them for later recovery.'**
-  String get unpinDescription;
-
-  /// No description provided for @depotEntries.
-  ///
-  /// In en, this message translates to:
-  /// **'Depot entries'**
-  String get depotEntries;
-
-  /// No description provided for @pinned.
-  ///
-  /// In en, this message translates to:
-  /// **'Pinned'**
-  String get pinned;
-
-  /// No description provided for @notPinned.
-  ///
-  /// In en, this message translates to:
-  /// **'Not pinned'**
-  String get notPinned;
-
-  /// No description provided for @noDepotEntries.
-  ///
-  /// In en, this message translates to:
-  /// **'No depot entries were found in this Lua file.'**
-  String get noDepotEntries;
-
-  /// No description provided for @manifestPinFooter.
-  ///
-  /// In en, this message translates to:
-  /// **'Changes are written to the game\'s Lua file after creating a backup.'**
-  String get manifestPinFooter;
-
   /// No description provided for @enterValidDlcAppIds.
   ///
   /// In en, this message translates to:
@@ -10543,12 +10405,6 @@ abstract class AppLocalizations {
   /// **'Conversion results'**
   String get conversionResults;
 
-  /// No description provided for @noMatchingManifestsFound.
-  ///
-  /// In en, this message translates to:
-  /// **'No matching manifests were found.'**
-  String get noMatchingManifestsFound;
-
   /// No description provided for @versionLabel.
   ///
   /// In en, this message translates to:
@@ -10591,12 +10447,6 @@ abstract class AppLocalizations {
   /// **'Actions'**
   String get actionsLabel;
 
-  /// No description provided for @selectAGameToShowGameTools.
-  ///
-  /// In en, this message translates to:
-  /// **'Select a game to show its specific tools.'**
-  String get selectAGameToShowGameTools;
-
   /// No description provided for @lanTransfer.
   ///
   /// In en, this message translates to:
@@ -10606,7 +10456,7 @@ abstract class AppLocalizations {
   /// No description provided for @lanTransferDescription.
   ///
   /// In en, this message translates to:
-  /// **'Send an installed game, its Lua and the related manifests directly to another FlSteamLua PC on this network.'**
+  /// **'Transfer games and related files over LAN'**
   String get lanTransferDescription;
 
   /// No description provided for @allowLanTransfers.
@@ -11536,7 +11386,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketCwMetadata.
   ///
   /// In en, this message translates to:
-  /// **'CW authorization'**
+  /// **'CW format'**
   String get ticketCwMetadata;
 
   /// No description provided for @ticketSourceFormat.
@@ -11554,49 +11404,61 @@ abstract class AppLocalizations {
   /// No description provided for @ticketValidity.
   ///
   /// In en, this message translates to:
-  /// **'Authorization window'**
+  /// **'ETicket validity'**
   String get ticketValidity;
 
-  /// No description provided for @ticketCwTimeRange.
+  /// No description provided for @ticketTimeRange.
   ///
   /// In en, this message translates to:
-  /// **'Created {created} · expires {expires}'**
-  String ticketCwTimeRange(String created, String expires);
+  /// **'Valid from {created} · expires {expires}'**
+  String ticketTimeRange(String created, String expires);
 
-  /// No description provided for @ticketCwExpiredLabel.
+  /// No description provided for @ticketRemaining.
   ///
   /// In en, this message translates to:
-  /// **'CW authorization expired'**
-  String get ticketCwExpiredLabel;
+  /// **'ETicket expires in {time}'**
+  String ticketRemaining(String time);
 
-  /// No description provided for @ticketCwExpired.
+  /// No description provided for @ticketRemainingLabel.
   ///
   /// In en, this message translates to:
-  /// **'This CW authorization expired on {expires}. The tickets can still be imported, but only starting the game can confirm whether authorization succeeds.'**
-  String ticketCwExpired(String expires);
+  /// **'ETicket time remaining'**
+  String get ticketRemainingLabel;
+
+  /// No description provided for @ticketExpiredLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'ETicket expired'**
+  String get ticketExpiredLabel;
+
+  /// No description provided for @ticketExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This ETicket expired on {expires}. The tickets can still be imported, but only starting the game can confirm whether authorization succeeds.'**
+  String ticketExpired(String expires);
 
   /// No description provided for @ticketCwDecryptFailed.
   ///
   /// In en, this message translates to:
-  /// **'The CW authorization file could not be decrypted. It may be damaged or use an incompatible encryption format.'**
+  /// **'The CW file could not be decrypted. It may be damaged or use an incompatible encryption format.'**
   String get ticketCwDecryptFailed;
 
   /// No description provided for @ticketCwUnsupportedVersion.
   ///
   /// In en, this message translates to:
-  /// **'This CW authorization file version is not supported.'**
+  /// **'This CW file version is not supported.'**
   String get ticketCwUnsupportedVersion;
 
   /// No description provided for @ticketCwInvalidFile.
   ///
   /// In en, this message translates to:
-  /// **'The CW authorization file is invalid or its AppID, SteamID and ticket data could not be verified.'**
+  /// **'The CW file is invalid or its AppID, SteamID and ticket data could not be verified.'**
   String get ticketCwInvalidFile;
 
   /// No description provided for @exportCwTicket.
   ///
   /// In en, this message translates to:
-  /// **'Export as CW authorization'**
+  /// **'Export as CW file'**
   String get exportCwTicket;
 
   /// No description provided for @ticketExportFormat.
@@ -11620,7 +11482,7 @@ abstract class AppLocalizations {
   /// No description provided for @ticketExtractionFormatDescription.
   ///
   /// In en, this message translates to:
-  /// **'TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Each CW export starts a new 30-minute validity window.'**
+  /// **'TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Obtaining ETicket starts a 30-minute validity window immediately.'**
   String get ticketExtractionFormatDescription;
 
   /// No description provided for @ticketIdentityNotSet.
@@ -12646,7 +12508,7 @@ abstract class AppLocalizations {
   /// No description provided for @steamVersionDescription.
   ///
   /// In en, this message translates to:
-  /// **'Browse, verify, install and restore Steam client versions'**
+  /// **'Download, install and restore Steam client versions'**
   String get steamVersionDescription;
 
   /// No description provided for @steamVersionBusy.
@@ -13433,137 +13295,11 @@ abstract class AppLocalizations {
   /// **'Replace the installed plugin?'**
   String get cloudPluginReplace;
 
-  /// No description provided for @cloudCleanupTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'SteamTools save contamination repair'**
-  String get cloudCleanupTitle;
-
-  /// No description provided for @cloudCleanupRefresh.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan for contamination'**
-  String get cloudCleanupRefresh;
-
-  /// No description provided for @cloudCleanupCleanSelected.
-  ///
-  /// In en, this message translates to:
-  /// **'Clean selected suspect files'**
-  String get cloudCleanupCleanSelected;
-
-  /// No description provided for @cloudCleanupExecuteCleanup.
-  ///
-  /// In en, this message translates to:
-  /// **'Back up and clean'**
-  String get cloudCleanupExecuteCleanup;
-
-  /// No description provided for @cloudCleanupRestoreBackup.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore backup'**
-  String get cloudCleanupRestoreBackup;
-
-  /// No description provided for @cloudCleanupNoFindings.
-  ///
-  /// In en, this message translates to:
-  /// **'No cleanup candidates were found.'**
-  String get cloudCleanupNoFindings;
-
-  /// No description provided for @cloudCleanupSelectedCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{count} selected'**
-  String cloudCleanupSelectedCount(int count);
-
-  /// No description provided for @cloudCleanupBackupAt.
-  ///
-  /// In en, this message translates to:
-  /// **'Verified backup: {path}'**
-  String cloudCleanupBackupAt(String path);
-
-  /// No description provided for @cloudCleanupGhost.
-  ///
-  /// In en, this message translates to:
-  /// **'Ghost remotecache entry'**
-  String get cloudCleanupGhost;
-
-  /// No description provided for @cloudCleanupForeignAppId.
-  ///
-  /// In en, this message translates to:
-  /// **'Foreign AppID directory'**
-  String get cloudCleanupForeignAppId;
-
-  /// No description provided for @cloudCleanupMangledPath.
-  ///
-  /// In en, this message translates to:
-  /// **'Mangled AppID filename'**
-  String get cloudCleanupMangledPath;
-
-  /// No description provided for @cloudCleanupCrossAppName.
-  ///
-  /// In en, this message translates to:
-  /// **'Cross-app filename'**
-  String get cloudCleanupCrossAppName;
-
-  /// No description provided for @cloudCleanupOrphanUnknown.
-  ///
-  /// In en, this message translates to:
-  /// **'Untracked file; review only'**
-  String get cloudCleanupOrphanUnknown;
-
-  /// No description provided for @cloudCleanupTrackedSave.
-  ///
-  /// In en, this message translates to:
-  /// **'Tracked save'**
-  String get cloudCleanupTrackedSave;
-
-  /// No description provided for @cloudCleanupReviewOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Review only'**
-  String get cloudCleanupReviewOnly;
-
-  /// No description provided for @cloudCleanupBackupVerified.
-  ///
-  /// In en, this message translates to:
-  /// **'Backup verified'**
-  String get cloudCleanupBackupVerified;
-
-  /// No description provided for @cloudCleanupAccountLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Account {account}'**
-  String cloudCleanupAccountLabel(String account);
-
-  /// No description provided for @cloudCleanupGameLabel.
+  /// No description provided for @cloudGameLabel.
   ///
   /// In en, this message translates to:
   /// **'App {appId}'**
-  String cloudCleanupGameLabel(int appId);
-
-  /// No description provided for @cloudCleanupConfirmCleanup.
-  ///
-  /// In en, this message translates to:
-  /// **'Clean these suspect files?'**
-  String get cloudCleanupConfirmCleanup;
-
-  /// No description provided for @cloudCleanupConfirmCleanupMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'A verified backup will be created before any selected files are changed. Steam must remain closed.'**
-  String get cloudCleanupConfirmCleanupMessage;
-
-  /// No description provided for @cloudCleanupConfirmRestore.
-  ///
-  /// In en, this message translates to:
-  /// **'Restore this backup?'**
-  String get cloudCleanupConfirmRestore;
-
-  /// No description provided for @cloudCleanupConfirmRestoreMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Existing files will be preserved in a new backup before the saved files are restored. Steam must remain closed.'**
-  String get cloudCleanupConfirmRestoreMessage;
+  String cloudGameLabel(int appId);
 
   /// No description provided for @cloudStatsSummary.
   ///
@@ -15092,7 +14828,7 @@ abstract class AppLocalizations {
   /// No description provided for @ksLuaConversionDescription.
   ///
   /// In en, this message translates to:
-  /// **'Convert KS files to Lua, individually or by folder'**
+  /// **'Convert KS files to Lua'**
   String get ksLuaConversionDescription;
 
   /// No description provided for @conversionInput.
@@ -16450,6 +16186,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select local Steam account'**
   String get goldbergManagerSelectLocalAccount;
+
+  /// No description provided for @goldbergGetTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Get encrypted app ticket'**
+  String get goldbergGetTicket;
+
+  /// No description provided for @goldbergTicketFromRegistry.
+  ///
+  /// In en, this message translates to:
+  /// **'Find in registry'**
+  String get goldbergTicketFromRegistry;
+
+  /// No description provided for @goldbergFillTicket.
+  ///
+  /// In en, this message translates to:
+  /// **'Fill ticket'**
+  String get goldbergFillTicket;
+
+  /// No description provided for @goldbergTicketNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'No encrypted app ticket was found for AppID {appId} in the registry.'**
+  String goldbergTicketNotFound(int appId);
+
+  /// No description provided for @goldbergTicketAppIdMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'The authorization file is for AppID {actual}. The current game is AppID {expected}.'**
+  String goldbergTicketAppIdMismatch(int expected, int actual);
 
   /// No description provided for @goldbergManagerFillCurrentAppId.
   ///

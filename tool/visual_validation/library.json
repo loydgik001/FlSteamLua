@@ -8,7 +8,13 @@
     "06-lua-disable-intermediate-1253.png",
     "07-lua-disabled-pending-1253.png",
     "08-lua-enable-intermediate-1253.png",
-    "09-lua-library-flat-toolbar.png"
+    "09-lua-library-flat-toolbar.png",
+    "10-library-view-menu.png",
+    "11-library-layout-transition.png",
+    "12-library-covers.png",
+    "13-library-compact-covers.png",
+    "14-library-compact-cards.png",
+    "15-library-compact-table.png"
   ],
   "timeout_seconds": 45
 }

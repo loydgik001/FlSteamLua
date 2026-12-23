@@ -436,11 +436,22 @@ void main() {
     (tester) async {
       await mount(tester);
       await tester.tap(find.byKey(const ValueKey('achievement-game-10')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
+      final editorRoute = ui.routeOf(
+        tester.element(find.byType(AchievementsPage).last),
+      )!;
+      expect(editorRoute.isFirst, isFalse);
+      expect(editorRoute.animation!.value, lessThan(1));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('achievement-unlock-all')));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
+      expect(
+        ui.routeOf(tester.element(find.byType(AchievementsPage)))!.isFirst,
+        isTrue,
+      );
       expect(find.text('Continue editing Alpha Adventure'), findsOneWidget);
       expect(
         find.ancestor(
@@ -708,7 +719,10 @@ void main() {
       await tester.tap(find.text('Local account 43'));
       await tester.pumpAndSettle();
       expect(service.game, isNull);
-      await tester.runAsync(() => tester.tap(find.text('Alpha Adventure')));
+      await tester.runAsync(() async {
+        await tester.tap(find.text('Alpha Adventure'));
+        await tester.pump();
+      });
       await waitForLoad(tester);
       expect(service.mode, AchievementEditMode.offline);
       expect(service.accountId, '43');

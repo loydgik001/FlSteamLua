@@ -129,7 +129,7 @@ class _CloudMigrationPageState extends State<CloudMigrationPage> {
           .firstOrNull ??
       GameEntry(
         appId: game.appId,
-        name: context.l10n.cloudCleanupGameLabel(game.appId),
+        name: context.l10n.cloudGameLabel(game.appId),
       );
 
   List<CloudRemoteGame> get _visible => (_inventory ?? [])

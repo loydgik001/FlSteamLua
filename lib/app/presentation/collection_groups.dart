@@ -22,6 +22,7 @@ mixin GroupedPage<T extends StatefulWidget> on State<T> {
   // Empty names are reserved for the automatic group, null selects all.
   static const _favorites = '';
 
+  String? get selectedGroup => _selected;
   bool get groupSelected => _selected != null;
 
   void resetGroup() => _selected = null;

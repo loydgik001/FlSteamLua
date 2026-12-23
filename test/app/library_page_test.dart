@@ -4,9 +4,11 @@ import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
 import 'package:fl_steam_lua/l10n/localization.dart';
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:desktop_drop/desktop_drop.dart';
 import 'package:fl_steam_lua/app/app_services.dart';
 import 'package:fl_steam_lua/app/library_page.dart';
@@ -17,6 +19,7 @@ import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/library/game_card.dart';
 import 'package:fl_steam_lua/features/library/kv1.dart';
+import 'package:fl_steam_lua/features/library/library_preferences.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
 import 'package:fl_steam_lua/features/library/lua_editor_page.dart';
 import 'package:fl_steam_lua/features/network/network_cover_image.dart';
@@ -211,8 +214,9 @@ void main() {
   });
 
   Widget app({
-    int initialTab = 0,
+    int? initialTab,
     int tabRequest = 0,
+    bool disableAnimations = true,
     bool desktopScrollbars = false,
     double textScale = 1,
     AppServices? appServices,
@@ -227,7 +231,8 @@ void main() {
     supportedLocales: AppLocalizations.supportedLocales,
     localizationsDelegates: appLocalizationsDelegates,
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      data: MediaQuery.of(context)
+          .copyWith(disableAnimations: disableAnimations),
       child: onFeedback == null
           ? child!
           : _FeedbackObserver(onMessage: onFeedback, child: child!),
@@ -253,7 +258,7 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     double width = 1440,
-    int initialTab = 0,
+    int? initialTab,
     bool desktopScrollbars = false,
     double textScale = 1,
     AppServices? appServices,
@@ -280,25 +285,33 @@ void main() {
       .map((card) => card.game.appId)
       .toSet();
 
-  Future<void> selectScope(WidgetTester tester, String label) async {
-    await tester.tap(find.byKey(const ValueKey('scaffold-title-menu')));
+  Future<void> selectOption(
+    WidgetTester tester,
+    String menuKey,
+    String label, {
+    String? submenu,
+  }) async {
+    await tester.tap(find.byKey(ValueKey(menuKey)));
     await settle(tester);
     final menu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
-    menu.items.singleWhere((item) => item.label == label).onPressed!();
+    final items = submenu == null
+        ? menu.items
+        : menu.items.singleWhere((item) => item.label == submenu).subItems;
+    final page = tester.widget<LibraryPage>(find.byType(LibraryPage));
+    await tester.runAsync(() async {
+      items.singleWhere((item) => item.label == label).onPressed!();
+      await page.services.settingsController.flush();
+    });
     await tester.pump();
     Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
     await settle(tester);
   }
 
-  Future<void> selectView(WidgetTester tester, String label) async {
-    await tester.tap(find.byKey(const ValueKey('library-view-menu')));
-    await settle(tester);
-    final menu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
-    menu.items.singleWhere((item) => item.label == label).onPressed!();
-    await tester.pump();
-    Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
-    await settle(tester);
-  }
+  Future<void> selectScope(WidgetTester tester, String label) =>
+      selectOption(tester, 'scaffold-title-menu', label);
+
+  Future<void> selectView(WidgetTester tester, String label) =>
+      selectOption(tester, 'library-view-menu', label, submenu: 'Style');
 
   Future<void> openSearch(WidgetTester tester) async {
     await tester.tap(find.byKey(const ValueKey('toolbar-search-button')));
@@ -919,7 +932,7 @@ void main() {
       await tester.pumpWidget(app());
       await settle(tester);
       expect(visibleIds(tester), {20, 30});
-      await tester.pumpWidget(app(tabRequest: 1));
+      await tester.pumpWidget(app(initialTab: 0, tabRequest: 1));
       await settle(tester);
       expect(visibleIds(tester), {10, 20});
       expect(find.text('Adventure'), findsOneWidget);
@@ -927,6 +940,67 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('switching groups moves a game from its current visible slot', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await services.library.setFavorite(20, true);
+      await services.settings.updateGroups(GroupScope.library, (groups) {
+        groups.create('Shared');
+        groups.setMember('Shared', '20', true);
+        groups.create('Empty');
+      });
+    });
+    await mount(tester);
+    await tester.pumpWidget(app(disableAnimations: false));
+    await settle(tester);
+    final labels = tester.element(find.byType(LibraryPage)).l10n;
+    final retained = find.text('Shared Adventure');
+    final removed = find.text('Lua Adventure');
+    final first = tester.getCenter(removed);
+    final second = tester.getCenter(retained);
+    final cover = find.byWidgetPredicate(
+      (widget) => widget is NetworkCoverImage && widget.appId == 20,
+    );
+    final originalCover = tester.state(cover);
+
+    await tester.tap(find.text(labels.likedGroup));
+    await tester.pump();
+    expect((tester.getCenter(retained) - second).distance, lessThan(.1));
+    expect(removed.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 110));
+    final moving = tester.getCenter(retained);
+    expect(moving.dx, greaterThan(first.dx));
+    expect(moving.dx, lessThan(second.dx));
+    expect(retained.hitTestable(), findsOneWidget);
+    expect(tester.state(cover), same(originalCover));
+
+    await tester.tap(find.text(labels.all));
+    await tester.pump();
+    expect(tester.getCenter(retained).dx, closeTo(moving.dx, .1));
+    await settle(tester);
+    expect(tester.getCenter(retained), second);
+    expect(removed.hitTestable(), findsOneWidget);
+
+    await tester.tap(find.text('Shared'));
+    await settle(tester);
+    expect(visibleIds(tester), {20});
+    expect(tester.getCenter(retained).dx, lessThan(second.dx));
+    expect(tester.state(cover), same(originalCover));
+
+    await tester.tap(find.text('Empty'));
+    await tester.pump();
+    expect(retained, findsNothing);
+    expect(find.text(labels.emptyGroup), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 160));
+    await tester.tap(find.text(labels.all));
+    await tester.pump();
+    expect(retained.hitTestable(), findsNothing);
+    await tester.pump(const Duration(milliseconds: 155));
+    expect(retained.hitTestable(), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('unfavoriting the last game restores the full library', (
     tester,
@@ -1475,22 +1549,118 @@ void main() {
       if (cw) expect(find.text('CloudRedirect CW 3.0'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('ticket-tools-menu')));
       await settle(tester);
-      expect(find.text('Export as CW authorization'), findsOneWidget);
+      expect(find.text('Export as CW file'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
 
+  testWidgets('restores the library, filters and personalized view from disk', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      await services.library.setFavorite(20, true);
+      final covers = Directory(services.paths.file('cache/covers'));
+      await covers.create(recursive: true);
+      for (final game in services.library.games) {
+        final digest = sha256.convert(utf8.encode(game.imageUrl));
+        await File('assets/branding/app.png')
+            .copy(p.join(covers.path, 'network-$digest.img'));
+      }
+    });
+    await mount(tester);
+    await selectOption(tester, 'library-filter-menu', 'Enabled');
+    expect(visibleIds(tester), {10});
+    await selectScope(tester, 'Steam games');
+    expect(visibleIds(tester), {20, 30});
+    await selectOption(tester, 'library-filter-menu', 'Favorites');
+    await selectView(tester, 'Cover view');
+    await selectOption(
+      tester,
+      'library-view-menu',
+      'Compact',
+      submenu: 'Layout',
+    );
+    await selectOption(tester, 'library-view-menu', 'Large', submenu: 'Size');
+    await selectOption(
+      tester,
+      'library-view-menu',
+      'AppID descending',
+      submenu: 'Sort',
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      final paths = services.paths;
+      await services.shutdown();
+      services.dispose();
+      services = AppServices(paths);
+      await services.settings.load();
+      await services.library.scan();
+    });
+    await mount(tester, width: 650, textScale: 1.5, desktopScrollbars: true);
+    expect(find.text('Steam games'), findsOneWidget);
+    expect(visibleIds(tester), {20});
+    expect(find.byKey(const ValueKey('online-launch-20')), findsOneWidget);
+    expect(find.byTooltip('Manage Shared Adventure'), findsNothing);
+    expect(
+      tester.getBottomLeft(find.byType(GameCoverImage)).dy,
+      lessThan(tester.getTopLeft(find.text('Shared Adventure')).dy),
+    );
+    expect(
+      services.settingsController.libraryLayout.value,
+      LibraryLayout.compact,
+    );
+    expect(services.settingsController.librarySize.value, LibrarySize.large);
+    await selectOption(tester, 'library-filter-menu', 'All');
+    expect(visibleIds(tester).toList(), [30, 20]);
+    await selectScope(tester, 'Lua library');
+    expect(visibleIds(tester), {10});
+    expect(find.byTooltip('Edit Lua'), findsNothing);
+    expect(find.byType(ui.Switch), findsNothing);
+    expect(find.byTooltip('Manage Lua Adventure'), findsNothing);
+    await tester.tapAt(
+      tester.getCenter(find.byType(GameCard)),
+      buttons: kSecondaryMouseButton,
+    );
+    await settle(tester);
+    final menu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
+    final lua = menu.items.singleWhere((item) => item.label == 'Lua');
+    expect(
+      lua.subItems.map((item) => item.label),
+      containsAll(['Edit Lua', 'Disable Lua']),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('only the incoming layout handles input during rapid changes', (
+    tester,
+  ) async {
+    await mount(tester, desktopScrollbars: true);
+    await tester.pumpWidget(
+      app(disableAnimations: false, desktopScrollbars: true),
+    );
+    await settle(tester);
+    final style = services.settingsController.libraryStyle;
+    await tester.runAsync(() => style.set(LibraryStyle.list));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.byType(GameCard), findsNWidgets(2));
+    expect(find.byType(GameCard).hitTestable(), findsNothing);
+    expect(find.byType(ui.ListRow).hitTestable(), findsNWidgets(2));
+
+    await tester.runAsync(() => style.set(LibraryStyle.table));
+    await settle(tester);
+    expect(find.byType(GameCard), findsNothing);
+    expect(find.byType(ui.ListRow), findsNothing);
+    expect(find.byType(flapp.RecordTableRow).hitTestable(), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('toolbar switches view and search empty state', (tester) async {
     await mount(tester);
-    await tester.tap(find.byKey(const ValueKey('library-view-menu')));
-    await settle(tester);
-    final viewMenu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
-    viewMenu.items
-        .singleWhere((item) => item.label == 'List view')
-        .onPressed!();
-    await tester.pump();
-    Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
-    await settle(tester);
+    await selectView(tester, 'List view');
     expect(find.byType(GameCard), findsNothing);
     expect(find.byType(ui.ListRow), findsNWidgets(2));
     expect(find.textContaining('Lua enabled'), findsNothing);
@@ -1559,16 +1729,12 @@ void main() {
     expect(find.byType(flapp.RecordTableRow).evaluate().length, lessThan(80));
     expect(tester.getTopLeft(header).dy, headerTop);
 
-    await tester.tap(find.byKey(const ValueKey('library-filter-menu')));
-    await settle(tester);
-    final moreMenu = tester.widget<ui.PopupMenu>(find.byType(ui.PopupMenu));
-    moreMenu.items
-        .singleWhere((item) => item.label == 'Sort')
-        .subItems
-        .singleWhere((item) => item.label == 'Name descending')
-        .onPressed!();
-    await tester.pump();
-    Navigator.of(tester.element(find.byType(ui.PopupMenu))).pop();
+    await selectOption(
+      tester,
+      'library-view-menu',
+      'Name descending',
+      submenu: 'Sort',
+    );
     scrollable.position.jumpTo(0);
     await settle(tester);
     expect(find.text('Bulk game 1499'), findsOneWidget);
@@ -1611,6 +1777,17 @@ void main() {
     expect(find.text('Detail 10'), findsOneWidget);
     Navigator.of(tester.element(find.text('Detail 10'))).pop();
     await settle(tester);
+
+    await selectOption(
+      tester,
+      'library-view-menu',
+      'Compact',
+      submenu: 'Layout',
+    );
+    expect(find.text('Manage'), findsNothing);
+    expect(find.byType(ui.Switch), findsNothing);
+    expect(find.byTooltip('Edit Lua'), findsNothing);
+    expect(find.text('Lua enabled'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('library-more-menu')));
     await settle(tester);

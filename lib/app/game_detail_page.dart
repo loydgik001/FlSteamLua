@@ -301,7 +301,6 @@ class _GameDetailPageState extends State<GameDetailPage> {
                   ('onlinefix', context.l10n.onlineFixes),
                   ('lua_dlc_management', context.l10n.dlcAnalysis),
                   ('key_cache', context.l10n.keySubscriptionsOfflineLua),
-                  ('tools', context.l10n.gameToolsAndVersionManagement),
                   ('patch_settings', context.l10n.gamePatches),
                   ('lua_extraction', context.l10n.luaExtraction),
                   ('denuvo_extraction', context.l10n.denuvoTicketExtraction),
@@ -552,12 +551,13 @@ class _GameDetailPageState extends State<GameDetailPage> {
             const SizedBox(height: 24),
             LayoutBuilder(
               builder: (context, constraints) {
-                final width = constraints.maxWidth >= 720
-                    ? (constraints.maxWidth - 24) / 3
+                const spacing = 12.0;
+                final width = constraints.maxWidth >= 480
+                    ? (constraints.maxWidth - spacing) / 2
                     : constraints.maxWidth;
                 return Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
+                  spacing: spacing,
+                  runSpacing: spacing,
                   children: [
                     _destination(
                       context,
@@ -574,14 +574,6 @@ class _GameDetailPageState extends State<GameDetailPage> {
                       context.l10n.cloudSaves,
                       context.l10n.backUpSyncAndRestoreProgress,
                       'cloud',
-                    ),
-                    _destination(
-                      context,
-                      width,
-                      flapp.AppGlyphs.wrench,
-                      context.l10n.gameManagement,
-                      context.l10n.trainersMultiplayerAndMore,
-                      'tools',
                     ),
                   ],
                 );

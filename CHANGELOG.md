@@ -3,6 +3,58 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.44] - 2026-12-18
+
+### 中文
+
+#### 新增
+
+- Goldberg 部署自动读取本机 ETicket 并写入配置。
+- Goldberg 配置编辑器支持从 TXT、CW 文件或注册表导入 ETicket。
+
+#### 改进
+
+- 游戏库支持保存视图、排序、间距、大小、页签和筛选设置。
+- 优化游戏库表格加载及分组、布局切换动效。
+- 工具中心按功能分组，支持列表和图标网格。
+- 游戏专用操作和版本固定集中到游戏库菜单。
+- 日志与环境诊断移至“设置 → 其他”。
+- 优化任务卡片、内容源和成就列表的交互与动效。
+
+#### 修复
+
+- 修复重复导出延长 ETicket 有效期的问题，统一按提取时间计算 30 分钟有效期。
+
+#### 移除
+
+- 移除 SteamTools 本地云存档污染修复入口。
+- 移除独立封面下载工具。
+
+### English
+
+#### Added
+
+- Goldberg deployment automatically reads the local ETicket and writes it to configuration.
+- The Goldberg configuration editor imports ETickets from TXT/CW files or the registry.
+
+#### Improved
+
+- Library saves view, sorting, spacing, size, tab and filter settings.
+- Improved Library table loading and transitions between groups and layouts.
+- Tools are grouped by function with list and icon-grid views.
+- Game-specific actions and version pinning are now in Library menus.
+- Logs and environment diagnostics moved to Settings → Other.
+- Improved interactions and animations in task cards, Content Sources and achievement lists.
+
+#### Fixed
+
+- Fixed repeated exports extending ETicket validity. The 30-minute window now starts at extraction time.
+
+#### Removed
+
+- Removed SteamTools local cloud-save pollution repair.
+- Removed the standalone cover-download tool.
+
 ## [0.1.43] - 2026-12-18
 
 ### 中文

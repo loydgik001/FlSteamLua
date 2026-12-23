@@ -76,7 +76,7 @@ class _CloudStatsPageState extends State<CloudStatsPage> {
   GameEntry _game(int appId) =>
       widget.games.where((game) => game.appId == appId).firstOrNull ??
       widget.library?.games.where((game) => game.appId == appId).firstOrNull ??
-      GameEntry(appId: appId, name: context.l10n.cloudCleanupGameLabel(appId));
+      GameEntry(appId: appId, name: context.l10n.cloudGameLabel(appId));
 
   String _accountName(String id) => _accounts[id]?.name ?? id;
 

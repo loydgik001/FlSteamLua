@@ -228,9 +228,73 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
               text: texts.denuvoExtractionManagedOutput,
               last: true,
             ),
+            const SizedBox(height: 16),
+            ui.Card(
+              key: const ValueKey('denuvo-extraction-guidance'),
+              inert: true,
+              shape: ui.AppShape.xl,
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 12,
+                children: [
+                  _DenuvoGuidancePoint(
+                    index: 1,
+                    text: texts.ticketExtractionFormatDescription,
+                  ),
+                  _DenuvoGuidancePoint(
+                    index: 2,
+                    text: texts.denuvoExtractionManagedOutput,
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DenuvoGuidancePoint extends StatelessWidget {
+  const _DenuvoGuidancePoint({required this.index, required this.text});
+
+  final int index;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = context.colorScheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      spacing: 12,
+      children: [
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: context.raisedSurfaceLevel.colorOf(colorScheme),
+            shape: ui.AppShape.full,
+          ),
+          child: SizedBox.square(
+            dimension: 28,
+            child: Center(
+              child: Text(
+                '$index',
+                style: ui.AppTextStyle.caption1
+                    .of(context, emphasized: true)
+                    .copyWith(color: colorScheme.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            text,
+            style: ui.AppTextStyle.subheadline
+                .of(context, emphasized: true)
+                .copyWith(color: colorScheme.onSurface),
+          ),
+        ),
+      ],
     );
   }
 }

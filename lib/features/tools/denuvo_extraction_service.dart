@@ -36,11 +36,10 @@ class DenuvoExtractionRecord {
   final DateTime createdAt;
   final TicketExportFormat format;
   final DateTime? cwExportedAt;
-  DateTime? get expiresAt => cwExportedAt?.add(CwAuthorizationFile.validity);
+  DateTime get expiresAt => createdAt.add(AuthorizationTicket.eticketValidity);
   String get fileName =>
       '$appId.${format == TicketExportFormat.cw ? 'cw' : 'txt'}';
-  bool isExpiredAt(DateTime now) =>
-      expiresAt != null && !now.isBefore(expiresAt!);
+  bool isExpiredAt(DateTime now) => !now.isBefore(expiresAt);
 
   DenuvoExtractionRecord exportedCwAt(DateTime at) => DenuvoExtractionRecord(
     id: id,
@@ -306,11 +305,11 @@ class DenuvoExtractionService extends ChangeNotifier {
 
   Future<AuthorizationTicket> _readTicket(DenuvoExtractionRecord record) async {
     final directory = directoryOf(record);
-    final latest =
+    final latestCwExport =
         record.cwExportedAt != null &&
         (record.format == TicketExportFormat.text ||
             record.cwExportedAt != record.createdAt);
-    final path = latest
+    final path = latestCwExport
         ? p.join(
             directory,
             'exports',
@@ -318,21 +317,25 @@ class DenuvoExtractionService extends ChangeNotifier {
             '${record.appId}.cw',
           )
         : p.join(directory, record.fileName);
-    return _readFile(record, path, record.cwExportedAt);
+    return _readFile(
+      record,
+      path,
+      hasCwMetadata: latestCwExport || record.format == TicketExportFormat.cw,
+    );
   }
 
   Future<AuthorizationTicket> _readOriginal(DenuvoExtractionRecord record) =>
       _readFile(
         record,
         p.join(directoryOf(record), record.fileName),
-        record.format == TicketExportFormat.cw ? record.createdAt : null,
+        hasCwMetadata: record.format == TicketExportFormat.cw,
       );
 
   Future<AuthorizationTicket> _readFile(
     DenuvoExtractionRecord record,
-    String path,
-    DateTime? exportedAt,
-  ) async {
+    String path, {
+    required bool hasCwMetadata,
+  }) async {
     final directory = directoryOf(record);
     if (await FileSystemEntity.type(directory, followLinks: false) !=
             FileSystemEntityType.directory ||
@@ -349,13 +352,21 @@ class DenuvoExtractionService extends ChangeNotifier {
     final ticket = parseAuthorizationTicketFile(path, await file.readAsBytes());
     if (ticket.appId != record.appId ||
         ticket.steamId.toString() != record.steamId ||
-        ticket.createdAt != exportedAt ||
-        ticket.expiresAt != exportedAt?.add(CwAuthorizationFile.validity)) {
+        ticket.createdAt != (hasCwMetadata ? record.createdAt : null) ||
+        ticket.expiresAt != (hasCwMetadata ? record.expiresAt : null)) {
       throw const FormatException(
         'Ticket file no longer matches the extraction record',
       );
     }
-    return ticket;
+    if (hasCwMetadata) return ticket;
+    return AuthorizationTicket(
+      appId: ticket.appId,
+      steamId: ticket.steamId,
+      appTicket: ticket.appTicket,
+      eTicket: ticket.eTicket,
+      createdAt: record.createdAt,
+      expiresAt: record.expiresAt,
+    );
   }
 
   Future<File> exportFile(
@@ -382,7 +393,10 @@ class DenuvoExtractionService extends ChangeNotifier {
         ),
       );
       await file.parent.create(recursive: true);
-      await file.writeAsBytes(_encode(ticket, format, exportedAt), flush: true);
+      await file.writeAsBytes(
+        _encode(ticket, format, record.createdAt),
+        flush: true,
+      );
       if (format == TicketExportFormat.cw) {
         final updated = record.exportedCwAt(exportedAt);
         final records = _records

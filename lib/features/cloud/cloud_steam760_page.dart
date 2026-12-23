@@ -583,7 +583,7 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
             ),
             subtitle: Text(
               '${id == null ? '' : '${context.l10n.cloud760Game(id)} · '}'
-              '${context.l10n.cloudCleanupGameFiles(files.length, formatStorageBytes(size))}',
+              '${context.l10n.cloudGameFiles(files.length, formatStorageBytes(size))}',
             ),
             onPressed: expand,
             trailing: Row(
@@ -594,8 +594,8 @@ class _CloudSteam760PageState extends State<CloudSteam760Page> {
                     key: ValueKey('cloud760-expand-${id ?? 'other'}'),
                     size: ui.TonalButtonSize.compact,
                     label: expanded
-                        ? context.l10n.cloudCleanupCollapse
-                        : context.l10n.cloudCleanupViewFiles,
+                        ? context.l10n.cloudCollapse
+                        : context.l10n.cloudViewFiles,
                     glyph: expanded
                         ? flapp.AppGlyphs.chevronUp
                         : flapp.AppGlyphs.chevronDown,

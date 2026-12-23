@@ -40,7 +40,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get shortcutIconTitle => '空白图标修复';
 
   @override
-  String get shortcutIconDescription => '扫描快捷方式并补全缺失的游戏图标';
+  String get shortcutIconDescription => '补全游戏快捷方式的缺失图标';
 
   @override
   String get shortcutIconChooseFolder => '选择扫描文件夹';
@@ -80,7 +80,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get customStatusTitle => '自定义状态';
 
   @override
-  String get customStatusDescription => '在 Steam 好友列表显示自定义游戏状态';
+  String get customStatusDescription => '自定义 Steam 好友列表中的游戏状态';
 
   @override
   String get customStatusConnect => '连接 Steam 账号';
@@ -498,35 +498,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get v38NoUserConfiguration => '此安装计划没有可写入的 configs.user.ini。';
 
   @override
-  String get cloudCleanupScanHint =>
-      '扫描 Lua 游戏中由 AppID 760 共享云存档传播的污染文件。查看可疑项后再清理，操作会保留已校验备份供恢复。';
-
-  @override
-  String cloudCleanupScanSummary(int games, int affected, int count) {
-    return '已扫描 $games 个游戏，在 $affected 个游戏中发现 $count 个可疑文件';
-  }
-
-  @override
-  String cloudCleanupGameFiles(int count, String size) {
+  String cloudGameFiles(int count, String size) {
     return '$count 个文件 · $size';
   }
 
   @override
-  String cloudCleanupSuspectFiles(int count, String size) {
-    return '$count 个可疑文件 · $size';
-  }
+  String get cloudViewFiles => '查看文件';
 
   @override
-  String get cloudCleanupCleanAll => '一键清除所有可疑文件';
-
-  @override
-  String get cloudCleanupViewFiles => '查看文件';
-
-  @override
-  String get cloudCleanupCollapse => '收起';
-
-  @override
-  String get cloudCleanupSkippedPaths => '已跳过链接路径及无法读取或解析的缓存，对应存档保持不变。';
+  String get cloudCollapse => '收起';
 
   @override
   String get cloudCacheReset => '重置本地 CloudRedirect 缓存';
@@ -769,9 +749,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get keySubscriptionsOfflineLua => '获取 Lua / 清单';
 
   @override
-  String get gameToolsAndVersionManagement => '游戏工具与版本管理';
-
-  @override
   String get installOrRestorePatches => '补丁安装与还原';
 
   @override
@@ -864,12 +841,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get backUpSyncAndRestoreProgress => '查看存档位置与备份记录';
-
-  @override
-  String get gameManagement => '游戏管理';
-
-  @override
-  String get trainersMultiplayerAndMore => '修改器、联机与更多工具';
 
   @override
   String get luaRecord => 'Lua 记录';
@@ -1131,13 +1102,31 @@ class AppLocalizationsZh extends AppLocalizations {
   String get view => '视图';
 
   @override
+  String get style => '风格';
+
+  @override
   String get gridView => '卡片视图';
+
+  @override
+  String get coverView => '封面视图';
 
   @override
   String get listView => '列表视图';
 
   @override
   String get tableView => '表格视图';
+
+  @override
+  String get libraryItemSize => '尺寸';
+
+  @override
+  String get small => '小';
+
+  @override
+  String get medium => '中';
+
+  @override
+  String get large => '大';
 
   @override
   String get sort => '排序';
@@ -2223,8 +2212,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get goldbergSettingsFooter => '仅提供标准化的 Goldberg 部署；其他补丁包保持手动处理。';
 
   @override
-  String get authorizationTicketDescription =>
-      '导入并校验 FlSteamLua TXT 或 CW 授权文件，默认保留现有授权身份。';
+  String get authorizationTicketDescription => '导入并校验 TXT 或 CW 票据文件';
 
   @override
   String get matchingLua => '对应 Lua';
@@ -2558,8 +2546,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get luaExtractionAppIdsHint => '输入一个或多个 AppID…';
 
   @override
-  String get luaExtractionDescription =>
-      '使用独立选择的 Steam 账号，单个或批量提取 Lua 和可选清单；进度在任务中查看，文件在提取历史中管理。账号必须拥有这些游戏。';
+  String get luaExtractionDescription => '提取游戏的 Lua 和清单';
 
   @override
   String get luaExtractionBatchHint =>
@@ -2713,7 +2700,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get denuvoExtractionValidityNotice =>
-      'CW 文件每次导出后有效期为 30 分钟。重新导出不会重新获取 Steam 凭据。';
+      'ETicket 获取后立即开始 30 分钟有效期；重新导出不会获取新的 Steam 凭据，也不会重置计时。';
 
   @override
   String get denuvoExtractionQueued => '票据提取已加入任务，可继续提取其他游戏。';
@@ -2740,17 +2727,6 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get denuvoCwNotExported => '尚未导出 CW 文件';
-
-  @override
-  String denuvoCwRemaining(String time) {
-    return 'CW 剩余 $time';
-  }
-
-  @override
-  String get denuvoCwRemainingLabel => 'CW 剩余有效期';
-
-  @override
   String get denuvoShareTxt => '分享 TXT 票据';
 
   @override
@@ -2767,7 +2743,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get denuvoDeleteExpiredRecords => '删除 CW 已过期的记录';
+  String get denuvoDeleteExpiredRecords => '删除 ETicket 已过期的记录';
 
   @override
   String get denuvoTicketExtraction => 'D 加密票据提取';
@@ -2775,6 +2751,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get denuvoTicketExtractionDescription =>
       '从本机已登录的 Steam 用户提取 AppTicket 和 ETicket。账号必须真实拥有该游戏。';
+
+  @override
+  String get denuvoTicketExtractionSummary => '从 Steam 提取游戏授权票据';
 
   @override
   String get steamLoginRequired => '请先登录 Steam 再提取 Lua 内容。';
@@ -3053,9 +3032,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get authorizationTickets => '授权';
 
   @override
-  String get authorization => '授权';
-
-  @override
   String get authorizationInformation => '授权信息';
 
   @override
@@ -3106,12 +3082,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get denuvoAuthorizationDescription =>
-      '提取、导入并管理 AppTicket、ETicket 与使用记录，支持 TXT/CW 授权文件；授权身份由用户明确选择。';
+      '提取、导入并管理 AppTicket、ETicket 与使用记录，支持 TXT/CW 票据文件；授权身份由用户明确选择。';
 
   @override
   String
   get importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW =>
-      '导入 TXT 或 CW 授权文件后校验 AppID、授权身份和票据长度。应用时会自动加密备份将被替换的凭据；只有点击写入时才修改 Steam 注册表。';
+      '导入 TXT 或 CW 票据文件后校验 AppID、授权身份和票据长度。应用时会自动加密备份将被替换的凭据；只有点击写入时才修改 Steam 注册表。';
 
   @override
   String get importTicketFile => '导入票据文件';
@@ -3123,7 +3099,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get dropAuthorizationTicketFile => '松开以导入授权文件';
 
   @override
-  String get ticketFileTypeUnsupported => '仅支持导入 TXT 或 CW 授权文件。';
+  String get ticketFileTypeUnsupported => '仅支持导入 TXT 或 CW 票据文件。';
 
   @override
   String get applyToSteam => '写入 Steam';
@@ -3815,18 +3791,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get pinGameVersion => '固定游戏版本';
 
   @override
-  String get pinCurrentlyInstalledManifests => '固定当前已安装版本';
-
-  @override
-  String get pinLatestPublicManifests => '固定当前公开最新版本';
-
-  @override
-  String get unpinKeepCommentedRecords => '解除固定（保留注释记录）';
-
-  @override
-  String get updateManifestPins2 => '更新固定版本';
-
-  @override
   String get addDlcAppids => '添加 DLC AppID';
 
   @override
@@ -3863,15 +3827,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tools => '工具中心';
 
   @override
-  String get openToolsAsNeededOrStartFromAGameSDetailPage =>
-      '按需打开工具，游戏相关操作也可以从游戏详情进入。';
-
-  @override
-  String get filesAndManifests => '文件与清单';
-
-  @override
   String get convertLuaVdfAndAcfFilesToASeparateOutputFolder =>
-      '转换 Lua、VDF、ACF 文件或文件夹';
+      '转换 Lua、VDF 和 ACF 文件或文件夹';
 
   @override
   String get convertAFolder => '批量转换目录';
@@ -3883,30 +3840,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get manifestMonitoring => '清单请求监听';
 
   @override
-  String get fetchMissingManifestsRequestedBySteam => '跟随 Steam 下载请求补充缺失清单';
-
-  @override
-  String get manifestVersionPins => '版本固定';
-
-  @override
-  String get installedManifestsLatestPublicManifestsOrUnpin =>
-      '当前安装版、公开最新版或解除固定';
+  String get fetchMissingManifestsRequestedBySteam => '为 Steam 下载补充缺失清单';
 
   @override
   String get appendDlcEntriesWithoutDuplicatingExistingRecords =>
       '追加 DLC 记录，保留已存在的内容';
 
   @override
-  String get downloadCover => '下载封面';
-
-  @override
-  String get saveToTheApplicationCoverCache => '保存到应用封面缓存';
-
-  @override
   String get gameTools => '游戏工具';
 
   @override
-  String get searchDownloadAndBindTrainers => '搜索、下载与游戏绑定';
+  String get gamePatchesToolDescription => '获取和管理在线及离线补丁';
+
+  @override
+  String get searchDownloadAndBindTrainers => '搜索、下载并绑定游戏修改器';
 
   @override
   String get findOnlineFixesAndDownloadFiles => '检索联机补丁并下载文件';
@@ -5540,35 +5487,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get activityLog => '活动日志';
 
   @override
-  String depotEntryCount(String count) {
-    return '$count 个仓库条目';
-  }
-
-  @override
-  String get pinInstalledDescription => '使用当前 Steam 清单中已经记录的 Manifest ID。';
-
-  @override
-  String get latestPublicDescription => '从 SteamCMD 元数据读取最新的公共 Manifest ID。';
-
-  @override
-  String get unpinDescription => '注释 Manifest 固定记录，同时保留内容以便之后恢复。';
-
-  @override
-  String get depotEntries => '仓库条目';
-
-  @override
-  String get pinned => '已固定';
-
-  @override
-  String get notPinned => '未固定';
-
-  @override
-  String get noDepotEntries => '当前 Lua 文件中没有仓库条目。';
-
-  @override
-  String get manifestPinFooter => '修改前会先备份，再写入游戏的 Lua 文件。';
-
-  @override
   String get enterValidDlcAppIds => '请输入一个或多个有效的 DLC AppID。';
 
   @override
@@ -5724,9 +5642,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get conversionResults => '转换结果';
 
   @override
-  String get noMatchingManifestsFound => '没有找到匹配的 Manifest。';
-
-  @override
   String get versionLabel => '版本';
 
   @override
@@ -5748,14 +5663,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get actionsLabel => '操作';
 
   @override
-  String get selectAGameToShowGameTools => '选择游戏后显示对应的专用工具。';
-
-  @override
   String get lanTransfer => '局域网传输';
 
   @override
-  String get lanTransferDescription =>
-      '把已安装的游戏、Lua 和相关清单直接发送到同一局域网内的另一台 FlSteamLua 电脑。';
+  String get lanTransferDescription => '在局域网内传输游戏和相关文件';
 
   @override
   String get allowLanTransfers => '允许向此设备传输';
@@ -6249,7 +6160,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cachedAuthorizationIdentity => '此游戏缓存的授权身份';
 
   @override
-  String get ticketCwMetadata => 'CW 授权信息';
+  String get ticketCwMetadata => 'CW 格式信息';
 
   @override
   String get ticketSourceFormat => '授权文件格式';
@@ -6260,32 +6171,40 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get ticketValidity => '授权有效期';
+  String get ticketValidity => 'ETicket 有效期';
 
   @override
-  String ticketCwTimeRange(String created, String expires) {
-    return '$created 创建 · $expires 到期';
+  String ticketTimeRange(String created, String expires) {
+    return '$created 起 · $expires 到期';
   }
 
   @override
-  String get ticketCwExpiredLabel => 'CW 授权已过期';
-
-  @override
-  String ticketCwExpired(String expires) {
-    return '该 CW 授权已于 $expires 到期。票据仍可导入，但能否完成授权需要实际启动游戏验证。';
+  String ticketRemaining(String time) {
+    return 'ETicket 剩余 $time';
   }
 
   @override
-  String get ticketCwDecryptFailed => '无法解密 CW 授权文件。文件可能已损坏或使用了不兼容的加密格式。';
+  String get ticketRemainingLabel => 'ETicket 剩余有效期';
 
   @override
-  String get ticketCwUnsupportedVersion => '不支持此 CW 授权文件的版本。';
+  String get ticketExpiredLabel => 'ETicket 已过期';
 
   @override
-  String get ticketCwInvalidFile => 'CW 授权文件格式无效，缺少或无法校验 AppID、SteamID 与票据数据。';
+  String ticketExpired(String expires) {
+    return '该 ETicket 已于 $expires 到期。票据仍可导入，但能否完成授权需要实际启动游戏验证。';
+  }
 
   @override
-  String get exportCwTicket => '导出为 CW 授权文件';
+  String get ticketCwDecryptFailed => '无法解密 CW 文件。文件可能已损坏或使用了不兼容的加密格式。';
+
+  @override
+  String get ticketCwUnsupportedVersion => '不支持此 CW 文件的版本。';
+
+  @override
+  String get ticketCwInvalidFile => 'CW 文件格式无效，缺少或无法校验 AppID、SteamID 与票据数据。';
+
+  @override
+  String get exportCwTicket => '导出为 CW 文件';
 
   @override
   String get ticketExportFormat => '提取文件格式';
@@ -6298,7 +6217,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get ticketExtractionFormatDescription =>
-      'TXT 便于查看；CW 使用 AES-256 加密，供兼容工具导入。每次导出 CW 文件后有效期为 30 分钟。';
+      'TXT 便于查看；CW 使用 AES-256 加密，供兼容工具导入。获取 ETicket 后立即开始计时，有效期为 30 分钟。';
 
   @override
   String get ticketIdentityNotSet => '未设置';
@@ -6833,7 +6752,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get steamVersionTitle => 'Steam 版本管理';
 
   @override
-  String get steamVersionDescription => '浏览历史版本、校验下载、安装与回退 Steam 客户端';
+  String get steamVersionDescription => '下载、安装和回退 Steam 客户端';
 
   @override
   String get steamVersionBusy => '请等待当前版本操作完成。';
@@ -7268,80 +7187,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get cloudPluginReplace => '替换已安装的插件？';
 
   @override
-  String get cloudCleanupTitle => 'SteamTools 存档污染修复';
-
-  @override
-  String get cloudCleanupRefresh => '扫描污染';
-
-  @override
-  String get cloudCleanupCleanSelected => '清理所选可疑文件';
-
-  @override
-  String get cloudCleanupExecuteCleanup => '备份并清理';
-
-  @override
-  String get cloudCleanupRestoreBackup => '恢复备份';
-
-  @override
-  String get cloudCleanupNoFindings => '没有找到可清理的候选文件。';
-
-  @override
-  String cloudCleanupSelectedCount(int count) {
-    return '已选 $count 项';
-  }
-
-  @override
-  String cloudCleanupBackupAt(String path) {
-    return '已校验备份：$path';
-  }
-
-  @override
-  String get cloudCleanupGhost => '幽灵 remotecache 条目';
-
-  @override
-  String get cloudCleanupForeignAppId => '其他 AppID 目录';
-
-  @override
-  String get cloudCleanupMangledPath => 'AppID 编码文件名';
-
-  @override
-  String get cloudCleanupCrossAppName => '跨游戏同名文件';
-
-  @override
-  String get cloudCleanupOrphanUnknown => '未追踪文件，仅供检查';
-
-  @override
-  String get cloudCleanupTrackedSave => '已追踪存档';
-
-  @override
-  String get cloudCleanupReviewOnly => '仅供检查';
-
-  @override
-  String get cloudCleanupBackupVerified => '备份已校验';
-
-  @override
-  String cloudCleanupAccountLabel(String account) {
-    return '账号 $account';
-  }
-
-  @override
-  String cloudCleanupGameLabel(int appId) {
+  String cloudGameLabel(int appId) {
     return 'App $appId';
   }
-
-  @override
-  String get cloudCleanupConfirmCleanup => '清理这些可疑文件？';
-
-  @override
-  String get cloudCleanupConfirmCleanupMessage =>
-      '更改所选文件前会先创建并校验备份。操作期间必须保持 Steam 关闭。';
-
-  @override
-  String get cloudCleanupConfirmRestore => '恢复此备份？';
-
-  @override
-  String get cloudCleanupConfirmRestoreMessage =>
-      '恢复文件前会将现有文件另存到新备份。操作期间必须保持 Steam 关闭。';
 
   @override
   String cloudStatsSummary(String playtime, int unlocked, int total) {
@@ -8181,7 +8029,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get ksLuaConversion => 'KS 转 Lua';
 
   @override
-  String get ksLuaConversionDescription => '将 KS 文件转为 Lua，支持文件和文件夹';
+  String get ksLuaConversionDescription => '将 KS 文件转换为 Lua';
 
   @override
   String get conversionInput => '待转换文件';
@@ -8930,6 +8778,25 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get goldbergManagerSelectLocalAccount => '选择本机 Steam 账号';
+
+  @override
+  String get goldbergGetTicket => '获取加密应用票据';
+
+  @override
+  String get goldbergTicketFromRegistry => '从注册表查找';
+
+  @override
+  String get goldbergFillTicket => '填入票据';
+
+  @override
+  String goldbergTicketNotFound(int appId) {
+    return '注册表中没有 AppID $appId 的加密应用票据。';
+  }
+
+  @override
+  String goldbergTicketAppIdMismatch(int expected, int actual) {
+    return '授权文件的 AppID 为 $actual，当前游戏为 $expected。';
+  }
 
   @override
   String get goldbergManagerFillCurrentAppId => '填入当前游戏 AppID';

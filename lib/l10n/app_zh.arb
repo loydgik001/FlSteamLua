@@ -8,7 +8,7 @@
   "shortcutIconChanged": "快捷方式已变化，请重新扫描。",
   "shortcutIconInvalidSteamPath": "请先设置有效的 Steam 安装目录。",
   "shortcutIconTitle": "空白图标修复",
-  "shortcutIconDescription": "扫描快捷方式并补全缺失的游戏图标",
+  "shortcutIconDescription": "补全游戏快捷方式的缺失图标",
   "shortcutIconChooseFolder": "选择扫描文件夹",
   "shortcutIconScan": "扫描快捷方式",
   "shortcutIconRepair": "修复所选图标",
@@ -40,7 +40,7 @@
   },
   "shortcutIconRefreshFailed": "图标已写入，但刷新系统图标缓存失败",
   "customStatusTitle": "自定义状态",
-  "customStatusDescription": "在 Steam 好友列表显示自定义游戏状态",
+  "customStatusDescription": "自定义 Steam 好友列表中的游戏状态",
   "customStatusConnect": "连接 Steam 账号",
   "customStatusNonSteam": "非 Steam 游戏",
   "customStatusOwnedApp": "已拥有的游戏",
@@ -222,14 +222,9 @@
   "v38NoConfiguration": "未找到 V38 配置文件",
   "v38NoConfigurationHint": "此安装项不包含 configs.user.ini 或 configs.app.ini。",
   "v38NoUserConfiguration": "此安装计划没有可写入的 configs.user.ini。",
-  "cloudCleanupScanHint": "扫描 Lua 游戏中由 AppID 760 共享云存档传播的污染文件。查看可疑项后再清理，操作会保留已校验备份供恢复。",
-  "cloudCleanupScanSummary": "已扫描 {games} 个游戏，在 {affected} 个游戏中发现 {count} 个可疑文件",
-  "cloudCleanupGameFiles": "{count} 个文件 · {size}",
-  "cloudCleanupSuspectFiles": "{count} 个可疑文件 · {size}",
-  "cloudCleanupCleanAll": "一键清除所有可疑文件",
-  "cloudCleanupViewFiles": "查看文件",
-  "cloudCleanupCollapse": "收起",
-  "cloudCleanupSkippedPaths": "已跳过链接路径及无法读取或解析的缓存，对应存档保持不变。",
+  "cloudGameFiles": "{count} 个文件 · {size}",
+  "cloudViewFiles": "查看文件",
+  "cloudCollapse": "收起",
   "cloudCacheReset": "重置本地 CloudRedirect 缓存",
   "cloudCacheResetDescription": "删除插件本地缓存，下次启动 Steam 时由供应商重新同步。",
   "cloudCacheResetConfirm": "将清除以下缓存目录，包括尚未上传的本地更改。插件配置、供应商仓库和云端文件保留，下次启动 Steam 时重新同步。",
@@ -238,30 +233,7 @@
   "cloudCacheResetPathChanged": "运行目录已更改，请重新确认缓存重置。",
   "cloudCacheResetLinkedPath": "缓存路径包含链接，无法重置。",
   "cloudCacheResetStorageOverlap": "缓存目录与存储文件夹重叠，无法重置。",
-  "@cloudCleanupScanSummary": {
-    "placeholders": {
-      "games": {
-        "type": "int"
-      },
-      "affected": {
-        "type": "int"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@cloudCleanupGameFiles": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "size": {
-        "type": "String"
-      }
-    }
-  },
-  "@cloudCleanupSuspectFiles": {
+  "@cloudGameFiles": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -348,7 +320,6 @@
   "onlineFixes": "联机补丁",
   "dlcAnalysis": "DLC 管理",
   "keySubscriptionsOfflineLua": "获取 Lua / 清单",
-  "gameToolsAndVersionManagement": "游戏工具与版本管理",
   "installOrRestorePatches": "补丁安装与还原",
   "extractAccountGameData": "提取账号游戏资料",
   "running": "运行中",
@@ -379,8 +350,6 @@
   "viewAndManageGameAchievements": "查看与管理游戏成就",
   "cloudSaves": "云存档",
   "backUpSyncAndRestoreProgress": "查看存档位置与备份记录",
-  "gameManagement": "游戏管理",
-  "trainersMultiplayerAndMore": "修改器、联机与更多工具",
   "luaRecord": "Lua 记录",
   "enabledTakesEffectAfterRestartingSteam": "已启用，核心可自动重新加载",
   "disabledFileIsPreserved": "已停用，保留文件",
@@ -466,9 +435,15 @@
   },
   "rescan": "重新扫描",
   "view": "视图",
+  "style": "风格",
   "gridView": "卡片视图",
+  "coverView": "封面视图",
   "listView": "列表视图",
   "tableView": "表格视图",
+  "libraryItemSize": "尺寸",
+  "small": "小",
+  "medium": "中",
+  "large": "大",
   "sort": "排序",
   "filter": "筛选",
   "nameAscending": "名称升序",
@@ -871,7 +846,7 @@
   "goldbergSettings": "Goldberg 设置",
   "goldbergDescription": "为此游戏下载、部署并配置 Goldberg 模拟器。",
   "goldbergSettingsFooter": "仅提供标准化的 Goldberg 部署；其他补丁包保持手动处理。",
-  "authorizationTicketDescription": "导入并校验 FlSteamLua TXT 或 CW 授权文件，默认保留现有授权身份。",
+  "authorizationTicketDescription": "导入并校验 TXT 或 CW 票据文件",
   "matchingLua": "对应 Lua",
   "matchingLuaFound": "已找到此游戏对应的 Lua 文件。",
   "matchingLuaMissing": "未找到对应 Lua 文件，仍可继续应用票据。",
@@ -1108,7 +1083,7 @@
   "extractionStageWriting": "写入文件夹",
   "extractionOutputFolder": "输出文件夹",
   "luaExtractionAppIdsHint": "输入一个或多个 AppID…",
-  "luaExtractionDescription": "使用独立选择的 Steam 账号，单个或批量提取 Lua 和可选清单；进度在任务中查看，文件在提取历史中管理。账号必须拥有这些游戏。",
+  "luaExtractionDescription": "提取游戏的 Lua 和清单",
   "luaExtractionBatchHint": "支持批量提取，使用空格、逗号或换行分隔多个 AppID。选择本地游戏会将其加入清单。",
   "luaExtractionManagedOutput": "提取文件由软件统一管理。进度和日志请在任务中查看，完成后从顶栏的提取历史管理文件。",
   "luaExtractionAccountHint": "默认使用当前账号。提取账号独立连接，可选择本机记住的账号，也可登录其他账号，无需切换 Steam 客户端。",
@@ -1298,7 +1273,7 @@
       }
     }
   },
-  "denuvoExtractionValidityNotice": "CW 文件每次导出后有效期为 30 分钟。重新导出不会重新获取 Steam 凭据。",
+  "denuvoExtractionValidityNotice": "ETicket 获取后立即开始 30 分钟有效期；重新导出不会获取新的 Steam 凭据，也不会重置计时。",
   "denuvoExtractionQueued": "票据提取已加入任务，可继续提取其他游戏。",
   "denuvoExtractionManagedOutput": "票据文件由软件统一管理。进度与日志在任务中查看，完成后从顶栏的提取历史管理文件。",
   "denuvoExtractionHistory": "票据提取历史",
@@ -1313,16 +1288,6 @@
       }
     }
   },
-  "denuvoCwNotExported": "尚未导出 CW 文件",
-  "denuvoCwRemaining": "CW 剩余 {time}",
-  "@denuvoCwRemaining": {
-    "placeholders": {
-      "time": {
-        "type": "String"
-      }
-    }
-  },
-  "denuvoCwRemainingLabel": "CW 剩余有效期",
   "denuvoShareTxt": "分享 TXT 票据",
   "denuvoShareCw": "分享 CW 票据",
   "denuvoExtractionRecordedAt": "提取时间 · {time}",
@@ -1341,9 +1306,10 @@
       }
     }
   },
-  "denuvoDeleteExpiredRecords": "删除 CW 已过期的记录",
+  "denuvoDeleteExpiredRecords": "删除 ETicket 已过期的记录",
   "denuvoTicketExtraction": "D 加密票据提取",
   "denuvoTicketExtractionDescription": "从本机已登录的 Steam 用户提取 AppTicket 和 ETicket。账号必须真实拥有该游戏。",
+  "denuvoTicketExtractionSummary": "从 Steam 提取游戏授权票据",
   "steamLoginRequired": "请先登录 Steam 再提取 Lua 内容。",
   "useLocalSteamLogin": "使用本机 Steam 登录",
   "useLocalSteamLoginDescription": "从 local.vdf 读取本机已登录的 Steam 账号，无需重新输入密码。",
@@ -1452,7 +1418,6 @@
   "existingConfigurationWillBeBackedUpBeforeReplacementContinue": "覆盖已有配置前将生成备份。继续？",
   "importGoldbergConfiguration": "导入 Goldberg 配置",
   "authorizationTickets": "授权",
-  "authorization": "授权",
   "authorizationInformation": "授权信息",
   "noActiveAuthorization": "尚未导入授权文件。",
   "ticketWarnings": "注意事项",
@@ -1468,12 +1433,12 @@
   "ticketRecordLoadFailed": "授权记录无法读取，记录文件可能已损坏。",
   "ticketSourceText": "FlSteamLua TXT",
   "denuvoAuthorization": "D 加密授权",
-  "denuvoAuthorizationDescription": "提取、导入并管理 AppTicket、ETicket 与使用记录，支持 TXT/CW 授权文件；授权身份由用户明确选择。",
-  "importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW": "导入 TXT 或 CW 授权文件后校验 AppID、授权身份和票据长度。应用时会自动加密备份将被替换的凭据；只有点击写入时才修改 Steam 注册表。",
+  "denuvoAuthorizationDescription": "提取、导入并管理 AppTicket、ETicket 与使用记录，支持 TXT/CW 票据文件；授权身份由用户明确选择。",
+  "importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW": "导入 TXT 或 CW 票据文件后校验 AppID、授权身份和票据长度。应用时会自动加密备份将被替换的凭据；只有点击写入时才修改 Steam 注册表。",
   "importTicketFile": "导入票据文件",
   "importOneTicketFileAtATime": "请一次只导入一个票据文件。",
   "dropAuthorizationTicketFile": "松开以导入授权文件",
-  "ticketFileTypeUnsupported": "仅支持导入 TXT 或 CW 授权文件。",
+  "ticketFileTypeUnsupported": "仅支持导入 TXT 或 CW 票据文件。",
   "applyToSteam": "写入 Steam",
   "exportPlaintextFile": "导出明文文件",
   "validateTicketFile": "校验授权资料",
@@ -1716,10 +1681,6 @@
   "chooseSourceFolder": "选择源目录",
   "batchConversion": "批量转换",
   "pinGameVersion": "固定游戏版本",
-  "pinCurrentlyInstalledManifests": "固定当前已安装版本",
-  "pinLatestPublicManifests": "固定当前公开最新版本",
-  "unpinKeepCommentedRecords": "解除固定（保留注释记录）",
-  "updateManifestPins2": "更新固定版本",
   "addDlcAppids": "添加 DLC AppID",
   "dlcAppidsSeparatedBySpacesCommasOrNewlines": "输入以空格、逗号或换行分隔的 DLC AppID",
   "addToLua": "添加到 Lua",
@@ -1731,20 +1692,15 @@
   "stopMonitoring": "停止监听",
   "startMonitoring": "开始监听",
   "tools": "工具中心",
-  "openToolsAsNeededOrStartFromAGameSDetailPage": "按需打开工具，游戏相关操作也可以从游戏详情进入。",
-  "filesAndManifests": "文件与清单",
-  "convertLuaVdfAndAcfFilesToASeparateOutputFolder": "转换 Lua、VDF、ACF 文件或文件夹",
+  "convertLuaVdfAndAcfFilesToASeparateOutputFolder": "转换 Lua、VDF 和 ACF 文件或文件夹",
   "convertAFolder": "批量转换目录",
   "processAllSupportedFilesInAFolder": "处理目录中的全部可转换文件",
   "manifestMonitoring": "清单请求监听",
-  "fetchMissingManifestsRequestedBySteam": "跟随 Steam 下载请求补充缺失清单",
-  "manifestVersionPins": "版本固定",
-  "installedManifestsLatestPublicManifestsOrUnpin": "当前安装版、公开最新版或解除固定",
+  "fetchMissingManifestsRequestedBySteam": "为 Steam 下载补充缺失清单",
   "appendDlcEntriesWithoutDuplicatingExistingRecords": "追加 DLC 记录，保留已存在的内容",
-  "downloadCover": "下载封面",
-  "saveToTheApplicationCoverCache": "保存到应用封面缓存",
   "gameTools": "游戏工具",
-  "searchDownloadAndBindTrainers": "搜索、下载与游戏绑定",
+  "gamePatchesToolDescription": "获取和管理在线及离线补丁",
+  "searchDownloadAndBindTrainers": "搜索、下载并绑定游戏修改器",
   "findOnlineFixesAndDownloadFiles": "检索联机补丁并下载文件",
   "openTool": "打开相关工具",
   "maintenance": "维护",
@@ -2437,15 +2393,6 @@
   "monitorRunning": "正在监控 Steam 内容请求",
   "monitorStopped": "清单监控已停止",
   "activityLog": "活动日志",
-  "depotEntryCount": "{count} 个仓库条目",
-  "pinInstalledDescription": "使用当前 Steam 清单中已经记录的 Manifest ID。",
-  "latestPublicDescription": "从 SteamCMD 元数据读取最新的公共 Manifest ID。",
-  "unpinDescription": "注释 Manifest 固定记录，同时保留内容以便之后恢复。",
-  "depotEntries": "仓库条目",
-  "pinned": "已固定",
-  "notPinned": "未固定",
-  "noDepotEntries": "当前 Lua 文件中没有仓库条目。",
-  "manifestPinFooter": "修改前会先备份，再写入游戏的 Lua 文件。",
   "enterValidDlcAppIds": "请输入一个或多个有效的 DLC AppID。",
   "addedDlcCount": "已添加 {count} 个 DLC 条目。",
   "removeDlc": "移除 DLC 条目",
@@ -2527,7 +2474,6 @@
   "managePatchesAndLicenses": "应用补丁并管理许可配置。",
   "kernelDownloadsAndNetwork": "内核、下载与网络",
   "conversionResults": "转换结果",
-  "noMatchingManifestsFound": "没有找到匹配的 Manifest。",
   "versionLabel": "版本",
   "platformLabel": "平台",
   "updatedLabel": "更新日期",
@@ -2535,9 +2481,8 @@
   "sourceLabel": "来源",
   "destinationLabel": "目标位置",
   "actionsLabel": "操作",
-  "selectAGameToShowGameTools": "选择游戏后显示对应的专用工具。",
   "lanTransfer": "局域网传输",
-  "lanTransferDescription": "把已安装的游戏、Lua 和相关清单直接发送到同一局域网内的另一台 FlSteamLua 电脑。",
+  "lanTransferDescription": "在局域网内传输游戏和相关文件",
   "allowLanTransfers": "允许向此设备传输",
   "allowLanTransfersDescription": "FlSteamLua 打开或驻留托盘时保持加密接收服务运行。",
   "lanTransferTask": "传输 {game}",
@@ -2725,21 +2670,30 @@
   "currentSteamLoginAccount": "当前 Steam 登录账号",
   "ticketOwnerAccount": "票据所属账号",
   "cachedAuthorizationIdentity": "此游戏缓存的授权身份",
-  "ticketCwMetadata": "CW 授权信息",
+  "ticketCwMetadata": "CW 格式信息",
   "ticketSourceFormat": "授权文件格式",
   "ticketSourceCw": "CloudRedirect CW {version}",
-  "ticketValidity": "授权有效期",
-  "ticketCwTimeRange": "{created} 创建 · {expires} 到期",
-  "ticketCwExpiredLabel": "CW 授权已过期",
-  "ticketCwExpired": "该 CW 授权已于 {expires} 到期。票据仍可导入，但能否完成授权需要实际启动游戏验证。",
-  "ticketCwDecryptFailed": "无法解密 CW 授权文件。文件可能已损坏或使用了不兼容的加密格式。",
-  "ticketCwUnsupportedVersion": "不支持此 CW 授权文件的版本。",
-  "ticketCwInvalidFile": "CW 授权文件格式无效，缺少或无法校验 AppID、SteamID 与票据数据。",
-  "exportCwTicket": "导出为 CW 授权文件",
+  "ticketValidity": "ETicket 有效期",
+  "ticketTimeRange": "{created} 起 · {expires} 到期",
+  "ticketRemaining": "ETicket 剩余 {time}",
+  "@ticketRemaining": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "ticketRemainingLabel": "ETicket 剩余有效期",
+  "ticketExpiredLabel": "ETicket 已过期",
+  "ticketExpired": "该 ETicket 已于 {expires} 到期。票据仍可导入，但能否完成授权需要实际启动游戏验证。",
+  "ticketCwDecryptFailed": "无法解密 CW 文件。文件可能已损坏或使用了不兼容的加密格式。",
+  "ticketCwUnsupportedVersion": "不支持此 CW 文件的版本。",
+  "ticketCwInvalidFile": "CW 文件格式无效，缺少或无法校验 AppID、SteamID 与票据数据。",
+  "exportCwTicket": "导出为 CW 文件",
   "ticketExportFormat": "提取文件格式",
   "ticketFormatTxt": "TXT 明文",
   "ticketFormatCw": "CW 加密",
-  "ticketExtractionFormatDescription": "TXT 便于查看；CW 使用 AES-256 加密，供兼容工具导入。每次导出 CW 文件后有效期为 30 分钟。",
+  "ticketExtractionFormatDescription": "TXT 便于查看；CW 使用 AES-256 加密，供兼容工具导入。获取 ETicket 后立即开始计时，有效期为 30 分钟。",
   "ticketIdentityNotSet": "未设置",
   "ticketAccountUnavailable": "未登录或暂无法读取",
   "applyTicketPreserveIdentity": "应用票据，保留现有身份",
@@ -2794,7 +2748,7 @@
       }
     }
   },
-  "@ticketCwTimeRange": {
+  "@ticketTimeRange": {
     "placeholders": {
       "created": {
         "type": "String"
@@ -2804,7 +2758,7 @@
       }
     }
   },
-  "@ticketCwExpired": {
+  "@ticketExpired": {
     "placeholders": {
       "expires": {
         "type": "String"
@@ -3010,7 +2964,7 @@
   "cloudDisconnectConfirm": "移除此存储的本地授权凭据；远程文件保留。",
   "cloudNoFiles": "没有文件",
   "steamVersionTitle": "Steam 版本管理",
-  "steamVersionDescription": "浏览历史版本、校验下载、安装与回退 Steam 客户端",
+  "steamVersionDescription": "下载、安装和回退 Steam 客户端",
   "steamVersionBusy": "请等待当前版本操作完成。",
   "steamVersionInvalidCatalog": "版本清单无效或不完整。",
   "steamVersionManifestMismatch": "清单的架构或版本与请求不符。",
@@ -3256,28 +3210,7 @@
   "cloudPluginSource": "安装来源",
   "cloudPluginHash": "SHA256",
   "cloudPluginReplace": "替换已安装的插件？",
-  "cloudCleanupTitle": "SteamTools 存档污染修复",
-  "cloudCleanupRefresh": "扫描污染",
-  "cloudCleanupCleanSelected": "清理所选可疑文件",
-  "cloudCleanupExecuteCleanup": "备份并清理",
-  "cloudCleanupRestoreBackup": "恢复备份",
-  "cloudCleanupNoFindings": "没有找到可清理的候选文件。",
-  "cloudCleanupSelectedCount": "已选 {count} 项",
-  "cloudCleanupBackupAt": "已校验备份：{path}",
-  "cloudCleanupGhost": "幽灵 remotecache 条目",
-  "cloudCleanupForeignAppId": "其他 AppID 目录",
-  "cloudCleanupMangledPath": "AppID 编码文件名",
-  "cloudCleanupCrossAppName": "跨游戏同名文件",
-  "cloudCleanupOrphanUnknown": "未追踪文件，仅供检查",
-  "cloudCleanupTrackedSave": "已追踪存档",
-  "cloudCleanupReviewOnly": "仅供检查",
-  "cloudCleanupBackupVerified": "备份已校验",
-  "cloudCleanupAccountLabel": "账号 {account}",
-  "cloudCleanupGameLabel": "App {appId}",
-  "cloudCleanupConfirmCleanup": "清理这些可疑文件？",
-  "cloudCleanupConfirmCleanupMessage": "更改所选文件前会先创建并校验备份。操作期间必须保持 Steam 关闭。",
-  "cloudCleanupConfirmRestore": "恢复此备份？",
-  "cloudCleanupConfirmRestoreMessage": "恢复文件前会将现有文件另存到新备份。操作期间必须保持 Steam 关闭。",
+  "cloudGameLabel": "App {appId}",
   "cloudStatsSummary": "{playtime} · {unlocked}/{total} 成就",
   "@cloudStatsSummary": {
     "placeholders": {
@@ -3473,28 +3406,7 @@
       }
     }
   },
-  "@cloudCleanupSelectedCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "@cloudCleanupBackupAt": {
-    "placeholders": {
-      "path": {
-        "type": "String"
-      }
-    }
-  },
-  "@cloudCleanupAccountLabel": {
-    "placeholders": {
-      "account": {
-        "type": "String"
-      }
-    }
-  },
-  "@cloudCleanupGameLabel": {
+  "@cloudGameLabel": {
     "placeholders": {
       "appId": {
         "type": "int"
@@ -3830,7 +3742,7 @@
     }
   },
   "ksLuaConversion": "KS 转 Lua",
-  "ksLuaConversionDescription": "将 KS 文件转为 Lua，支持文件和文件夹",
+  "ksLuaConversionDescription": "将 KS 文件转换为 Lua",
   "conversionInput": "待转换文件",
   "conversionAddFiles": "添加文件",
   "conversionAddFolder": "添加文件夹",
@@ -4185,6 +4097,28 @@
   "goldbergManagerKeyRequired": "此键不能为空。",
   "goldbergManagerInvalidJsonValue": "请输入有效的 JSON 值。",
   "goldbergManagerSelectLocalAccount": "选择本机 Steam 账号",
+  "goldbergGetTicket": "获取加密应用票据",
+  "goldbergTicketFromRegistry": "从注册表查找",
+  "goldbergFillTicket": "填入票据",
+  "goldbergTicketNotFound": "注册表中没有 AppID {appId} 的加密应用票据。",
+  "@goldbergTicketNotFound": {
+    "placeholders": {
+      "appId": {
+        "type": "int"
+      }
+    }
+  },
+  "goldbergTicketAppIdMismatch": "授权文件的 AppID 为 {actual}，当前游戏为 {expected}。",
+  "@goldbergTicketAppIdMismatch": {
+    "placeholders": {
+      "expected": {
+        "type": "int"
+      },
+      "actual": {
+        "type": "int"
+      }
+    }
+  },
   "goldbergManagerFillCurrentAppId": "填入当前游戏 AppID",
   "goldbergManagerUseConfiguredToolLanguage": "使用补丁工具已选语言",
   "goldbergManagerUseGameLanguage": "使用此 Steam 游戏已选语言",

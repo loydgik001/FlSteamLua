@@ -20,6 +20,7 @@ import 'patching_service.dart' show readArchiveFiles, validateArchivePath;
 import 'steam_api_interface_codec.dart';
 import 'steamless_options.dart';
 import 'steamless_service.dart';
+import 'ticket_authorization.dart';
 
 enum OfflinePatchTool { goldberg, steamless }
 
@@ -136,8 +137,10 @@ class OfflinePatchService {
     required this.settings,
     http.Client? client,
     this.processRunner,
+    TicketRegistry? ticketRegistry,
   }) : _client = client ?? NetworkHttpClient(settings: settings),
-       _ownsClient = client == null;
+       _ownsClient = client == null,
+       _ticketRegistry = ticketRegistry ?? WindowsTicketRegistry();
 
   static const repository = ReleaseRepository(
     host: RepositoryHost.github,
@@ -155,6 +158,7 @@ class OfflinePatchService {
   final SettingsStore settings;
   final http.Client _client;
   final bool _ownsClient;
+  final TicketRegistry _ticketRegistry;
   final OfflinePatchProcessRunner? processRunner;
   bool _busy = false;
   bool get busy => _busy;
@@ -527,6 +531,10 @@ class OfflinePatchService {
     await _validateDirectory(directory);
     config.validate(appId: appId);
     final installed = await _requireInstallation(OfflinePatchTool.goldberg);
+    final encryptedTicket = _ticketRegistry.read(int.parse(appId))['ETicket'];
+    final ticket = encryptedTicket == null || encryptedTicket.isEmpty
+        ? null
+        : base64Encode(encryptedTicket);
     final backup = OfflinePatchBackupStore(directory);
     final previous = await backup.metadata();
     final output = <String, List<int>>{};
@@ -595,7 +603,7 @@ class OfflinePatchService {
       }
     }
     for (final location in settingsLocations) {
-      await _basicSettings(output, location, appId, config);
+      await _basicSettings(output, location, appId, config, ticket: ticket);
     }
     output[p.join(directory, 'steam_appid.txt')] = utf8.encode(appId);
     await backup.transaction((transaction) async {
@@ -679,8 +687,9 @@ class OfflinePatchService {
     Map<String, List<int>> output,
     String location,
     String appId,
-    OfflinePatchConfig config,
-  ) async {
+    OfflinePatchConfig config, {
+    String? ticket,
+  }) async {
     output[p.join(location, 'steam_appid.txt')] = utf8.encode(appId);
     final userPath = p.join(location, 'configs.user.ini');
     final user = await _readText(userPath);
@@ -701,6 +710,8 @@ class OfflinePatchService {
           key: 'language',
           value: config.language,
         ),
+        if (ticket != null)
+          PatchIniEntry(section: 'user::general', key: 'ticket', value: ticket),
         PatchIniEntry(
           section: 'user::saves',
           key: 'local_save_path',

@@ -43,8 +43,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shortcutIconTitle => 'Repair blank icons';
 
   @override
-  String get shortcutIconDescription =>
-      'Scan shortcuts and restore missing game icons';
+  String get shortcutIconDescription => 'Restore missing game shortcut icons';
 
   @override
   String get shortcutIconChooseFolder => 'Choose scan folder';
@@ -86,7 +85,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get customStatusDescription =>
-      'Show a custom game status in the Steam friends list';
+      'Customize your game status in the Steam friends list';
 
   @override
   String get customStatusConnect => 'Connect Steam account';
@@ -514,36 +513,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'This installation plan has no writable configs.user.ini.';
 
   @override
-  String get cloudCleanupScanHint =>
-      'Scan Lua games for files spread from the shared AppID 760 cloud. Review suspect files before cleaning; a verified backup is kept for restoration.';
-
-  @override
-  String cloudCleanupScanSummary(int games, int affected, int count) {
-    return 'Scanned $games games; $count suspect files in $affected games';
-  }
-
-  @override
-  String cloudCleanupGameFiles(int count, String size) {
+  String cloudGameFiles(int count, String size) {
     return '$count files · $size';
   }
 
   @override
-  String cloudCleanupSuspectFiles(int count, String size) {
-    return '$count suspect files · $size';
-  }
+  String get cloudViewFiles => 'View files';
 
   @override
-  String get cloudCleanupCleanAll => 'Clean all suspect files';
-
-  @override
-  String get cloudCleanupViewFiles => 'View files';
-
-  @override
-  String get cloudCleanupCollapse => 'Collapse';
-
-  @override
-  String get cloudCleanupSkippedPaths =>
-      'Linked paths and unreadable or invalid caches were skipped. Their save files were left unchanged.';
+  String get cloudCollapse => 'Collapse';
 
   @override
   String get cloudCacheReset => 'Reset local CloudRedirect cache';
@@ -796,10 +774,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get keySubscriptionsOfflineLua => 'Get Lua / manifests';
 
   @override
-  String get gameToolsAndVersionManagement =>
-      'Game tools and version management';
-
-  @override
   String get installOrRestorePatches => 'Install or restore patches';
 
   @override
@@ -893,12 +867,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backUpSyncAndRestoreProgress => 'View save locations and backups';
-
-  @override
-  String get gameManagement => 'Game management';
-
-  @override
-  String get trainersMultiplayerAndMore => 'Trainers, multiplayer and more';
 
   @override
   String get luaRecord => 'Lua record';
@@ -1163,13 +1131,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get view => 'View';
 
   @override
+  String get style => 'Style';
+
+  @override
   String get gridView => 'Grid view';
+
+  @override
+  String get coverView => 'Cover view';
 
   @override
   String get listView => 'List view';
 
   @override
   String get tableView => 'Table view';
+
+  @override
+  String get libraryItemSize => 'Size';
+
+  @override
+  String get small => 'Small';
+
+  @override
+  String get medium => 'Medium';
+
+  @override
+  String get large => 'Large';
 
   @override
   String get sort => 'Sort';
@@ -2287,7 +2273,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get authorizationTicketDescription =>
-      'Import and verify FlSteamLua TXT or CW authorization files while preserving the existing identity by default.';
+      'Import and verify TXT or CW ticket files';
 
   @override
   String get matchingLua => 'Matching Lua';
@@ -2637,8 +2623,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get luaExtractionAppIdsHint => 'Enter one or more AppIDs…';
 
   @override
-  String get luaExtractionDescription =>
-      'Extract Lua and optional manifests for one or more games using an independently selected Steam account. Tasks show progress; extraction history manages the files. The account must own the games.';
+  String get luaExtractionDescription => 'Extract game Lua files and manifests';
 
   @override
   String get luaExtractionBatchHint =>
@@ -2795,7 +2780,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get denuvoExtractionValidityNotice =>
-      'Each CW export starts a new 30-minute file validity window. Exporting again does not fetch new Steam credentials.';
+      'Obtaining ETicket starts a 30-minute validity window immediately. Exporting again does not fetch new Steam credentials or reset the timer.';
 
   @override
   String get denuvoExtractionQueued =>
@@ -2823,17 +2808,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get denuvoCwNotExported => 'CW file has not been exported';
-
-  @override
-  String denuvoCwRemaining(String time) {
-    return 'CW expires in $time';
-  }
-
-  @override
-  String get denuvoCwRemainingLabel => 'CW time remaining';
-
-  @override
   String get denuvoShareTxt => 'Share TXT tickets';
 
   @override
@@ -2851,7 +2825,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get denuvoDeleteExpiredRecords =>
-      'Delete records with expired CW files';
+      'Delete records with expired ETickets';
 
   @override
   String get denuvoTicketExtraction => 'Denuvo ticket extraction';
@@ -2859,6 +2833,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get denuvoTicketExtractionDescription =>
       'Extract AppTicket and ETicket from the signed-in local Steam user. The account must own the game.';
+
+  @override
+  String get denuvoTicketExtractionSummary =>
+      'Extract game authorization tickets from Steam';
 
   @override
   String get steamLoginRequired =>
@@ -3144,9 +3122,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get authorizationTickets => 'Authorization';
 
   @override
-  String get authorization => 'Authorization';
-
-  @override
   String get authorizationInformation => 'Authorization details';
 
   @override
@@ -3199,12 +3174,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get denuvoAuthorizationDescription =>
-      'Extract, import and manage AppTicket, ETicket and usage records in TXT or CW authorization files. Changing authorization identity requires an explicit selection.';
+      'Extract, import and manage AppTicket, ETicket and usage records in TXT or CW ticket files. Changing authorization identity requires an explicit selection.';
 
   @override
   String
   get importedTicketsTxtFilesAreCheckedForAppidAndPayloadLengthsLocalBackupsUseCurrentUserW =>
-      'Imported TXT or CW authorization files are checked for AppID, identity and payload lengths. Applying a ticket automatically creates an encrypted backup of the credentials being replaced; the Steam registry changes only on apply.';
+      'Imported TXT or CW ticket files are checked for AppID, identity and payload lengths. Applying a ticket automatically creates an encrypted backup of the credentials being replaced; the Steam registry changes only on apply.';
 
   @override
   String get importTicketFile => 'Import ticket file';
@@ -3218,7 +3193,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ticketFileTypeUnsupported =>
-      'Only TXT or CW authorization files are supported.';
+      'Only TXT or CW ticket files are supported.';
 
   @override
   String get applyToSteam => 'Apply to Steam';
@@ -3930,19 +3905,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pinGameVersion => 'Pin game version';
 
   @override
-  String get pinCurrentlyInstalledManifests =>
-      'Pin currently installed manifests';
-
-  @override
-  String get pinLatestPublicManifests => 'Pin latest public manifests';
-
-  @override
-  String get unpinKeepCommentedRecords => 'Unpin (keep commented records)';
-
-  @override
-  String get updateManifestPins2 => 'Update manifest pins';
-
-  @override
   String get addDlcAppids => 'Add DLC AppIDs';
 
   @override
@@ -3980,13 +3942,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tools => 'Tools';
 
   @override
-  String get openToolsAsNeededOrStartFromAGameSDetailPage =>
-      'Open tools as needed, or start from a game’s detail page.';
-
-  @override
-  String get filesAndManifests => 'Files and manifests';
-
-  @override
   String get convertLuaVdfAndAcfFilesToASeparateOutputFolder =>
       'Convert Lua, VDF and ACF files or folders';
 
@@ -4002,32 +3957,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get fetchMissingManifestsRequestedBySteam =>
-      'Fetch missing manifests requested by Steam';
-
-  @override
-  String get manifestVersionPins => 'Manifest version pins';
-
-  @override
-  String get installedManifestsLatestPublicManifestsOrUnpin =>
-      'Installed manifests, latest public manifests or unpin';
+      'Fetch missing manifests for Steam downloads';
 
   @override
   String get appendDlcEntriesWithoutDuplicatingExistingRecords =>
       'Append DLC entries without duplicating existing records';
 
   @override
-  String get downloadCover => 'Download cover';
-
-  @override
-  String get saveToTheApplicationCoverCache =>
-      'Save to the application cover cache';
-
-  @override
   String get gameTools => 'Game tools';
 
   @override
+  String get gamePatchesToolDescription =>
+      'Get and manage online and offline patches';
+
+  @override
   String get searchDownloadAndBindTrainers =>
-      'Search, download and bind trainers';
+      'Find, download and bind game trainers';
 
   @override
   String get findOnlineFixesAndDownloadFiles =>
@@ -5707,39 +5652,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get activityLog => 'Activity log';
 
   @override
-  String depotEntryCount(String count) {
-    return '$count depot entries';
-  }
-
-  @override
-  String get pinInstalledDescription =>
-      'Use the manifest IDs already recorded by the installed Steam app.';
-
-  @override
-  String get latestPublicDescription =>
-      'Read the latest public manifest IDs from SteamCMD metadata.';
-
-  @override
-  String get unpinDescription =>
-      'Comment out manifest pins while retaining them for later recovery.';
-
-  @override
-  String get depotEntries => 'Depot entries';
-
-  @override
-  String get pinned => 'Pinned';
-
-  @override
-  String get notPinned => 'Not pinned';
-
-  @override
-  String get noDepotEntries => 'No depot entries were found in this Lua file.';
-
-  @override
-  String get manifestPinFooter =>
-      'Changes are written to the game\'s Lua file after creating a backup.';
-
-  @override
   String get enterValidDlcAppIds => 'Enter one or more valid DLC AppIDs.';
 
   @override
@@ -5907,9 +5819,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get conversionResults => 'Conversion results';
 
   @override
-  String get noMatchingManifestsFound => 'No matching manifests were found.';
-
-  @override
   String get versionLabel => 'Version';
 
   @override
@@ -5931,15 +5840,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionsLabel => 'Actions';
 
   @override
-  String get selectAGameToShowGameTools =>
-      'Select a game to show its specific tools.';
-
-  @override
   String get lanTransfer => 'LAN transfer';
 
   @override
   String get lanTransferDescription =>
-      'Send an installed game, its Lua and the related manifests directly to another FlSteamLua PC on this network.';
+      'Transfer games and related files over LAN';
 
   @override
   String get allowLanTransfers => 'Allow transfers to this device';
@@ -6453,7 +6358,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Cached authorization identity for this game';
 
   @override
-  String get ticketCwMetadata => 'CW authorization';
+  String get ticketCwMetadata => 'CW format';
 
   @override
   String get ticketSourceFormat => 'Authorization file format';
@@ -6464,35 +6369,43 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get ticketValidity => 'Authorization window';
+  String get ticketValidity => 'ETicket validity';
 
   @override
-  String ticketCwTimeRange(String created, String expires) {
-    return 'Created $created · expires $expires';
+  String ticketTimeRange(String created, String expires) {
+    return 'Valid from $created · expires $expires';
   }
 
   @override
-  String get ticketCwExpiredLabel => 'CW authorization expired';
+  String ticketRemaining(String time) {
+    return 'ETicket expires in $time';
+  }
 
   @override
-  String ticketCwExpired(String expires) {
-    return 'This CW authorization expired on $expires. The tickets can still be imported, but only starting the game can confirm whether authorization succeeds.';
+  String get ticketRemainingLabel => 'ETicket time remaining';
+
+  @override
+  String get ticketExpiredLabel => 'ETicket expired';
+
+  @override
+  String ticketExpired(String expires) {
+    return 'This ETicket expired on $expires. The tickets can still be imported, but only starting the game can confirm whether authorization succeeds.';
   }
 
   @override
   String get ticketCwDecryptFailed =>
-      'The CW authorization file could not be decrypted. It may be damaged or use an incompatible encryption format.';
+      'The CW file could not be decrypted. It may be damaged or use an incompatible encryption format.';
 
   @override
   String get ticketCwUnsupportedVersion =>
-      'This CW authorization file version is not supported.';
+      'This CW file version is not supported.';
 
   @override
   String get ticketCwInvalidFile =>
-      'The CW authorization file is invalid or its AppID, SteamID and ticket data could not be verified.';
+      'The CW file is invalid or its AppID, SteamID and ticket data could not be verified.';
 
   @override
-  String get exportCwTicket => 'Export as CW authorization';
+  String get exportCwTicket => 'Export as CW file';
 
   @override
   String get ticketExportFormat => 'Extracted file format';
@@ -6505,7 +6418,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ticketExtractionFormatDescription =>
-      'TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Each CW export starts a new 30-minute validity window.';
+      'TXT is easy to inspect. CW uses AES-256 encryption for compatible tools. Obtaining ETicket starts a 30-minute validity window immediately.';
 
   @override
   String get ticketIdentityNotSet => 'Not set';
@@ -7100,7 +7013,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get steamVersionDescription =>
-      'Browse, verify, install and restore Steam client versions';
+      'Download, install and restore Steam client versions';
 
   @override
   String get steamVersionBusy =>
@@ -7565,80 +7478,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cloudPluginReplace => 'Replace the installed plugin?';
 
   @override
-  String get cloudCleanupTitle => 'SteamTools save contamination repair';
-
-  @override
-  String get cloudCleanupRefresh => 'Scan for contamination';
-
-  @override
-  String get cloudCleanupCleanSelected => 'Clean selected suspect files';
-
-  @override
-  String get cloudCleanupExecuteCleanup => 'Back up and clean';
-
-  @override
-  String get cloudCleanupRestoreBackup => 'Restore backup';
-
-  @override
-  String get cloudCleanupNoFindings => 'No cleanup candidates were found.';
-
-  @override
-  String cloudCleanupSelectedCount(int count) {
-    return '$count selected';
-  }
-
-  @override
-  String cloudCleanupBackupAt(String path) {
-    return 'Verified backup: $path';
-  }
-
-  @override
-  String get cloudCleanupGhost => 'Ghost remotecache entry';
-
-  @override
-  String get cloudCleanupForeignAppId => 'Foreign AppID directory';
-
-  @override
-  String get cloudCleanupMangledPath => 'Mangled AppID filename';
-
-  @override
-  String get cloudCleanupCrossAppName => 'Cross-app filename';
-
-  @override
-  String get cloudCleanupOrphanUnknown => 'Untracked file; review only';
-
-  @override
-  String get cloudCleanupTrackedSave => 'Tracked save';
-
-  @override
-  String get cloudCleanupReviewOnly => 'Review only';
-
-  @override
-  String get cloudCleanupBackupVerified => 'Backup verified';
-
-  @override
-  String cloudCleanupAccountLabel(String account) {
-    return 'Account $account';
-  }
-
-  @override
-  String cloudCleanupGameLabel(int appId) {
+  String cloudGameLabel(int appId) {
     return 'App $appId';
   }
-
-  @override
-  String get cloudCleanupConfirmCleanup => 'Clean these suspect files?';
-
-  @override
-  String get cloudCleanupConfirmCleanupMessage =>
-      'A verified backup will be created before any selected files are changed. Steam must remain closed.';
-
-  @override
-  String get cloudCleanupConfirmRestore => 'Restore this backup?';
-
-  @override
-  String get cloudCleanupConfirmRestoreMessage =>
-      'Existing files will be preserved in a new backup before the saved files are restored. Steam must remain closed.';
 
   @override
   String cloudStatsSummary(String playtime, int unlocked, int total) {
@@ -8513,8 +8355,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ksLuaConversion => 'KS to Lua';
 
   @override
-  String get ksLuaConversionDescription =>
-      'Convert KS files to Lua, individually or by folder';
+  String get ksLuaConversionDescription => 'Convert KS files to Lua';
 
   @override
   String get conversionInput => 'Input files';
@@ -9308,6 +9149,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get goldbergManagerSelectLocalAccount => 'Select local Steam account';
+
+  @override
+  String get goldbergGetTicket => 'Get encrypted app ticket';
+
+  @override
+  String get goldbergTicketFromRegistry => 'Find in registry';
+
+  @override
+  String get goldbergFillTicket => 'Fill ticket';
+
+  @override
+  String goldbergTicketNotFound(int appId) {
+    return 'No encrypted app ticket was found for AppID $appId in the registry.';
+  }
+
+  @override
+  String goldbergTicketAppIdMismatch(int expected, int actual) {
+    return 'The authorization file is for AppID $actual. The current game is AppID $expected.';
+  }
 
   @override
   String get goldbergManagerFillCurrentAppId => 'Fill current game\'s AppID';

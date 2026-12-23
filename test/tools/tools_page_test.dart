@@ -3,6 +3,7 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 import 'dart:io';
 
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/game_entry.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/achievements/achievement_service.dart';
@@ -10,6 +11,7 @@ import 'package:fl_steam_lua/features/content_sources/content_source_registry.da
 import 'package:fl_steam_lua/features/key_cache/key_cache_service.dart';
 import 'package:fl_steam_lua/features/manifests/manifest_source_service.dart';
 import 'package:fl_steam_lua/features/patching/ticket_page.dart';
+import 'package:fl_steam_lua/features/preferences/settings_controller.dart';
 import 'package:fl_steam_lua/features/kernel/kernel_service.dart';
 import 'package:fl_steam_lua/features/tools/steam_extraction_pages.dart';
 import 'package:fl_steam_lua/features/tools/tools_page.dart';
@@ -27,7 +29,7 @@ import 'package:path/path.dart' as p;
 import '../helpers/prism_test_app.dart';
 
 void main() {
-  testWidgets('authorization and extraction are sibling tools', (tester) async {
+  testWidgets('tools open without preselecting a library game', (tester) async {
     late Directory directory;
     late AppPaths paths;
     late SettingsStore settings;
@@ -78,6 +80,14 @@ void main() {
       tester.view.resetPhysicalSize();
       tester.view.resetDevicePixelRatio();
     });
+    Future<void> revealTool(String label) async {
+      await Scrollable.ensureVisible(
+        tester.element(find.text(label)),
+        alignment: 0.5,
+      );
+      await tester.pump();
+    }
+
     try {
       await tester.pumpWidget(
         TestApp(
@@ -89,13 +99,14 @@ void main() {
             settings: settings,
             tasks: tasks,
             controller: controller,
+            games: const [GameEntry(appId: 440, name: 'Fixture game')],
             denuvoExtractions: extractions,
             steam: steam,
           ),
         ),
       );
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.text('Authorization'), findsOneWidget);
+      expect(find.text(localizationsFor('en').ticketTools), findsOneWidget);
       expect(
         find.text(localizationsFor('en').applicationFolders),
         findsNothing,
@@ -116,7 +127,7 @@ void main() {
       expect(find.byType(KsLuaConverterPage), findsOneWidget);
       Navigator.of(tester.element(find.byType(KsLuaConverterPage))).pop();
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Custom status'));
+      await revealTool('Custom status');
       await tester.tap(find.text('Custom status'));
       await tester.pumpAndSettle();
       expect(find.byType(CustomStatusSheet), findsOneWidget);
@@ -124,30 +135,34 @@ void main() {
       expect(steam.customStatus, isNull);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Repair blank icons'));
+      await revealTool('Repair blank icons');
       await tester.tap(find.text('Repair blank icons'));
       await tester.pumpAndSettle();
       expect(find.byType(ShortcutIconPage), findsOneWidget);
       Navigator.of(tester.element(find.byType(ShortcutIconPage))).pop();
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Denuvo authorization'));
+      await revealTool('Denuvo authorization');
       await tester.tap(find.text('Denuvo authorization'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(TicketPage), findsOneWidget);
+      expect(tester.widget<TicketPage>(find.byType(TicketPage)).game, isNull);
 
       Navigator.of(tester.element(find.byType(TicketPage))).pop();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.ensureVisible(find.text('Denuvo ticket extraction'));
+      await revealTool('Denuvo ticket extraction');
       await tester.tap(find.text('Denuvo ticket extraction'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byType(DenuvoExtractionPage), findsOneWidget);
+      final extraction = tester.widget<DenuvoExtractionPage>(
+        find.byType(DenuvoExtractionPage),
+      );
+      expect(extraction.game, isNull);
+      expect(extraction.games.single.appId, 440);
       Navigator.of(tester.element(find.byType(DenuvoExtractionPage))).pop();
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Steam client versions'));
+      await revealTool('Steam client versions');
       await tester.runAsync(() async {
         await tester.tap(find.text('Steam client versions'));
         await tester.pump();
@@ -188,6 +203,7 @@ void main() {
       achievements.dispose();
       extractions.dispose();
       tasks.dispose();
+      SettingsController.disposeForStore(settings);
       settings.dispose();
       await tester.runAsync(() => directory.delete(recursive: true));
     }

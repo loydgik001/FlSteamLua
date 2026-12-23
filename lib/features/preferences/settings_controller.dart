@@ -53,6 +53,7 @@ class SettingsController extends ChangeNotifier {
     String key,
     T fallback, {
     T Function(SettingsStore)? read,
+    Object Function(T)? encode,
   }) {
     if (_entries[key] case final entry?) {
       return (entry as _TypedSettingEntry<T>).state;
@@ -74,7 +75,7 @@ class SettingsController extends ChangeNotifier {
         ),
       ],
       save: (target) async {
-        await store.set(key, target);
+        await store.set(key, encode == null ? target : encode(target));
         return readValue(store);
       },
     )..addListener(notifyListeners);

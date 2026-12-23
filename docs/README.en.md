@@ -10,7 +10,6 @@ This directory contains FlSteamLua usage, configuration and development referenc
 - [Data locations and migration](DATA_MANAGEMENT.en.md)
 - [Operation backups and restoration](BACKUP_RECOVERY.en.md)
 - [Cloud saves and plugin integration](CLOUD_SAVES.en.md)
-- [SteamTools save contamination repair](CLOUD_CLEANUP.en.md)
 - [OpenSteamTool kernel management](KERNEL_MANAGEMENT.en.md)
 - [Game patches and offline configuration](GAME_PATCHES.en.md)
 - [LAN game transfer](LAN_TRANSFER.en.md)

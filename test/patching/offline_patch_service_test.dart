@@ -12,16 +12,29 @@ import 'package:fl_steam_lua/features/patching/offline_patch_config.dart';
 import 'package:fl_steam_lua/features/patching/offline_patch_service.dart';
 import 'package:fl_steam_lua/features/patching/patch_ini.dart';
 import 'package:fl_steam_lua/features/patching/steamless_options.dart';
+import 'package:fl_steam_lua/features/patching/ticket_authorization.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:path/path.dart' as p;
+
+class _TicketRegistry extends Fake implements TicketRegistry {
+  final tickets = <int, Uint8List>{};
+  final reads = <int>[];
+
+  @override
+  Map<String, Uint8List?> read(int appId) {
+    reads.add(appId);
+    return {'ETicket': tickets[appId]};
+  }
+}
 
 void main() {
   late Directory temporary;
   late Directory game;
   late AppPaths paths;
   late OfflinePatchService service;
+  late _TicketRegistry ticketRegistry;
   late Map<String, List<int>> packages;
   late List<Uri> requests;
   late List<Map<String, Object?>> releaseData;
@@ -85,6 +98,7 @@ void main() {
     requests = [];
     releaseData = [];
     processCalls = 0;
+    ticketRegistry = _TicketRegistry();
     final client = MockClient((request) async {
       requests.add(request.url);
       if (request.url.host == 'api.github.com') {
@@ -105,6 +119,7 @@ void main() {
       paths: paths,
       settings: SettingsStore(paths),
       client: client,
+      ticketRegistry: ticketRegistry,
       processRunner:
           (
             executable,
@@ -280,6 +295,8 @@ void main() {
 
   test('native deployment recursively uses PE architecture and original DLL interfaces', () async {
     await install('v1');
+    ticketRegistry.tickets[728880] = Uint8List.fromList([0, 1, 2, 128, 255]);
+    ticketRegistry.tickets[123] = Uint8List.fromList([9, 8, 7]);
     final original32 = _pe(
       x64: false,
       marker: 'SteamClient020\x00SteamFriends017\x00SteamClient020\x00',
@@ -299,6 +316,13 @@ void main() {
       p.join('Plugins', 'steam_settings'),
     ];
     for (final location in settingsLocations) {
+      await gameFile(
+        p.join(location, 'configs.user.ini'),
+        utf8.encode(
+          '# Preserve user settings.\n[user::general]\nticket=manual\n'
+          '[custom]\nvalue=keep\n',
+        ),
+      );
       await gameFile(
         p.join(location, 'configs.main.ini'),
         utf8.encode(
@@ -321,6 +345,23 @@ void main() {
         final overlay = await File(
           p.join(game.path, location, 'configs.overlay.ini'),
         ).readAsString();
+        final userText = await File(
+          p.join(game.path, location, 'configs.user.ini'),
+        ).readAsString();
+        final user = readPatchIniEntries(userText);
+        final ticket = user
+            .singleWhere(
+              (entry) =>
+                  entry.section == 'user::general' && entry.key == 'ticket',
+            )
+            .value;
+        expect(base64Decode(ticket), ticketRegistry.tickets[728880]);
+        expect(
+          user.singleWhere((entry) => entry.key == 'account_steamid').value,
+          '76561197960265770',
+        );
+        expect(userText, contains('# Preserve user settings.'));
+        expect(userText, contains('[custom]\nvalue=keep'));
         expect(
           readPatchIniEntries(main)
               .singleWhere(
@@ -352,6 +393,7 @@ void main() {
     final config = OfflinePatchConfig(
       language: 'schinese',
       accountName: '玩家',
+      steamId: '76561197960265770',
       useSteamSavePath: true,
       steamSavePath: r'D:\Steam\userdata\123',
     );
@@ -362,6 +404,7 @@ void main() {
       executable: exe.path,
     );
     await checkBuildPreset(singlePlayer: true);
+    expect(ticketRegistry.reads, [728880]);
     expect(await first.readAsBytes(), _pe(x64: false, marker: 'regular-v1'));
     expect(await nested.readAsBytes(), _pe(x64: true, marker: 'regular-v1'));
     expect(await File('${first.path}.bak').readAsBytes(), original32);
@@ -404,6 +447,7 @@ void main() {
       p.join(game.path, 'Plugins', 'steam_settings'),
     ]);
     await install('v2');
+    ticketRegistry.tickets[728880] = Uint8List.fromList([255, 128, 0, 5, 4, 3]);
     await service.deploy(
       game.path,
       config..build = OfflinePatchBuild.experimental,
@@ -411,6 +455,7 @@ void main() {
       executable: exe.path,
     );
     await checkBuildPreset(singlePlayer: false);
+    expect(ticketRegistry.reads, [728880, 728880]);
     expect(
       await first.readAsBytes(),
       _pe(x64: false, marker: 'experimental-v2'),
@@ -429,7 +474,39 @@ void main() {
       executable: exe.path,
     );
     await checkBuildPreset(singlePlayer: true);
+    expect(ticketRegistry.reads, [728880, 728880, 728880]);
   });
+
+  for (final emptyTicket in [false, true]) {
+    test(
+      'deployment preserves a configured ticket when registry ticket is ${emptyTicket ? 'empty' : 'missing'}',
+      () async {
+        await install('v1');
+        await gameFile('steam_api64.dll', _pe(x64: true));
+        if (emptyTicket) ticketRegistry.tickets[123] = Uint8List(0);
+        final original =
+            '# Manual ticket.\n[user::general]\nticket=manual-ticket\n';
+        final userFile = await gameFile(
+          p.join('steam_settings', 'configs.user.ini'),
+          utf8.encode(original),
+        );
+
+        await service.deploy(game.path, OfflinePatchConfig(), appId: '123');
+
+        final deployed = await userFile.readAsString();
+        expect(
+          readPatchIniEntries(deployed)
+              .singleWhere((entry) => entry.key == 'ticket')
+              .value,
+          'manual-ticket',
+        );
+        expect(deployed, contains('# Manual ticket.'));
+        expect(ticketRegistry.reads, [123]);
+        await service.restore(game.path);
+        expect(await userFile.readAsString(), original);
+      },
+    );
+  }
 
   test('nested Steam API DLLs receive settings only beside each DLL', () async {
     await install('v1');
@@ -476,6 +553,7 @@ void main() {
 
   test('steamclient installs a real architecture-matched loader and preserves the original API', () async {
     await install('v1');
+    ticketRegistry.tickets[123] = Uint8List.fromList([0, 255, 128, 6]);
     final original = _pe(x64: true, marker: 'SteamClient020');
     final api = await gameFile(p.join('bin', 'steam_api64.dll'), original);
     final exe = await gameFile(p.join('bin', 'Game.exe'), _pe(x64: false));
@@ -487,6 +565,15 @@ void main() {
     );
     final config = OfflinePatchConfig(build: OfflinePatchBuild.steamClient);
     await service.deploy(game.path, config, appId: '123', executable: exe.path);
+    final user = readPatchIniEntries(
+      await File(p.join(game.path, 'steam_settings', 'configs.user.ini'))
+          .readAsString(),
+    );
+    expect(
+      base64Decode(user.singleWhere((entry) => entry.key == 'ticket').value),
+      ticketRegistry.tickets[123],
+    );
+    expect(ticketRegistry.reads, [123, 123]);
     expect(await api.readAsBytes(), original);
     expect(
       await File(p.join(game.path, 'steamclient_loader.exe')).readAsBytes(),

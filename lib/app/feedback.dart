@@ -10,6 +10,7 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../core/task_center.dart';
 import '../features/cloud/remote/remote_store.dart';
+import '../features/patching/cw_authorization.dart';
 import '../features/patching/goldberg_capabilities.dart';
 import '../features/patching/offline_patch_backup.dart';
 import '../features/patching/offline_patch_config.dart';
@@ -42,6 +43,14 @@ String appErrorText(BuildContext context, Object error) {
     return texts.connectionFailedRetry;
   }
   if (error is FileSystemException) return texts.fileOperationFailedHint;
+  if (error is CwAuthorizationException) {
+    return switch (error.failure) {
+      CwAuthorizationFailure.decrypt => texts.ticketCwDecryptFailed,
+      CwAuthorizationFailure.unsupportedVersion =>
+        texts.ticketCwUnsupportedVersion,
+      CwAuthorizationFailure.invalidFile => texts.ticketCwInvalidFile,
+    };
+  }
   if (error is SteamPurificationException) {
     return switch (error.code) {
       'invalidDirectory' => texts.steamPurificationInvalidDirectory,

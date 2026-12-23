@@ -188,15 +188,14 @@ class _DenuvoExtractionHistorySheetState
 
   String _validity(DenuvoExtractionRecord record) {
     final expiresAt = record.expiresAt;
-    if (expiresAt == null) return context.l10n.denuvoCwNotExported;
     if (record.isExpiredAt(widget.service.now)) {
-      return context.l10n.ticketCwExpiredLabel;
+      return context.l10n.ticketExpiredLabel;
     }
     final seconds =
         (expiresAt.difference(widget.service.now).inMilliseconds / 1000).ceil();
     final time =
         '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
-    return context.l10n.denuvoCwRemaining(time);
+    return context.l10n.ticketRemaining(time);
   }
 
   Widget _menu(DenuvoExtractionRecord record) => ui.PopupAnchor(

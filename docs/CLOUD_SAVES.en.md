@@ -50,7 +50,6 @@ Cancellation retains verified completed items and permits retrying unfinished on
 
 ## Maintenance and configuration
 
-- SteamTools contamination repair handles Lua games' local remote files and indexes only; see [repair](CLOUD_CLEANUP.en.md).
 - Each Google Drive profile stores a `24–64 MiB` upload buffer, default `24 MiB`; activation writes `upload_inflight_mb`, effective after Steam restart.
 - Closing or cancelling authorization cancels browser/callback/token work, preventing cancelled results from replacing drafts or writing credentials.
 - Family playtime switches preserve provider, upload limits and other configuration, with independent DLL updates disabled.

@@ -5,8 +5,6 @@ import 'package:fl_steam_lua/app/feedback.dart' as appui;
 import 'package:fl_steam_lua/app/presentation/dialogs.dart' as appui;
 import 'package:fl_steam_lua/app/presentation/routes.dart' as appui;
 
-import '../features/library/game_picker_sheet.dart';
-
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
@@ -30,6 +28,7 @@ import '../features/kernel/kernel_settings_page.dart';
 import '../features/lan_transfer/lan_transfer_models.dart';
 import '../features/lan_transfer/lan_transfer_page.dart';
 import '../features/library/game_file_validation.dart';
+import '../features/library/library_preferences.dart';
 import '../features/patching/patching_page.dart';
 import '../features/patching/offline_patch_page.dart';
 import '../features/patching/game_patch_navigation_page.dart';
@@ -97,7 +96,10 @@ class _AppShellState extends State<AppShell> {
           listenable: Listenable.merge([
             services.settings,
             services.library,
-            if (index == 1) _libraryRequests,
+            if (index == _ShellTab.library.index) ...[
+              _libraryRequests,
+              services.settingsController.libraryTab,
+            ],
           ]),
           builder: (_, _) => _page(index),
         ),
@@ -109,8 +111,6 @@ class _AppShellState extends State<AppShell> {
   int _navigationDirection = 1;
   List<int>? _pageOrder;
   int _pageSwitch = 0;
-  int _libraryTab = 0;
-  int _libraryTabRequest = 0;
   late bool _sidebarExpanded;
   late bool _sidebarPersisted;
   final Set<String> _promptedLanOffers = {};
@@ -380,11 +380,11 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _openLibrary(int tab) {
-    setState(() {
-      _libraryTab = tab;
-      _libraryTabRequest++;
-      _libraryRequests.value = _libraryTabRequest;
-    });
+    final selected = services.settingsController.libraryTab;
+    if (selected.value != tab) {
+      unawaited(showAction(context, () => selected.set(tab)));
+    }
+    _libraryRequests.value++;
     _select(1);
   }
 
@@ -399,9 +399,6 @@ class _AppShellState extends State<AppShell> {
               reduceMotion: MediaQuery.disableAnimationsOf(context),
             ),
           );
-
-  Widget _secondary(String title, Widget page) =>
-      ui.Surface(color: Theme.of(context).scaffoldBackgroundColor, child: page);
 
   Widget _detail(GameEntry game) => GameDetailPage(
     services: services,
@@ -466,8 +463,6 @@ class _AppShellState extends State<AppShell> {
       _openOnlineFix(game);
     } else if (destination == 'manifest_sources') {
       _openManifestSources();
-    } else {
-      _openTools(game);
     }
   }
 
@@ -588,11 +583,6 @@ class _AppShellState extends State<AppShell> {
   }
 
   Future<void> _steamFiles() => _push(SteamFilesPage(services: services));
-
-  Future<void> _chooseToolGame() async {
-    final game = await showGamePickerSheet(context, services.library.games);
-    if (game != null && mounted) _openTools(game);
-  }
 
   void _showTasks() => showTaskPanel(
     context: context,
@@ -785,32 +775,7 @@ class _AppShellState extends State<AppShell> {
     }
   }
 
-  void _openTools([GameEntry? game]) {
-    if (game == null) {
-      _select(_ShellTab.tools.index);
-      return;
-    }
-    _push(
-      _secondary(
-        context.l10n.tools2,
-        ToolsPage(
-          appPaths: services.paths,
-          settings: services.settings,
-          tasks: services.tasks,
-          selectedGame: game,
-          games: services.library.games,
-          controller: services.tools,
-          onOpenPatches: _openPatches,
-          onChooseGame: _chooseToolGame,
-          lanTransfer: services.lanTransfer,
-          steam: services.steam,
-          denuvoExtractions: services.denuvoExtractions,
-          onGameChanged: () => services.library.scan(),
-          logs: services.logs,
-        ),
-      ),
-    );
-  }
+  void _openTools() => _select(_ShellTab.tools.index);
 
   Future<void> _addStoreGame(
     GameEntry game, {
@@ -892,8 +857,8 @@ class _AppShellState extends State<AppShell> {
       detailBuilder: _detail,
       onSettings: _steamFiles,
       onDestination: _destination,
-      initialTab: _libraryTab,
-      tabRequest: _libraryTabRequest,
+      initialTab: services.settingsController.libraryTab.value,
+      tabRequest: _libraryRequests.value,
     ),
     _ShellTab.store => StorePage(
       service: services.store,
@@ -935,12 +900,9 @@ class _AppShellState extends State<AppShell> {
       games: services.library.games,
       controller: services.tools,
       onOpenPatches: _openPatches,
-      onChooseGame: _chooseToolGame,
       lanTransfer: services.lanTransfer,
       steam: services.steam,
       denuvoExtractions: services.denuvoExtractions,
-      logs: services.logs,
-      onGameChanged: () => services.library.scan(),
     ),
     _ShellTab.settings => SettingsPage(services: services, onOpenPage: _push),
     _ShellTab.contentSources => ContentSourcesPage(

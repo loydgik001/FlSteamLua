@@ -3,6 +3,9 @@ import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/feedback.dart' as appui;
 import 'package:fl_steam_lua/app/presentation/dialogs.dart' as appui;
+
+import 'dart:convert';
+
 import 'package:path/path.dart' as p;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -28,8 +31,10 @@ import 'goldberg_generation_sheet.dart';
 import 'goldberg_local_context.dart';
 import 'goldberg_settings_help.dart';
 import 'goldberg_settings_schema.dart';
+import 'goldberg_ticket_sheet.dart';
 import 'goldberg_text_editor.dart';
 import 'patch_ini.dart';
+import 'ticket_authorization.dart';
 
 /// Full-page editor for the Goldberg `steam_settings` documents of one game.
 /// Visual controls and the raw editor both mutate the same in-memory profile.
@@ -52,6 +57,7 @@ class GoldbergGameSettingsPage extends StatefulWidget {
     this.busy = false,
     this.infoGenerator,
     this.tasks,
+    this.ticketRegistry,
   });
 
   final GoldbergGameSettingsService service;
@@ -73,6 +79,7 @@ class GoldbergGameSettingsPage extends StatefulWidget {
   final bool busy;
   final GoldbergGameInfoService? infoGenerator;
   final TaskCenter? tasks;
+  final TicketRegistry? ticketRegistry;
 
   @override
   State<GoldbergGameSettingsPage> createState() =>
@@ -1289,6 +1296,10 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
             field.section == 'user::general' &&
             (field.key == 'account_name' || field.key == 'account_steamid') &&
             widget.steamAccounts.isNotEmpty;
+        final ticketPicker =
+            document.path == 'configs.user.ini' &&
+            field.section == 'user::general' &&
+            field.key == 'ticket';
         return flapp.FormRow(
           key: ValueKey('goldberg-field-${field.identity}'),
           title: field.label,
@@ -1321,6 +1332,15 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
                         ? () => _selectLocalAccount(document)
                         : null,
                     icon: const ui.GlyphIcon(flapp.AppGlyphs.account, size: 20),
+                  ),
+                if (ticketPicker)
+                  IconButton(
+                    key: const ValueKey('goldberg-get-ticket'),
+                    tooltip: context.l10n.goldbergGetTicket,
+                    onPressed: supported
+                        ? () => _selectTicket(document, field)
+                        : null,
+                    icon: const ui.GlyphIcon(flapp.AppGlyphs.key, size: 20),
                   ),
                 if (field.dynamic)
                   IconButton(
@@ -1423,6 +1443,32 @@ class _GoldbergGameSettingsPageState extends State<GoldbergGameSettingsPage> {
       context.l10n,
     );
     _updateDocument(updated);
+  }
+
+  Future<void> _selectTicket(
+    GoldbergSettingsDocument document,
+    GoldbergIniField field,
+  ) async {
+    final configuredAppId = _profile!['steam_appid.txt'].rawText.trim();
+    final appId = configuredAppId.isEmpty
+        ? widget.gameAppId
+        : int.tryParse(configuredAppId);
+    if (appId == null || appId <= 0 || appId > 0xffffffff) {
+      appui.showAppError(
+        context,
+        context.l10n.offlinePatchInvalidConfiguration,
+      );
+      return;
+    }
+    final location = _location;
+    final bytes = await ui.showModalSideSheet<Uint8List>(
+      context: context,
+      builder: (_) =>
+          GoldbergTicketSheet(appId: appId, registry: widget.ticketRegistry),
+    );
+    if (bytes == null || !mounted || _location != location) return;
+    final current = _profile!.files[document.path]!;
+    _setIni(current, field, base64Encode(bytes));
   }
 
   String? get _selectedAvatarAccountId {

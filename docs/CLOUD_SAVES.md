@@ -50,7 +50,6 @@ CloudRedirect 的 `steam760` 自动同步存储是另一项插件能力。路径
 
 ## 维护与配置
 
-- SteamTools 本地污染修复只处理 Lua 游戏本地 remote 和污染索引，见[污染修复](CLOUD_CLEANUP.md)。
 - Google Drive 每方案保存 `24–64 MiB` 上传缓冲，默认 `24 MiB`；激活后写入 `upload_inflight_mb`，Steam 重启生效。
 - 存储授权表单关闭或取消会取消浏览器/回调/token 流程，不让取消结果替换草稿或写入凭据。
 - 家庭游玩时间开关保留 provider、上传限制及其他配置，并保持独立 DLL 更新关闭。

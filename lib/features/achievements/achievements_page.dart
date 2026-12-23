@@ -2,6 +2,7 @@ import 'package:prism_ui/prism_ui.dart' as ui;
 import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/feedback.dart' as appui;
+import 'package:fl_steam_lua/app/presentation/routes.dart' as appui;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -30,6 +31,9 @@ class AchievementsPage extends StatefulWidget {
     this.language = 'zh',
     this.steamRunningReader,
     this.library,
+    this.initialMode,
+    this.initialAccountId,
+    this.onSelectionChanged,
   });
   final AchievementService service;
   final List<GameEntry> games;
@@ -39,6 +43,10 @@ class AchievementsPage extends StatefulWidget {
   final String language;
   final Future<bool> Function()? steamRunningReader;
   final LibraryService? library;
+  final AchievementEditMode? initialMode;
+  final String? initialAccountId;
+  final void Function(AchievementEditMode mode, String? accountId)?
+  onSelectionChanged;
 
   @override
   State<AchievementsPage> createState() => _AchievementsPageState();
@@ -54,18 +62,20 @@ class _AchievementsPageState extends State<AchievementsPage> {
   String _filter = 'all';
   String _gameSort = 'name';
   bool _gameGrid = true;
-  bool _editorOpen = false;
+  bool _openingGame = false;
   int _segment = 0;
-  late AchievementEditMode _mode = widget.service.mode;
+  late AchievementEditMode _mode = widget.initialMode ?? widget.service.mode;
   String? _accountId;
   List<SteamAccountOption> _accounts = const [];
   bool _choosingMode = true;
   late final flapp.AppBarSearchState _searchState;
 
+  bool get _editorOpen => widget.selectedGame != null;
+
   @override
   void initState() {
     super.initState();
-    _accountId = widget.service.accountId;
+    _accountId = widget.initialAccountId ?? widget.service.accountId;
     _searchState = flapp.AppBarSearchState(
       onSearch: (value) {
         if (!_editorOpen) {
@@ -81,7 +91,6 @@ class _AchievementsPageState extends State<AchievementsPage> {
       },
     );
     widget.library?.addListener(_accountsChanged);
-    _editorOpen = widget.selectedGame != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _initializeMode();
     });
@@ -89,7 +98,9 @@ class _AchievementsPageState extends State<AchievementsPage> {
 
   Future<void> _initializeMode() async {
     final reader = widget.steamRunningReader;
-    if (reader != null && widget.service.game == null) {
+    if (widget.initialMode == null &&
+        reader != null &&
+        widget.service.game == null) {
       await _run(() async {
         final running = await reader();
         if (mounted) {
@@ -112,7 +123,9 @@ class _AchievementsPageState extends State<AchievementsPage> {
     });
     if (!mounted) return;
     if (widget.selectedGame case final game?) {
-      await _load(game);
+      if (widget.initialMode == null || !_canResume(game)) {
+        await _load(game);
+      }
     }
     if (mounted) setState(() => _choosingMode = false);
   }
@@ -145,7 +158,7 @@ class _AchievementsPageState extends State<AchievementsPage> {
     if (widget.selectedGame != null &&
         widget.selectedGame?.appId != oldWidget.selectedGame?.appId) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _openGame(widget.selectedGame!);
+        if (mounted) _load(widget.selectedGame!);
       });
     }
   }
@@ -159,17 +172,49 @@ class _AchievementsPageState extends State<AchievementsPage> {
     super.dispose();
   }
 
+  bool _canResume(GameEntry game) =>
+      widget.service.game?.appId == game.appId &&
+      widget.service.mode == _mode &&
+      (_mode == AchievementEditMode.online ||
+          widget.service.accountId == _accountId) &&
+      widget.service.data != null;
+
   Future<void> _openGame(GameEntry game) async {
-    if (_choosingMode) return;
-    if (widget.service.game?.appId == game.appId &&
-        widget.service.mode == _mode &&
-        (_mode == AchievementEditMode.online ||
-            widget.service.accountId == _accountId) &&
-        widget.service.data != null) {
-      setState(() => _editorOpen = true);
-      return;
+    if (_choosingMode || _openingGame) return;
+    setState(() => _openingGame = true);
+    try {
+      if (!_canResume(game)) {
+        if (!await _confirmDiscard() || !mounted) return;
+        widget.service.discardChanges();
+      }
+      await Navigator.of(context).push(
+        appui.buildAppPageRoute<void>(
+          context: context,
+          builder: (_) => AchievementsPage(
+            service: widget.service,
+            games: widget.games,
+            steamPath: widget.steamPath,
+            settings: widget.settings,
+            selectedGame: game,
+            language: widget.language,
+            steamRunningReader: widget.steamRunningReader,
+            library: widget.library,
+            initialMode: _mode,
+            initialAccountId: _accountId,
+            onSelectionChanged: (mode, accountId) {
+              if (mounted) {
+                setState(() {
+                  _mode = mode;
+                  _accountId = accountId;
+                });
+              }
+            },
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _openingGame = false);
     }
-    await _load(game);
   }
 
   Future<bool> _run(Future<void> Function() action) async {
@@ -194,13 +239,13 @@ class _AchievementsPageState extends State<AchievementsPage> {
     setState(() {
       _mode = mode ?? _mode;
       _accountId = accountId ?? _accountId;
-      _editorOpen = true;
       _filter = 'all';
       _search = '';
       _statSearch = '';
       _achievementSearch.clear();
       _statsSearch.clear();
     });
+    widget.onSelectionChanged?.call(_mode, _accountId);
     await _run(
       () => widget.service.load(
         game,
@@ -217,6 +262,7 @@ class _AchievementsPageState extends State<AchievementsPage> {
         }
         _readAccounts();
       });
+      widget.onSelectionChanged?.call(_mode, _accountId);
     }
   }
 
@@ -318,7 +364,8 @@ class _AchievementsPageState extends State<AchievementsPage> {
 
   Widget _gameBrowser(BuildContext context, List<GameEntry> allGames) {
     final service = widget.service;
-    final busy = service.isLoading || service.isSaving || _choosingMode;
+    final busy =
+        service.isLoading || service.isSaving || _choosingMode || _openingGame;
     final contentTopPadding = service.hasChanges
         ? 0.0
         : flapp.pageContentTopInset;
@@ -709,7 +756,11 @@ class _AchievementsPageState extends State<AchievementsPage> {
     animation: widget.service,
     builder: (context, _) {
       final service = widget.service;
-      final busy = service.isLoading || service.isSaving || _choosingMode;
+      final busy =
+          service.isLoading ||
+          service.isSaving ||
+          _choosingMode ||
+          _openingGame;
       final snapshot = service.data;
       final allGames = <int, GameEntry>{
         for (final game in widget.games) game.appId: game,
@@ -811,9 +862,7 @@ class _AchievementsPageState extends State<AchievementsPage> {
         isLoading: busy,
         backAction: service.isSaving
             ? null
-            : widget.selectedGame != null
-            ? () => Navigator.of(context).maybePop()
-            : () => setState(() => _editorOpen = false),
+            : () => Navigator.of(context).maybePop(),
         searchState: _searchState,
         searchHint: _segment == 0
             ? context.l10n.searchAchievements

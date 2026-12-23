@@ -377,7 +377,13 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
         };
   }
 
-  Widget _statusIcon(BuildContext context, ContentSourceDefinition source) {
+  Widget? _statusIcon(BuildContext context, ContentSourceDefinition source) {
+    if (source.enabled &&
+        source.configurationComplete &&
+        source.lastTestSucceeded == null &&
+        source.kind != ContentSourceKind.subscription) {
+      return null;
+    }
     final (glyph, color, message) = !source.enabled
         ? (
             flapp.AppGlyphs.block,
@@ -401,12 +407,6 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
             flapp.AppGlyphs.checkCircle,
             context.colorScheme.primary,
             source.lastTestMessage ?? context.l10n.sourceConfigured,
-          )
-        : source.kind == ContentSourceKind.script
-        ? (
-            flapp.AppGlyphs.info,
-            context.colorScheme.onSurfaceVariant,
-            context.l10n.sourceNotTested,
           )
         : source.lastUpdated == null
         ? (
@@ -523,11 +523,6 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
     body: Builder(
       builder: (context) {
         final sources = widget.registry.sources.where(_matches).toList();
-        final padding = switch (_density) {
-          'comfortable' => 18.0,
-          'compact' => 12.0,
-          _ => 14.0,
-        };
         final gap = switch (_density) {
           'comfortable' => 16.0,
           'compact' => 8.0,
@@ -539,7 +534,6 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
           _ => 2,
         };
         final topPadding = context.contentTopPadding;
-        final sidePadding = _density == 'compact' ? 16.0 : 20.0;
         return Column(
           children: [
             Expanded(
@@ -567,11 +561,10 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
                   illustration: flapp.AppIllustration.search,
                 ),
                 child: GridView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    sidePadding,
-                    topPadding,
-                    sidePadding,
-                    24,
+                  padding: ui.Scrollbar.pageContentPadding(
+                    context,
+                    top: topPadding,
+                    bottom: 24,
                   ),
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 500,
@@ -595,117 +588,127 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
                       menuBuilder: (_) => _actions(source),
                       child: ui.Card(
                         key: ValueKey('content-source-${source.id}'),
-                        padding: EdgeInsets.all(padding),
-                        radius: 18,
+                        padding: ui.figureCardPadding,
+                        radius: ui.AppCorner.xl,
                         enterActionsOnRight: true,
                         onPressed: () => _edit(source),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Container(
-                              width: 38,
-                              height: 38,
-                              decoration: BoxDecoration(
-                                color: context.colorScheme.primaryContainer
-                                    .withValues(alpha: .42),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              alignment: Alignment.center,
-                              child: ui.GlyphIcon(switch (source.kind) {
-                                ContentSourceKind.subscription =>
-                                  flapp.AppGlyphs.key,
-                                ContentSourceKind.script =>
-                                  flapp.AppGlyphs.code,
-                                ContentSourceKind.local =>
-                                  flapp.AppGlyphs.resources,
-                              }, size: 20),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          source.name,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: ui.AppTextStyle.headline.of(
-                                            context,
-                                            emphasized: true,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _statusIcon(context, source),
-                                    ],
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                DecoratedBox(
+                                  decoration: ShapeDecoration(
+                                    color: context.colorScheme.primaryContainer
+                                        .withValues(alpha: .42),
+                                    shape: ui.AppShape.md,
                                   ),
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 5,
-                                    runSpacing: 5,
-                                    children: [
-                                      ui.MetaChip(label: _kind(source.kind)),
-                                      for (final capability
-                                          in source.capabilities)
-                                        ui.MetaChip(
-                                          label: _capability(capability),
-                                        ),
-                                    ],
-                                  ),
-                                  if (description.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 6),
-                                      child: Text(
-                                        description,
-                                        maxLines: descriptionLines,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: ui.AppTextStyle.caption1
-                                            .of(context)
-                                            .copyWith(
-                                              color: context
-                                                  .colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: .72),
-                                            ),
-                                      ),
+                                  child: SizedBox.square(
+                                    dimension: 38,
+                                    child: Center(
+                                      child: ui.GlyphIcon(switch (source.kind) {
+                                        ContentSourceKind.subscription =>
+                                          flapp.AppGlyphs.key,
+                                        ContentSourceKind.script =>
+                                          flapp.AppGlyphs.code,
+                                        ContentSourceKind.local =>
+                                          flapp.AppGlyphs.resources,
+                                      }, size: ui.commonCardIconSize),
                                     ),
-                                  const Spacer(),
-                                  Row(
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      ui.GlyphIcon(
-                                        flapp.AppGlyphs.clock,
-                                        size: 13,
+                                      Text(
+                                        source.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: ui.AppTextStyle.headline.of(
+                                          context,
+                                          emphasized: true,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Wrap(
+                                        spacing: 5,
+                                        runSpacing: 5,
+                                        children: [
+                                          ui.MetaChip(
+                                            label: _kind(source.kind),
+                                          ),
+                                          for (final capability
+                                              in source.capabilities)
+                                            ui.MetaChip(
+                                              label: _capability(capability),
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_statusIcon(context, source)
+                                    case final status?) ...[
+                                  const SizedBox(width: 8),
+                                  status,
+                                ],
+                              ],
+                            ),
+                            if (description.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  description,
+                                  maxLines: descriptionLines,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: ui.AppTextStyle.caption1
+                                      .of(context)
+                                      .copyWith(
                                         color: context
                                             .colorScheme
                                             .onSurfaceVariant
-                                            .withValues(alpha: .58),
+                                            .withValues(alpha: .72),
                                       ),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        source.lastUpdated == null
-                                            ? context.l10n.sourceNeverUpdated
-                                            : DateFormat.yMMMd(
-                                                context.l10n.localeName,
-                                              ).format(
-                                                source.lastUpdated!.toLocal(),
-                                              ),
-                                        style: ui.AppTextStyle.caption2
-                                            .of(context)
-                                            .copyWith(
-                                              color: context
-                                                  .colorScheme
-                                                  .onSurfaceVariant
-                                                  .withValues(alpha: .62),
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                ),
                               ),
-                            ),
+                            if (source.kind == ContentSourceKind.subscription)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Row(
+                                  children: [
+                                    ui.GlyphIcon(
+                                      flapp.AppGlyphs.clock,
+                                      size: ui.footnoteGlyphSize,
+                                      color: context
+                                          .colorScheme
+                                          .onSurfaceVariant
+                                          .withValues(alpha: .58),
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      source.lastUpdated == null
+                                          ? context.l10n.sourceNeverUpdated
+                                          : DateFormat.yMMMd(
+                                              context.l10n.localeName,
+                                            ).format(
+                                              source.lastUpdated!.toLocal(),
+                                            ),
+                                      style: ui.AppTextStyle.caption2
+                                          .of(context)
+                                          .copyWith(
+                                            color: context
+                                                .colorScheme
+                                                .onSurfaceVariant
+                                                .withValues(alpha: .62),
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                           ],
                         ),
                       ),

@@ -17,6 +17,8 @@ import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
 import 'package:fl_steam_lua/features/content_sources/content_import_dialog.dart';
 import 'package:fl_steam_lua/features/content_sources/content_source_registry.dart';
 import 'package:fl_steam_lua/features/family_sharing/family_sharing_page.dart';
+import 'package:fl_steam_lua/features/logs/logs_page.dart';
+import 'package:fl_steam_lua/features/patching/game_patch_navigation_page.dart';
 import 'package:fl_steam_lua/features/store/store_service.dart';
 import 'package:fl_steam_lua/features/tools/tool_pages.dart';
 import 'package:fl_steam_lua/features/tools/tools_page.dart';
@@ -981,23 +983,84 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('Tools groups features and opens dedicated work pages', (
+  testWidgets('Tools opens standalone pages in list and grid layouts', (
     tester,
   ) async {
     await mount(tester);
     await tapSidebar(tester, '工具');
-    expect(find.text('文件与清单'), findsOneWidget);
+    expect(find.text('Lua 与清单'), findsOneWidget);
     expect(find.text('游戏工具'), findsOneWidget);
     await tester.tap(find.text('Lua / VDF 转换'));
     await tester.pumpAndSettle();
-    expect(find.byType(ToolConverterPage), findsOneWidget);
+    expect(
+      tester.widget<ToolConverterPage>(find.byType(ToolConverterPage)).game,
+      isNull,
+    );
     expect(_tooltip('返回'), findsOneWidget);
     await tester.tap(_tooltip('返回'));
     await tester.pumpAndSettle();
     expect(find.byType(ToolsPage), findsOneWidget);
-    await tester.drag(find.byType(ListView).last, const Offset(0, -320));
+    final toggle = find.byKey(const ValueKey('tools-view-toggle'));
+    await tester.runAsync(() async {
+      await tester.tap(toggle);
+      await services.settingsController.flush();
+    });
     await tester.pumpAndSettle();
-    expect(find.text('维护'), findsOneWidget);
+    expect(services.settings.get<bool>('toolsGrid', false), isTrue);
+    expect(
+      tester.getTopLeft(find.text('KS 转 Lua')).dy,
+      tester.getTopLeft(find.text('Lua / VDF 转换')).dy,
+    );
+    expect(find.text('选择游戏'), findsNothing);
+    expect(find.text('环境诊断'), findsNothing);
+    expect(find.text('日志'), findsNothing);
+    await tester.tap(find.text('游戏补丁'));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<GamePatchNavigationPage>(find.byType(GamePatchNavigationPage))
+          .game,
+      isNull,
+    );
+    await tester.tap(_tooltip('返回'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(toggle);
+      await services.settingsController.flush();
+    });
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.text('KS 转 Lua')).dy,
+      greaterThan(tester.getTopLeft(find.text('Lua / VDF 转换')).dy),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('Settings opens logs and environment diagnostics', (
+    tester,
+  ) async {
+    await mount(tester);
+    await tapSidebar(tester, '设置');
+    final scrollable = find.descendant(
+      of: find.byType(SettingsPage),
+      matching: find.byType(Scrollable),
+    );
+    for (final (key, page) in [
+      ('logs-settings', LogsPage),
+      ('diagnostics-settings', DiagnosticsPage),
+    ]) {
+      final item = find.byKey(ValueKey(key));
+      await tester.scrollUntilVisible(item, 300, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byType(page), findsOneWidget);
+      await tester.tap(_tooltip('返回'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsPage), findsOneWidget);
+    }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -1046,12 +1109,18 @@ void main() {
     await mount(tester);
     await tapSidebar(tester, '库');
     await tapSidebar(tester, '面板主页');
-    tester.widget<DashboardPage>(find.byType(DashboardPage)).onLibraryTab!(1);
+    await tester.runAsync(() async {
+      tester.widget<DashboardPage>(find.byType(DashboardPage)).onLibraryTab!(1);
+      await services.settingsController.flush();
+    });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.widget<LibraryPage>(find.byType(LibraryPage)).initialTab, 1);
     await tapSidebar(tester, '面板主页');
-    tester.widget<DashboardPage>(find.byType(DashboardPage)).onLibraryTab!(0);
+    await tester.runAsync(() async {
+      tester.widget<DashboardPage>(find.byType(DashboardPage)).onLibraryTab!(0);
+      await services.settingsController.flush();
+    });
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(tester.widget<LibraryPage>(find.byType(LibraryPage)).initialTab, 0);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -12,6 +13,14 @@ const authorizationTicketExtensions = ['txt', 'cw'];
 
 bool isAuthorizationTicketFile(String path) => authorizationTicketExtensions
     .contains(p.extension(path).replaceFirst('.', '').toLowerCase());
+
+Future<AuthorizationTicket> readAuthorizationTicketFile(String path) async {
+  final file = File(path);
+  if (await file.length() > 2 * 1024 * 1024) {
+    throw const FormatException('Ticket file exceeds 2 MiB');
+  }
+  return parseAuthorizationTicketFile(path, await file.readAsBytes());
+}
 
 AuthorizationTicket parseAuthorizationTicketFile(String path, List<int> bytes) {
   if (bytes.length > 2 * 1024 * 1024) {
@@ -27,7 +36,6 @@ AuthorizationTicket parseAuthorizationTicketFile(String path, List<int> bytes) {
 class CwAuthorizationFile {
   static const magic = 'CWSQ';
   static const formatVersion = '3.0';
-  static const validity = Duration(minutes: 30);
   static const _keySeed =
       'af0a3329787c9e6a6f3a1b69f841fd09a67cdfcade8b182d67a4442357815f60';
 
@@ -127,7 +135,7 @@ class CwAuthorizationFile {
     Uint8List? iv,
   }) {
     final created = _seconds((createdAt ?? DateTime.now()).toUtc());
-    final expires = created.add(validity);
+    final expires = created.add(AuthorizationTicket.eticketValidity);
     final json = utf8.encode(
       jsonEncode({
         'format_version': formatVersion,
@@ -237,8 +245,7 @@ class CwAuthorizationFile {
 enum CwAuthorizationFailure { invalidFile, decrypt, unsupportedVersion }
 
 class CwAuthorizationException extends FormatException {
-  const CwAuthorizationException(this.failure)
-    : super('Invalid CW authorization file');
+  const CwAuthorizationException(this.failure) : super('Invalid CW file');
 
   final CwAuthorizationFailure failure;
 }

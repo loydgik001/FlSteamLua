@@ -296,7 +296,7 @@ Future<void> _open(
 }
 
 Future<void> _closeTaskPanel(WidgetTester tester) async {
-  await tester.tap(_key('side-sheet-close'));
+  await tester.tap(find.byTooltip('Close'));
   await tester.pumpAndSettle();
 }
 

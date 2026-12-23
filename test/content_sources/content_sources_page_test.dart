@@ -1,4 +1,5 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
+import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -64,8 +65,8 @@ class _Registry extends ContentSourceRegistry {
   @override
   Future<void> initialize() async {}
   @override
-  List<ContentSourceDefinition> get sources => const [
-    ContentSourceDefinition(
+  List<ContentSourceDefinition> get sources => [
+    const ContentSourceDefinition(
       id: 'subscription:first',
       name: 'Subscription One',
       kind: ContentSourceKind.subscription,
@@ -76,8 +77,10 @@ class _Registry extends ContentSourceRegistry {
       name: 'Manifest Two',
       kind: ContentSourceKind.script,
       capabilities: {ContentCapability.manifestFiles},
+      description: 'Fetch Lua files and manifests for the selected game',
+      lastUpdated: DateTime(2026, 12, 1),
     ),
-    ContentSourceDefinition(
+    const ContentSourceDefinition(
       id: 'script:third',
       name: 'Disabled Three',
       kind: ContentSourceKind.script,
@@ -273,17 +276,59 @@ void main() {
   );
 
   testWidgets(
-    'script cards use compact status and expose editor actions in the menu',
+    'source cards show update state only for subscriptions and preserve script actions',
     (tester) async {
       await mount(tester);
       final scriptCard = find.byKey(
         const ValueKey('content-source-script:second'),
       );
       expect(tester.widget<ui.Card>(scriptCard).isError, isFalse);
+      final texts = tester.element(scriptCard).l10n;
+      expect(
+        find.descendant(
+          of: scriptCard,
+          matching: find.text(texts.sourceNeverUpdated),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: scriptCard, matching: find.byType(ui.Tooltip)),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: scriptCard,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is ui.GlyphIcon && widget.glyph == flapp.AppGlyphs.clock,
+          ),
+        ),
+        findsNothing,
+      );
+      final subscription = find.byKey(
+        const ValueKey('content-source-subscription:first'),
+      );
+      expect(
+        find.descendant(
+          of: subscription,
+          matching: find.text(texts.sourceNeverUpdated),
+        ),
+        findsOneWidget,
+      );
       final incomplete = find.byKey(
         const ValueKey('content-source-script:third'),
       );
       expect(tester.widget<ui.Card>(incomplete).isError, isFalse);
+      expect(
+        find.descendant(
+          of: incomplete,
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is ui.Tooltip && widget.message == texts.disabled2,
+          ),
+        ),
+        findsOneWidget,
+      );
 
       final region = find.ancestor(
         of: scriptCard,

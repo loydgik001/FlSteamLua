@@ -8,15 +8,20 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:code_forge/code_forge.dart';
+import 'package:desktop_drop/desktop_drop.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
 import 'package:fl_steam_lua/features/library/steam_account_picker.dart';
 import 'package:fl_steam_lua/features/steam_protocol/steam_avatar.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_capabilities.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_game_settings.dart';
 import 'package:fl_steam_lua/features/patching/goldberg_settings_page.dart';
+import 'package:fl_steam_lua/features/patching/cw_authorization.dart';
 import 'package:fl_steam_lua/features/patching/offline_patch_config.dart';
+import 'package:fl_steam_lua/features/patching/ticket_authorization.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter/rendering.dart';
@@ -25,6 +30,45 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../helpers/prism_test_app.dart';
+
+class _TicketRegistry extends Fake implements TicketRegistry {
+  final tickets = <int, Uint8List>{};
+  final reads = <int>[];
+
+  @override
+  Map<String, Uint8List?> read(int appId) {
+    reads.add(appId);
+    return {'ETicket': tickets[appId]};
+  }
+}
+
+class _TicketFilePicker extends FilePicker {
+  _TicketFilePicker(this.file);
+
+  final File file;
+  List<String>? requestedExtensions;
+
+  @override
+  Future<FilePickerResult?> pickFiles({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    void Function(FilePickerStatus)? onFileLoading,
+    bool allowCompression = false,
+    int compressionQuality = 0,
+    bool allowMultiple = false,
+    bool withData = false,
+    bool withReadStream = false,
+    bool lockParentWindow = false,
+    bool readSequential = false,
+  }) async {
+    requestedExtensions = allowedExtensions;
+    return FilePickerResult([
+      PlatformFile(name: p.basename(file.path), path: file.path, size: 0),
+    ]);
+  }
+}
 
 class _ObservedSettingsService extends GoldbergGameSettingsService {
   _ObservedSettingsService({
@@ -126,6 +170,7 @@ void main() {
     VoidCallback? backAction,
     bool embedded = false,
     ValueNotifier<bool>? busyState,
+    TicketRegistry? ticketRegistry,
   }) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1;
@@ -145,6 +190,7 @@ void main() {
       toolbarActionsBuilder: toolbarActionsBuilder,
       backAction: backAction,
       busy: busy,
+      ticketRegistry: ticketRegistry ?? _TicketRegistry(),
     );
     final page = busyState == null
         ? buildPage(false)
@@ -212,6 +258,41 @@ void main() {
       await service.saving!;
     });
     await tester.pumpAndSettle();
+  }
+
+  Future<void> openTicketSheet(WidgetTester tester) async {
+    final button = find.byKey(const ValueKey('goldberg-get-ticket'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('goldberg-ticket-sheet')), findsOneWidget);
+  }
+
+  Future<void> waitForTicketRead(WidgetTester tester) async {
+    final sheet = find.byKey(const ValueKey('goldberg-ticket-sheet'));
+    for (var attempt = 0; attempt < 100; attempt++) {
+      await tester.pump();
+      if (!tester.widget<flapp.SideSheetScaffold>(sheet).isLoading) {
+        await tester.pumpAndSettle();
+        return;
+      }
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    expect(tester.widget<flapp.SideSheetScaffold>(sheet).isLoading, isFalse);
+  }
+
+  AuthorizationTicket makeTicket(int appId) {
+    final ownership = Uint8List(24);
+    ByteData.sublistView(ownership)
+      ..setUint64(8, 76561197960265770, Endian.little)
+      ..setUint32(16, appId, Endian.little);
+    return AuthorizationTicket.fromPayload(
+      appId: appId,
+      appTicket: ownership,
+      eTicket: Uint8List.fromList([0, 1, 128, 255, 42]),
+    );
   }
 
   Finder languageRow() =>
@@ -470,6 +551,197 @@ void main() {
     expect(saved, contains('account_name=Local Persona'));
     expect(saved, contains('account_steamid=76561198000000000'));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'registry ticket selection fills a draft only after confirmation',
+    (tester) async {
+      final userFile = File(
+        p.join(game.path, 'steam_settings', 'configs.user.ini'),
+      );
+      const original =
+          '# Keep user settings.\n[user::general]\naccount_name=Keep user\n'
+          'account_steamid=76561198000000000\nticket=manual-ticket\n'
+          '[custom]\nvalue=keep\n';
+      userFile.parent.createSync(recursive: true);
+      userFile.writeAsStringSync(original, encoding: utf8);
+      File(p.join(userFile.parent.path, 'steam_appid.txt'))
+          .writeAsStringSync('480\n', encoding: utf8);
+      await tester.runAsync(() => service.prepare(game.path));
+      final registry = _TicketRegistry();
+      await openPage(
+        tester,
+        ticketRegistry: registry,
+        preferredLanguage: null,
+        steamLanguage: null,
+      );
+      await chooseCategory(tester, 'user');
+      await openTicketSheet(tester);
+      final read = find.byKey(const ValueKey('goldberg-ticket-registry'));
+      final fill = find.byKey(const ValueKey('goldberg-ticket-fill'));
+      await tester.tap(read);
+      await tester.pumpAndSettle();
+      final sheet = find.byKey(const ValueKey('goldberg-ticket-sheet'));
+      final message = tester.element(sheet).l10n.goldbergTicketNotFound(480);
+      expect(find.text(message), findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.text(message)),
+        findsNothing,
+      );
+      expect(tester.widget<ui.TonalButton>(fill).onPressed, isNull);
+
+      final bytes = Uint8List.fromList([0, 1, 128, 255, 42]);
+      registry.tickets[480] = bytes;
+      await tester.tap(read);
+      await tester.pumpAndSettle();
+      expect(tester.widget<ui.TonalButton>(fill).onPressed, isNotNull);
+      await tester.tap(find.byKey(const ValueKey('side-sheet-close')));
+      await tester.pumpAndSettle();
+      expect(tester.widget<IconButton>(saveButton()).onPressed, isNull);
+      expect(userFile.readAsStringSync(encoding: utf8), original);
+
+      await openTicketSheet(tester);
+      await tester.tap(read);
+      await tester.pumpAndSettle();
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+      expect(registry.reads, [480, 480, 480]);
+      expect(tester.widget<IconButton>(saveButton()).onPressed, isNotNull);
+      expect(userFile.readAsStringSync(encoding: utf8), original);
+      await save(tester);
+      expect(
+        userFile.readAsStringSync(encoding: utf8),
+        original.replaceFirst(
+          'ticket=manual-ticket',
+          'ticket=${base64Encode(bytes)}',
+        ),
+      );
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets('selected TXT authorization file stages its encrypted ticket', (
+    tester,
+  ) async {
+    final authorization = makeTicket(440);
+    final file = File(p.join(fixtureRoot.path, 'tickets.txt'))
+      ..writeAsStringSync(authorization.exportText(), encoding: utf8);
+    final picker = _TicketFilePicker(file);
+    FilePicker? previousPicker;
+    try {
+      previousPicker = FilePicker.platform;
+    } catch (_) {
+      previousPicker = null;
+    }
+    FilePicker.platform = picker;
+    addTearDown(() {
+      if (previousPicker != null) {
+        FilePicker.platform = previousPicker;
+      } else {
+        FilePicker.platform = FilePickerWindows();
+      }
+    });
+    await openPage(tester, preferredLanguage: null, steamLanguage: null);
+    await chooseCategory(tester, 'user');
+    await openTicketSheet(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const ValueKey('goldberg-ticket-file')));
+      await tester.pump();
+    });
+    await waitForTicketRead(tester);
+    expect(picker.requestedExtensions, authorizationTicketExtensions);
+    expect(
+      tester
+          .widget<ui.TonalButton>(
+            find.byKey(const ValueKey('goldberg-ticket-fill')),
+          )
+          .onPressed,
+      isNotNull,
+    );
+    await tester.tap(find.byKey(const ValueKey('goldberg-ticket-fill')));
+    await tester.pumpAndSettle();
+    final userFile = File(
+      p.join(game.path, 'steam_settings', 'configs.user.ini'),
+    );
+    expect(userFile.existsSync(), isFalse);
+    await save(tester);
+    expect(
+      userFile.readAsStringSync(encoding: utf8),
+      contains('ticket=${base64Encode(authorization.eTicket)}'),
+    );
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets(
+    'dropped CW authorization must match the game and saves to the selected location',
+    (tester) async {
+      final nested = Directory(p.join(game.path, 'Plugins'))..createSync();
+      final rootFile = File(
+        p.join(game.path, 'steam_settings', 'configs.user.ini'),
+      );
+      rootFile.parent.createSync(recursive: true);
+      const rootText = '[user::general]\nticket=root-ticket\n';
+      rootFile.writeAsStringSync(rootText, encoding: utf8);
+      await tester.runAsync(() => service.prepare(nested.path));
+      final wrongFile = File(p.join(fixtureRoot.path, 'other.cw'))
+        ..writeAsBytesSync(CwAuthorizationFile.encode(makeTicket(480)));
+      final authorization = makeTicket(440);
+      final matchingFile = File(p.join(fixtureRoot.path, 'matching.cw'))
+        ..writeAsBytesSync(CwAuthorizationFile.encode(authorization));
+      await openPage(
+        tester,
+        configurationLocations: [nested.path],
+        preferredLanguage: null,
+        steamLanguage: null,
+      );
+      await chooseCategory(tester, 'user');
+      await openTicketSheet(tester);
+      Future<void> drop(File file) async {
+        final target = tester.widget<DropTarget>(find.byType(DropTarget));
+        await tester.runAsync(() async {
+          target.onDragDone!(
+            DropDoneDetails(
+              files: [DropItemFile(file.path)],
+              localPosition: Offset.zero,
+              globalPosition: Offset.zero,
+            ),
+          );
+          await tester.pump();
+        });
+        await waitForTicketRead(tester);
+      }
+
+      await drop(wrongFile);
+      final sheet = find.byKey(const ValueKey('goldberg-ticket-sheet'));
+      final message = tester
+          .element(sheet)
+          .l10n
+          .goldbergTicketAppIdMismatch(440, 480);
+      expect(find.text(message), findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.text(message)),
+        findsNothing,
+      );
+      final fill = find.byKey(const ValueKey('goldberg-ticket-fill'));
+      expect(tester.widget<ui.TonalButton>(fill).onPressed, isNull);
+      await drop(matchingFile);
+      expect(tester.widget<ui.TonalButton>(fill).onPressed, isNotNull);
+      await tester.tap(fill);
+      await tester.pumpAndSettle();
+      final nestedFile = File(
+        p.join(nested.path, 'steam_settings', 'configs.user.ini'),
+      );
+      expect(nestedFile.existsSync(), isFalse);
+      await save(tester);
+      expect(
+        nestedFile.readAsStringSync(encoding: utf8),
+        contains('ticket=${base64Encode(authorization.eTicket)}'),
+      );
+      expect(rootFile.readAsStringSync(encoding: utf8), rootText);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
 
   testWidgets('AppID shortcut updates the visible draft and persists on save', (
     tester,

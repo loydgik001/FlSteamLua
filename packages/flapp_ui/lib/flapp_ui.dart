@@ -12,6 +12,7 @@ export 'form_row.dart';
 export 'icons.dart';
 export 'illustration.dart';
 export 'image.dart';
+export 'item_reflow.dart';
 export 'json_editor.dart';
 export 'l10n.dart';
 export 'list_item.dart';

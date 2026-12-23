@@ -24,4 +24,4 @@ Restoration previews affected paths, confirms and closes Steam when required. Di
 
 Lua/import backups without original paths require a destination among configured content directories. Restoring an unprovenanced bare DLL clears installation records and leaves it disabled until checked and re-enabled.
 
-Kernel snapshots, ordinary saves, contamination cleanup, tickets, Steam client versions and patches retain their corresponding workflows. See [kernel management](KERNEL_MANAGEMENT.en.md) for retention and [game patches](GAME_PATCHES.en.md) for game-file restoration.
+Kernel snapshots, ordinary saves, tickets, Steam client versions and patches retain their corresponding workflows. See [kernel management](KERNEL_MANAGEMENT.en.md) for retention and [game patches](GAME_PATCHES.en.md) for game-file restoration.

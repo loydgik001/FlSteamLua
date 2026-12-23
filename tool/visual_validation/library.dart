@@ -17,6 +17,7 @@ import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/features/library/game_card.dart';
+import 'package:fl_steam_lua/features/library/library_preferences.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
@@ -140,9 +141,10 @@ Future<void> _capture(String name, {bool checkFlatToolbar = false}) async {
   if (checkFlatToolbar) {
     final action = _toolbarMoreButton();
     final bounds = _rect(action);
-    final surface = _elements(
-      action,
-    ).map((element) => element.widget).whereType<ui.PressSurface>().single;
+    final surface = _elements(action)
+        .map((element) => element.widget)
+        .whereType<ui.PressSurface>()
+        .single;
     final probe =
         boundary.globalToLocal(bounds.center - const Offset(12, 0)) * 1.25;
     final pixels = (await image.toByteData(
@@ -336,17 +338,17 @@ Element _toolbarMoreButton() {
   final anchor = _elements().singleWhere(
     (element) => element.widget.key == const ValueKey('library-more-menu'),
   );
-  return _elements(
-    anchor,
-  ).singleWhere((element) => element.widget is flapp.DashboardIconButton);
+  return _elements(anchor)
+      .singleWhere((element) => element.widget is flapp.DashboardIconButton);
 }
 
 void _checkToolbar(String prefix) {
   final action = _toolbarMoreButton();
   final bounds = _rect(action);
-  final surface = _elements(
-    action,
-  ).map((element) => element.widget).whereType<ui.PressSurface>().single;
+  final surface = _elements(action)
+      .map((element) => element.widget)
+      .whereType<ui.PressSurface>()
+      .single;
   _geometry['$prefix-toolbar-more'] = [
     bounds.left,
     bounds.top,
@@ -357,9 +359,8 @@ void _checkToolbar(String prefix) {
     bounds.size == Size.square(ui.TonalButtonSize.bar.button),
     '$prefix-toolbar-more-keeps-shared-bar-size',
   );
-  final panes = _elements(
-    action,
-  ).where((element) => element.widget is ui.LiquidGlass);
+  final panes = _elements(action)
+      .where((element) => element.widget is ui.LiquidGlass);
   if (_glassEnabled.value) {
     _require(
       panes.length == 1 && ui.TonalButtonTheme.glassOf(action),
@@ -476,9 +477,9 @@ Element _luaSwitch(int appId) {
 ({Rect track, Rect thumb}) _switchParts(int appId) {
   // Switch paints the track and thumb as the first two stack children.
   final stack =
-      _elements(
-            _luaSwitch(appId),
-          ).firstWhere((element) => element.widget is Stack).findRenderObject()!
+      _elements(_luaSwitch(appId))
+              .firstWhere((element) => element.widget is Stack)
+              .findRenderObject()!
           as RenderStack;
   final track = stack.firstChild!;
   final thumb = stack.childAfter(track)!;
@@ -607,6 +608,67 @@ Future<void> _runLuaToggle(_FixtureLibrary library, int appId) async {
   _require(_errors.isEmpty, 'lua-toggle-has-no-render-errors');
 }
 
+Future<void> _checkLibraryViews(_FixtureServices services) async {
+  final anchor = _elements().singleWhere(
+    (element) => element.widget.key == const ValueKey('library-view-menu'),
+  );
+  final button = _elements(anchor)
+      .map((element) => element.widget)
+      .whereType<flapp.DashboardIconButton>()
+      .single;
+  button.onPressed!();
+  await _settle();
+  await _capture('10-library-view-menu');
+  final popup = _elements().singleWhere(
+    (element) => element.widget is ui.PopupMenu,
+  );
+  final menu = popup.widget as ui.PopupMenu;
+  final styles = menu.items.singleWhere(
+    (item) => item.label == popup.l10n.style,
+  );
+  final covers = styles.subItems.singleWhere(
+    (item) => item.label == popup.l10n.coverView,
+  );
+  Navigator.of(popup).pop();
+  covers.onPressed!();
+  await _nextFrame();
+  final grid = _elements().singleWhere(
+    (element) => element.widget.key == const PageStorageKey('library-0-covers'),
+  );
+  final incoming = grid
+      .findAncestorWidgetOfExactType<ui.FadeThroughTransition>()!;
+  while (incoming.animation.value < .48) {
+    await _nextFrame();
+  }
+  _require(
+    incoming.animation.value < 1,
+    'cover-transition-has-intermediate-frame',
+  );
+  await _capture('11-library-layout-transition');
+  await _settle();
+  _checkCards('covers', columns: 4);
+  await _capture('12-library-covers');
+  final preferences = services.settingsController;
+  await preferences.libraryLayout.set(LibraryLayout.compact);
+  await _settle();
+  _require(
+    !_elements().any((element) => element.widget is ui.Switch),
+    'compact-covers-use-context-actions',
+  );
+  await _capture('13-library-compact-covers');
+  await preferences.libraryStyle.set(LibraryStyle.grid);
+  await preferences.librarySize.set(LibrarySize.small);
+  await _settle();
+  await _capture('14-library-compact-cards');
+  await preferences.libraryStyle.set(LibraryStyle.table);
+  await _settle();
+  _require(
+    _elements().any((element) => element.widget is flapp.RecordTableRow),
+    'compact-table-shows-game-rows',
+  );
+  await _capture('15-library-compact-table');
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _output = Directory(Platform.environment['FLSTEAMLUA_VISUAL_OUTPUT']!);
@@ -706,6 +768,7 @@ Future<void> main() async {
     await _settle();
     _checkToolbar('flat');
     await _capture('09-lua-library-flat-toolbar', checkFlatToolbar: true);
+    await _checkLibraryViews(services);
     _require(_networkAttempts.isEmpty, 'no-network-attempts');
     _require(services.tasks.tasks.isEmpty, 'browsing-starts-no-tasks');
     _require(!services.initialized, 'fixture-skips-background-initialization');

@@ -29,6 +29,7 @@ import '../features/kernel/kernel_models.dart';
 import '../features/kernel/kernel_settings_page.dart';
 import '../features/library/lua_directories_page.dart';
 import '../features/library/library_service.dart';
+import '../features/logs/logs_page.dart';
 import '../features/network/network_settings_page.dart';
 import '../features/preferences/preferences_controller.dart';
 import '../features/preferences/preferences_page.dart';
@@ -36,6 +37,7 @@ import '../features/preferences/settings_controller.dart';
 import '../features/steam/steam_close_action.dart';
 import '../features/steam/steam_purification_action.dart';
 import '../features/store/steam_store_integration_page.dart';
+import '../features/tools/tool_pages.dart';
 import '../platform/desktop/update_service.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -292,6 +294,22 @@ class SettingsPage extends StatelessWidget {
           ui.generateSection(
             title: context.l10n.other,
             items: [
+              _SettingsRow(
+                key: const ValueKey('logs-settings'),
+                glyph: flapp.AppGlyphs.logs,
+                title: context.l10n.logsTitle,
+                onPressed: () => onOpenPage(
+                  LogsPage(service: services.logs, settings: settings),
+                ),
+              ),
+              _SettingsRow(
+                key: const ValueKey('diagnostics-settings'),
+                glyph: flapp.AppGlyphs.status,
+                title: context.l10n.environmentDiagnostics,
+                onPressed: () => onOpenPage(
+                  DiagnosticsPage(service: services.tools.service),
+                ),
+              ),
               _SettingsRow(
                 key: const ValueKey('about-settings'),
                 glyph: flapp.AppGlyphs.info,

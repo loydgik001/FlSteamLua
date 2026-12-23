@@ -10,6 +10,7 @@ import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/achievements/achievement_models.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
 import 'package:fl_steam_lua/features/patching/cw_authorization.dart';
+import 'package:fl_steam_lua/features/patching/ticket_authorization.dart';
 import 'package:fl_steam_lua/features/tools/denuvo_extraction_service.dart';
 import 'package:fl_steam_lua/features/tools/extraction/extraction_activity.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,77 +85,147 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test('CW export renews the file window while extraction metadata and Steam credentials remain unchanged', () async {
-    service.submit(
-      480,
-      game: const GameEntry(appId: 480, name: 'Fixture'),
-      format: TicketExportFormat.cw,
-    );
-    await _idle(tasks);
-    expect(tasks.tasks.single.status, TaskStatus.succeeded);
-    expect(tasks.tasks.single.activity, isA<ExtractionActivity>());
-    final original = service.records.single;
-    final first = await service.readTicket(original);
-    expect(first.createdAt, now);
-    expect(first.expiresAt, now.add(CwAuthorizationFile.validity));
-    now = now.add(const Duration(minutes: 45));
-    expect(original.isExpiredAt(now), isTrue);
-    final exported = await service.exportFile(original, TicketExportFormat.cw);
-    final second = parseAuthorizationTicketFile(
-      exported.path,
-      await exported.readAsBytes(),
-    );
-    expect(second.createdAt, now);
-    expect(second.expiresAt, now.add(CwAuthorizationFile.validity));
-    expect(second.appTicket, first.appTicket);
-    expect(second.eTicket, first.eTicket);
-    expect(service.records.single.createdAt, original.createdAt);
-    expect(service.records.single.cwExportedAt, now);
-    expect(service.records.single.isExpiredAt(now), isFalse);
-    expect(calls, [480]);
-    final current = await service.readTicket(service.records.single);
-    expect(current.createdAt, now);
-    final text = await service.exportFile(original, TicketExportFormat.text);
-    expect(
-      parseAuthorizationTicketFile(text.path, await text.readAsBytes()).eTicket,
-      first.eTicket,
-    );
-    final history = await File(
-      paths.file(p.join('data', 'denuvo_extraction_history.json')),
-    ).readAsString();
-    expect(history, isNot(contains('appTicketBase64')));
-    final loaded = DenuvoExtractionService(
-      paths: paths,
-      settings: settings,
-      tasks: tasks,
-      library: library,
-      extractTickets: ({required appId, required steamPath}) async =>
-          _ticket(appId),
-    );
-    try {
-      await loaded.load();
-      expect(loaded.records.single.cwExportedAt, now);
-      await loaded.delete(loaded.records);
-      expect(loaded.records, isEmpty);
-      expect(await Directory(service.directoryOf(original)).exists(), isFalse);
-    } finally {
-      loaded.dispose();
-    }
-  });
+  test(
+    'CW export keeps ETicket validity anchored to extraction time',
+    () async {
+      service.submit(
+        480,
+        game: const GameEntry(appId: 480, name: 'Fixture'),
+        format: TicketExportFormat.cw,
+      );
+      await _idle(tasks);
+      expect(tasks.tasks.single.status, TaskStatus.succeeded);
+      expect(tasks.tasks.single.activity, isA<ExtractionActivity>());
+      final original = service.records.single;
+      final extractedAt = now;
+      final first = await service.readTicket(original);
+      expect(first.createdAt, extractedAt);
+      expect(
+        first.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      now = now.add(const Duration(minutes: 45));
+      expect(original.isExpiredAt(now), isTrue);
+      final exported = await service.exportFile(
+        original,
+        TicketExportFormat.cw,
+      );
+      final second = parseAuthorizationTicketFile(
+        exported.path,
+        await exported.readAsBytes(),
+      );
+      expect(second.createdAt, extractedAt);
+      expect(
+        second.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      expect(second.appTicket, first.appTicket);
+      expect(second.eTicket, first.eTicket);
+      expect(service.records.single.createdAt, original.createdAt);
+      expect(service.records.single.cwExportedAt, now);
+      expect(
+        service.records.single.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      expect(service.records.single.isExpiredAt(now), isTrue);
+      expect(calls, [480]);
+      final current = await service.readTicket(service.records.single);
+      expect(current.createdAt, extractedAt);
+      expect(
+        current.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      final text = await service.exportFile(original, TicketExportFormat.text);
+      expect(
+        parseAuthorizationTicketFile(
+          text.path,
+          await text.readAsBytes(),
+        ).eTicket,
+        first.eTicket,
+      );
+      final history = await File(
+        paths.file(p.join('data', 'denuvo_extraction_history.json')),
+      ).readAsString();
+      expect(history, isNot(contains('appTicketBase64')));
+      final loaded = DenuvoExtractionService(
+        paths: paths,
+        settings: settings,
+        tasks: tasks,
+        library: library,
+        extractTickets: ({required appId, required steamPath}) async =>
+            _ticket(appId),
+      );
+      try {
+        await loaded.load();
+        expect(loaded.records.single.cwExportedAt, now);
+        await loaded.delete(loaded.records);
+        expect(loaded.records, isEmpty);
+        expect(
+          await Directory(service.directoryOf(original)).exists(),
+          isFalse,
+        );
+      } finally {
+        loaded.dispose();
+      }
+    },
+  );
 
-  test('TXT extraction has no CW expiration until exported as CW', () async {
+  test(
+    'TXT extraction starts ETicket validity without waiting for CW export',
+    () async {
+      service.submit(480);
+      await _idle(tasks);
+      final record = service.records.single;
+      final extractedAt = now;
+      expect(
+        record.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      final plain = await service.readTicket(record);
+      expect(plain.createdAt, extractedAt);
+      expect(
+        plain.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      now = now.add(const Duration(hours: 1));
+      expect(record.isExpiredAt(now), isTrue);
+      final exported = await service.exportFile(record, TicketExportFormat.cw);
+      final imported = parseAuthorizationTicketFile(
+        exported.path,
+        await exported.readAsBytes(),
+      );
+      final current = service.records.single;
+      expect(current.cwExportedAt, now);
+      expect(
+        current.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      expect(imported.createdAt, extractedAt);
+      expect(
+        imported.expiresAt,
+        extractedAt.add(AuthorizationTicket.eticketValidity),
+      );
+      expect(current.isExpiredAt(current.expiresAt), isTrue);
+    },
+  );
+
+  test('obtaining a new ETicket starts a fresh 30-minute window', () async {
     service.submit(480);
     await _idle(tasks);
-    final record = service.records.single;
-    expect(record.expiresAt, isNull);
-    final plain = await service.readTicket(record);
-    expect(plain.expiresAt, isNull);
-    now = now.add(const Duration(hours: 1));
-    await service.exportFile(record, TicketExportFormat.cw);
-    final current = service.records.single;
-    expect(current.cwExportedAt, now);
-    expect(current.expiresAt, now.add(CwAuthorizationFile.validity));
-    expect(current.isExpiredAt(current.expiresAt!), isTrue);
+    final first = service.records.single;
+    final firstWindowEnd = first.expiresAt;
+
+    now = now.add(const Duration(minutes: 10));
+    service.submit(480);
+    await _idle(tasks);
+
+    final second = service.records.first;
+    expect(second.id, isNot(first.id));
+    expect(second.createdAt, now);
+    expect(second.expiresAt, now.add(AuthorizationTicket.eticketValidity));
+    expect(second.expiresAt.isAfter(firstWindowEnd), isTrue);
+    expect(first.expiresAt, firstWindowEnd);
+    expect(calls, [480, 480]);
   });
 
   test('failed extraction and a cancelled queued task do not block following games', () async {

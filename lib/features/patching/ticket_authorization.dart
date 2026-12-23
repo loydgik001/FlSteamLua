@@ -17,6 +17,8 @@ import 'ticket_lua_cleanup.dart';
 export 'ticket_lua_cleanup.dart';
 
 class AuthorizationTicket {
+  static const eticketValidity = Duration(minutes: 30);
+
   const AuthorizationTicket({
     required this.appId,
     required this.steamId,

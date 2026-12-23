@@ -28,7 +28,6 @@ import 'cloud_backups_sheet.dart';
 import 'cloud_storage_page.dart';
 import 'cloud_redirect_plugin_page.dart';
 import 'cloud_steam760_page.dart';
-import 'cloud_cleanup_page.dart';
 import 'cloud_migration_page.dart';
 import 'cloud_stats_page.dart';
 import 'cloud_save_diagnostics_sheet.dart';
@@ -365,21 +364,6 @@ class _CloudPageState extends State<CloudPage> {
                   label: context.l10n.cloudPluginCache,
                   glyph: flapp.AppGlyphs.memory,
                   onPressed: _caches,
-                ),
-                ui.PopupMenuItem(
-                  label: context.l10n.cloudCleanupTitle,
-                  glyph: flapp.AppGlyphs.delete,
-                  onPressed: () => Navigator.of(context).push(
-                    appui.buildAppPageRoute<void>(
-                      context: context,
-                      builder: (_) => CloudCleanupPage(
-                        service: service,
-                        steam: widget.steamProcess,
-                        tasks: widget.tasks,
-                        games: widget.games,
-                      ),
-                    ),
-                  ),
                 ),
                 ui.PopupMenuItem(
                   label: context.l10n.cloudRemoteMigration,

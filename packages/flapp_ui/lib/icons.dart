@@ -1970,6 +1970,152 @@ abstract final class AppGlyphs {
     ], role: GlyphRole.line),
   ]);
 
+  static const appGrid = Glyph([
+    GlyphBox(3.2, 3.2, 10.2, 10.2, 2.2),
+    GlyphBox(13.8, 3.2, 20.8, 10.2, 2.2),
+    GlyphBox(3.2, 13.8, 10.2, 20.8, 2.2),
+    GlyphBox(13.8, 13.8, 20.8, 20.8, 2.2),
+  ]);
+
+  static const fileConversion = Glyph([
+    GlyphPolyline([
+      GlyphVertex(4.3, 2.8, 2.6),
+      GlyphVertex(14.5, 2.8, 1),
+      GlyphVertex(19.7, 8, 1),
+      GlyphVertex(19.7, 21.2, 2.6),
+      GlyphVertex(4.3, 21.2, 2.6),
+    ], closed: true),
+    GlyphPath('M14.3 3 V6 Q14.3 8 16.3 8 H19.5', role: GlyphRole.detail),
+    GlyphPath(
+      'M8 11.6 H16 L14 9.6 M16 15.8 H8 L10 17.8',
+      role: GlyphRole.detail,
+    ),
+  ]);
+
+  static const ksConversion = Glyph([
+    GlyphPath(
+      'M4.5 4 V12.5 M10.3 4 L4.6 9.4 M7 7.2 L10.6 12.5',
+      role: GlyphRole.line,
+    ),
+    GlyphPath(
+      'M19.6 4.8 C18.2 3.3 13.9 3.5 13.9 6 C13.9 9 20 7.2 20 10.3 '
+      'C20 12.9 15.6 13.4 13.7 11.6',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M4.5 18 H19.5 M17 15.5 L19.5 18 L17 20.5', role: GlyphRole.line),
+  ]);
+
+  static const scriptExtraction = Glyph([
+    GlyphPath(
+      'M7.4 3.4 Q4.7 3.4 4.7 6.1 V9 Q4.7 11.5 2.6 12 '
+      'Q4.7 12.5 4.7 15 V17.9 Q4.7 20.6 7.4 20.6',
+      role: GlyphRole.line,
+    ),
+    GlyphPath(
+      'M16.6 3.4 Q19.3 3.4 19.3 6.1 V9 Q19.3 11.5 21.4 12 '
+      'Q19.3 12.5 19.3 15 V17.9 Q19.3 20.6 16.6 20.6',
+      role: GlyphRole.line,
+    ),
+    GlyphPath(
+      'M12 7.5 V16.5 M8.6 13.1 L12 16.5 L15.4 13.1',
+      role: GlyphRole.line,
+    ),
+  ]);
+
+  static const manifestMonitor = Glyph([
+    GlyphBox(3.9, 2.9, 20.1, 21.1, 3.4),
+    GlyphPath('M7.6 7.2 H16.4 M7.6 10.5 H11', role: GlyphRole.detail),
+    GlyphPath(
+      'M7 15.8 H9.2 L11 13.4 L13.2 18 L15 15.2 H17',
+      role: GlyphRole.detail,
+    ),
+  ]);
+
+  static const ticketAuthorization = Glyph([
+    GlyphPath(
+      'M5.3 4.8 H18.7 Q21 4.8 21 7.1 V9.2 A2.8 2.8 0 0 0 21 14.8 '
+      'V16.9 Q21 19.2 18.7 19.2 H5.3 Q3 19.2 3 16.9 V14.8 '
+      'A2.8 2.8 0 0 0 3 9.2 V7.1 Q3 4.8 5.3 4.8 Z',
+    ),
+    GlyphPath('M8.6 12 L11 14.4 L15.5 9.7', role: GlyphRole.detail),
+  ]);
+
+  static const ticketExtraction = Glyph([
+    GlyphPath(
+      'M8.4 8 H5 Q3 8 3 10 V12 A2.5 2.5 0 0 1 3 17 V18.6 '
+      'Q3 20.6 5 20.6 H19 Q21 20.6 21 18.6 V17 A2.5 2.5 0 0 1 21 12 '
+      'V10 Q21 8 19 8 H15.6',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M12 13.3 V3.1 M8.9 6.2 L12 3.1 L15.1 6.2', role: GlyphRole.line),
+    GlyphPath('M9 16.9 H15', role: GlyphRole.line),
+  ]);
+
+  static const gamePatch = Glyph([
+    GlyphPath(
+      'M4.2 13 L13 4.2 A4.8 4.8 0 0 1 19.8 11 L11 19.8 '
+      'A4.8 4.8 0 0 1 4.2 13 Z',
+    ),
+    GlyphPath(
+      'M6.4 10.8 L13.2 17.6 M10.8 6.4 L17.6 13.2',
+      role: GlyphRole.detail,
+    ),
+    GlyphCircle(12, 12, 1.1, role: GlyphRole.detail, solid: true),
+  ]);
+
+  static const gameTrainer = Glyph([
+    GlyphPath(
+      'M8 5.3 H16 C19 5.3 19.9 7.4 20.6 11 L21.5 16.3 '
+      'C22 19.6 19 20.2 17.3 18.3 L15.2 15.9 H8.8 L6.7 18.3 '
+      'C5 20.2 2 19.6 2.5 16.3 L3.4 11 C4.1 7.4 5 5.3 8 5.3 Z',
+    ),
+    GlyphPath('M6.1 10.6 H10.3 M8.2 8.5 V12.7', role: GlyphRole.detail),
+    GlyphPath('M16.2 7.9 L13.7 10.7 H17 L14.7 13.4', role: GlyphRole.detail),
+  ]);
+
+  static const lanTransfer = Glyph([
+    GlyphBox(2.8, 3.7, 11.5, 10.4, 1.8),
+    GlyphBox(12.5, 13.6, 21.2, 20.3, 1.8),
+    GlyphPath('M15 6 H18 Q20 6 20 8 V10.3 L17.8 8.1', role: GlyphRole.line),
+    GlyphPath('M9 18 H6 Q4 18 4 16 V13.7 L6.2 15.9', role: GlyphRole.line),
+  ]);
+
+  static const gameStatus = Glyph([
+    GlyphPath(
+      'M7.2 3.8 H16.8 Q21.3 3.8 21.3 8.3 V13 Q21.3 17.5 16.8 17.5 '
+      'H11.5 L6.8 20.6 Q5.9 21.2 5.9 20.1 V17.3 Q2.7 16.5 2.7 13 '
+      'V8.3 Q2.7 3.8 7.2 3.8 Z',
+    ),
+    GlyphPath('M6.1 10.6 H10.9 M8.5 8.2 V13', role: GlyphRole.detail),
+    GlyphCircle(14.1, 12.1, 1.15, role: GlyphRole.detail, solid: true),
+    GlyphCircle(17, 9.1, 1.15, role: GlyphRole.detail, solid: true),
+  ]);
+
+  static const shortcutRepair = Glyph([
+    GlyphPath(
+      'M11.3 4 H7 Q3 4 3 8 V17 Q3 21 7 21 H16 Q20 21 20 17 V12.7',
+      role: GlyphRole.line,
+    ),
+    GlyphPath(
+      'M3.4 17 L8.6 11.8 L13 16.2 L15.6 13.6 L19.7 17.7',
+      role: GlyphRole.line,
+    ),
+    GlyphPath(
+      'M17.4 2.5 Q17.9 6.3 21.7 6.8 Q17.9 7.3 17.4 11.1 '
+      'Q16.9 7.3 13.1 6.8 Q16.9 6.3 17.4 2.5 Z',
+    ),
+  ]);
+
+  static const clientVersions = Glyph([
+    GlyphPath(
+      'M8.8 18 H6.4 Q3 18 3 14.6 V7 Q3 3.6 6.4 3.6 H16.6 Q20 3.6 20 7 V9',
+      role: GlyphRole.line,
+    ),
+    GlyphPath('M3 8 H20', role: GlyphRole.line),
+    GlyphCircle(16.2, 15.9, 5.2),
+    GlyphPath('M16.2 13.3 V16 L18.1 17.1', role: GlyphRole.detail),
+  ]);
+
   static const iconTile = Glyph([
     GlyphBox(3, 3, 21, 21, 5),
     GlyphPolyline([

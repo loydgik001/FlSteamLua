@@ -34,6 +34,10 @@ Goldberg and Steamless install independently from their release histories and ar
 
 The service checks PE architecture, installs matching Steam API DLLs or loader, reads original interface versions and records actual `steam_settings` locations and digests. `regular` and `experimental` deploy settings beside each actual Steam API DLL; `steamClient` uses the configuration for the root loader. `regular` is FlSteamLua's single-player preset, restricting LAN/overlay categories; this does not imply every upstream regular binary lacks LAN support.
 
+All three GBE layouts read the `REG_BINARY` value `ETicket` from `HKCU\Software\Valve\Steam\Apps\<AppID>` for the game's AppID during each deployment. The service Base64-encodes the complete bytes and writes `ticket` under `[user::general]` in every actual `steam_settings/configs.user.ini`. Deployments with a missing or empty registry value use the existing `ticket`. The SteamID uses the value selected in the deployment form.
+
+The get icon on the editor's encrypted app ticket row opens a side sheet for dropping or selecting a TXT/CW authorization file, or finding a registry ticket for the current game's AppID. Filling updates the draft at the selected configuration location, and Save writes it with the currently edited account value.
+
 The editor defaults to the first recorded active DLL/loader location and can switch when more than one applies. Each saves independently. Visual and raw modes share a draft; opening creates no missing files or example deployment. Save validates and writes changed files only at the selected location, preserving untouched comments, unknown properties and original types. Leaving or switching locations confirms unsaved changes.
 
 Account, AppID, language and avatar actions stage drafts first. Accounts and avatars come from local Steam configuration and avatarcache; language prefers the game's `UserConfig.language`. Avatar selection changes neither identity nor its enable switch. Save handles competing PNG/JPEG formats through the same `.bak` transaction.
