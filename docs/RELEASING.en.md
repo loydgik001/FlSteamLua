@@ -64,7 +64,7 @@ Resume interrupted uploads with `-SkipBuild`. Local hashes, source archive, chec
 
 ## Individual steps and GitHub
 
-`tag-release.ps1` checks a clean tree, version, CHANGELOG and tag, pushing Gitee by default. `get-release-notes.ps1` extracts a version and `publish-gitee-release.ps1` publishes the tag, notes and attachments. Script parameter declarations define arguments. Gitee publication adds missing attachments idempotently without deleting existing ones.
+`tag-release.ps1` checks a clean tree, version, CHANGELOG and tag, pushing Gitee by default. `get-release-notes.ps1` extracts a version and `publish-gitee-release.ps1` publishes the tag, notes and attachments. Script parameter declarations define arguments. Before uploading, Gitee publication keeps attachments (including SHA-256 sidecars) for only the latest five releases and deletes attachments from earlier releases while preserving release records and tags; retained versions continue to receive missing attachments idempotently.
 
 The GitHub project is `https://github.com/loydgik001/FlSteamLua`. Synchronize explicitly through a separate GitHub remote. Gitee pushes do not trigger `.github/workflows/release.yml`; that workflow handles GitHub tag pushes only.
 

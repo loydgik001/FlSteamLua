@@ -49,14 +49,39 @@ if (!$release) {
     } | ConvertTo-Json
     $release = Invoke-RestMethod -Method Post -Uri "$base/releases" -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 30
 }
-if (!$release.id) { throw 'Gitee returned a release without an ID.' }
-$existing = @()
+if ("$($release.id)" -notmatch '^[1-9][0-9]*$') { throw 'Gitee returned a release without a valid ID.' }
+
+function Get-GiteeReleaseAttachments([long]$ReleaseId) {
+    $page = 1
+    do {
+        $batch = Invoke-RestMethod -Uri "$base/releases/$ReleaseId/attach_files?per_page=100&page=$page" -Headers $headers -TimeoutSec 30
+        foreach ($attachment in $batch) { $attachment }
+        $page++
+    } while ($batch.Count -eq 100)
+}
+
+$releases = @()
 $page = 1
 do {
-    $batch = Invoke-RestMethod -Uri "$base/releases/$($release.id)/attach_files?per_page=100&page=$page" -Headers $headers -TimeoutSec 30
-    $existing += $batch
+    $batch = Invoke-RestMethod -Uri "$base/releases?per_page=100&page=$page&direction=desc" -Headers $headers -TimeoutSec 30
+    foreach ($item in $batch) {
+        if ("$($item.id)" -notmatch '^[1-9][0-9]*$') { throw 'Gitee returned a release without a valid ID.' }
+        $releases += $item
+    }
     $page++
 } while ($batch.Count -eq 100)
+$retained = @($releases | Select-Object -First 5)
+if ($release.id -notin $retained.id) { throw 'Current release is not among the latest five Gitee releases. Publish a new version.' }
+foreach ($oldRelease in ($releases | Select-Object -Skip 5)) {
+    # Collect every page before deleting so attachment pagination does not shift.
+    $attachments = @(Get-GiteeReleaseAttachments -ReleaseId $oldRelease.id)
+    foreach ($attachment in $attachments) {
+        if ("$($attachment.id)" -notmatch '^[1-9][0-9]*$') { throw 'Gitee returned an attachment without a valid ID.' }
+        $null = Invoke-RestMethod -Method Delete -Uri "$base/releases/$($oldRelease.id)/attach_files/$($attachment.id)" -Headers $headers -TimeoutSec 30
+        Write-Output "Removed old release attachment: $($oldRelease.tag_name)/$($attachment.name)"
+    }
+}
+$existing = @(Get-GiteeReleaseAttachments -ReleaseId $release.id)
 foreach ($file in $artifacts) {
     $published = @($existing | Where-Object { $_.name -eq $file.Name })
     if ($published.Count) {

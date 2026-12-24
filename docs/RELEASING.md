@@ -64,7 +64,7 @@ pwsh -File ./scripts/release-gitee.ps1 -Commit
 
 ## 分步发布与 GitHub
 
-`tag-release.ps1` 检查干净工作区、版本、CHANGELOG 与 tag，默认推送 Gitee。`get-release-notes.ps1` 提取指定版本，`publish-gitee-release.ps1` 发布 tag、说明和附件；参数以脚本声明为准。Gitee API 发布幂等补传，不删除已有附件。
+`tag-release.ps1` 检查干净工作区、版本、CHANGELOG 与 tag，默认推送 Gitee。`get-release-notes.ps1` 提取指定版本，`publish-gitee-release.ps1` 发布 tag、说明和附件；参数以脚本声明为准。Gitee 发布在上传前仅保留最新五个发行版本的附件（含 SHA-256 校验文件），删除更早版本的附件但保留发行记录和 tag；保留版本继续幂等补传。
 
 GitHub 项目为 `https://github.com/loydgik001/FlSteamLua`。需要同步时明确推送到独立 GitHub remote；Gitee 推送不触发 `.github/workflows/release.yml`，该工作流仅用于 GitHub tag 推送。
 

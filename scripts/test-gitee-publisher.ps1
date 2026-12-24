@@ -12,6 +12,9 @@ $global:giteePublisherFixture = @{
     completeRelease = $false
     wrongChecksum = $false
     commit = '1' * 40
+    releasePages = @{ 1 = @(123..119 | ForEach-Object { [pscustomobject]@{ id = $_; tag_name = "v0.1.$_" } }) }
+    attachmentPages = @{}
+    pendingAttachments = [Collections.Generic.HashSet[string]]::new()
 }
 
 function git {
@@ -51,6 +54,12 @@ function Invoke-RestMethod {
         $global:giteePublisherFixture.calls.Add('create')
         return [pscustomobject]@{ id = 123 }
     }
+    if ($Method -eq 'Get' -and $Uri -match '^https://gitee.com/api/v5/repos/LoyDgIk/FlSteamLua/releases\?per_page=100&page=([0-9]+)&direction=desc$') {
+        $page = [int]$Matches[1]
+        if (!$global:giteePublisherFixture.releasePages.ContainsKey($page)) { throw 'Unexpected release page.' }
+        $global:giteePublisherFixture.calls.Add("releases:$page")
+        return ,$global:giteePublisherFixture.releasePages[$page]
+    }
     if ($Method -eq 'Get' -and $Uri -eq 'https://gitee.com/api/v5/repos/LoyDgIk/FlSteamLua/releases/123/attach_files?per_page=100&page=1') {
         $global:giteePublisherFixture.calls.Add('attachments')
         if ($global:giteePublisherFixture.existingRelease) {
@@ -66,8 +75,24 @@ function Invoke-RestMethod {
         }
         return ,@()
     }
+    if ($Method -eq 'Get' -and $Uri -match '^https://gitee.com/api/v5/repos/LoyDgIk/FlSteamLua/releases/([0-9]+)/attach_files\?per_page=100&page=([0-9]+)$') {
+        $key = "$($Matches[1]):$($Matches[2])"
+        $global:giteePublisherFixture.calls.Add("attachments:$key")
+        if ($global:giteePublisherFixture.attachmentPages.ContainsKey($key)) {
+            return ,$global:giteePublisherFixture.attachmentPages[$key]
+        }
+        return ,@()
+    }
+    if ($Method -eq 'Delete' -and $Uri -match '^https://gitee.com/api/v5/repos/LoyDgIk/FlSteamLua/releases/([0-9]+)/attach_files/([0-9]+)$') {
+        if (!$global:giteePublisherFixture.pendingAttachments.Remove("$($Matches[1])/$($Matches[2])")) {
+            throw 'Unexpected attachment deletion.'
+        }
+        $global:giteePublisherFixture.calls.Add("delete:$($Matches[1]):$($Matches[2])")
+        return $null
+    }
     if ($Method -eq 'Post' -and $Uri -eq 'https://gitee.com/api/v5/repos/LoyDgIk/FlSteamLua/releases/123/attach_files') {
         if ($Form.file -isnot [IO.FileInfo]) { throw 'Attachment must be an actual multipart file.' }
+        if ($global:giteePublisherFixture.pendingAttachments.Count) { throw 'Upload attempted before freeing old attachment storage.' }
         $global:giteePublisherFixture.calls.Add('upload:' + $Form.file.Name)
         return [pscustomobject]@{ name = $Form.file.Name; size = $Form.file.Length }
     }
@@ -84,19 +109,19 @@ try {
     $publisher = Join-Path $PSScriptRoot 'publish-gitee-release.ps1'
     $arguments = @{ Tag = 'v0.2.0'; NotesPath = $notes; Files = @(Join-Path $fixture 'setup.*') }
     & $publisher @arguments | Out-Null
-    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,create,attachments,upload:setup.zip,upload:setup.zip.sha256') {
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,create,releases:1,attachments,upload:setup.zip,upload:setup.zip.sha256') {
         throw "Unexpected create sequence: $global:giteePublisherFixture.calls"
     }
     $global:giteePublisherFixture.calls.Clear()
     $global:giteePublisherFixture.missingStatus = 200
     & $publisher @arguments | Out-Null
-    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,create,attachments,upload:setup.zip,upload:setup.zip.sha256') {
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,create,releases:1,attachments,upload:setup.zip,upload:setup.zip.sha256') {
         throw 'Gitee HTTP 200/null must create the missing release.'
     }
     $global:giteePublisherFixture.calls.Clear()
     $global:giteePublisherFixture.existingRelease = $true
     & $publisher @arguments | Out-Null
-    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,attachments,upload:setup.zip.sha256') {
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,releases:1,attachments,upload:setup.zip.sha256') {
         throw "Unexpected resume sequence: $global:giteePublisherFixture.calls"
     }
     $global:giteePublisherFixture.calls.Clear()
@@ -107,14 +132,14 @@ try {
     } catch {
         if ($_.Exception.Message -notlike 'Published attachment differs*') { throw }
     }
-    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,attachments') {
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,releases:1,attachments') {
         throw 'Conflicting attachment must not be overwritten.'
     }
     $global:giteePublisherFixture.calls.Clear()
     $global:giteePublisherFixture.wrongSize = $false
     $global:giteePublisherFixture.completeRelease = $true
     & $publisher @arguments | Out-Null
-    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,attachments,checksum') {
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,releases:1,attachments,checksum') {
         throw 'Complete release must verify the checksum without uploading again.'
     }
     $global:giteePublisherFixture.calls.Clear()
@@ -125,6 +150,56 @@ try {
     } catch {
         if ($_.Exception.Message -notlike 'Published checksum differs*') { throw }
     }
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,releases:1,attachments,checksum') {
+        throw 'Conflicting checksum must not be overwritten.'
+    }
+    $global:giteePublisherFixture.calls.Clear()
+    $global:giteePublisherFixture.existingRelease = $false
+    $global:giteePublisherFixture.wrongChecksum = $false
+    $global:giteePublisherFixture.releasePages = @{
+        1 = @(123..24 | ForEach-Object { [pscustomobject]@{ id = $_; tag_name = "v0.1.$_" } })
+        2 = @([pscustomobject]@{ id = 23; tag_name = 'v0.1.23' })
+    }
+    $global:giteePublisherFixture.attachmentPages = @{
+        '118:1' = @(1..100 | ForEach-Object { [pscustomobject]@{ id = $_; name = "archive-$_.zip" } })
+        '118:2' = @([pscustomobject]@{ id = 101; name = 'archive.zip.sha256' })
+        '23:1' = @(
+            [pscustomobject]@{ id = 1; name = 'old.zip' }
+            [pscustomobject]@{ id = 2; name = 'old.zip.sha256' }
+        )
+    }
+    foreach ($entry in $global:giteePublisherFixture.attachmentPages.GetEnumerator()) {
+        foreach ($attachment in $entry.Value) {
+            $null = $global:giteePublisherFixture.pendingAttachments.Add("$($entry.Key.Split(':')[0])/$($attachment.id)")
+        }
+    }
+    & $publisher @arguments | Out-Null
+    $calls = $global:giteePublisherFixture.calls
+    $deleted = @($calls | Where-Object { $_.StartsWith('delete:') })
+    $expectedDeleted = @(1..101 | ForEach-Object { "delete:118:$_" }) + @('delete:23:1', 'delete:23:2')
+    if (($deleted -join ',') -ne ($expectedDeleted -join ',') -or $global:giteePublisherFixture.pendingAttachments.Count) {
+        throw 'Every attachment and checksum outside the latest five releases must be deleted.'
+    }
+    if (@($calls | Where-Object { $_ -match '^attachments:(123|122|121|120|119):' }).Count) {
+        throw 'The latest five releases must retain their attachments.'
+    }
+    if ($calls.IndexOf('releases:2') -lt 0 -or $calls.IndexOf('releases:2') -ge $calls.IndexOf('delete:118:1') -or
+        $calls.IndexOf('attachments:118:2') -ge $calls.IndexOf('delete:118:1') -or
+        $calls.IndexOf('upload:setup.zip') -lt $calls.IndexOf('delete:23:2')) {
+        throw 'Release and attachment pagination must finish before cleanup, and cleanup must finish before upload.'
+    }
+    $global:giteePublisherFixture.calls.Clear()
+    $global:giteePublisherFixture.existingRelease = $true
+    $global:giteePublisherFixture.releasePages = @{ 1 = @(128..123 | ForEach-Object { [pscustomobject]@{ id = $_; tag_name = "v0.1.$_" } }) }
+    try {
+        & $publisher @arguments | Out-Null
+        throw 'A release outside the latest five was accepted.'
+    } catch {
+        if ($_.Exception.Message -notlike 'Current release is not among the latest five*') { throw }
+    }
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,releases:1') {
+        throw 'An old release must be rejected before deleting or uploading attachments.'
+    }
     $global:giteePublisherFixture.calls.Clear()
     $global:giteePublisherFixture.tagExists = $false
     try {
@@ -134,7 +209,7 @@ try {
         if ($_.Exception.Message -ne 'Push the release tag to Gitee before publishing.') { throw }
     }
     if ($global:giteePublisherFixture.calls.Count) { throw 'Missing tag must not create a remote release.' }
-    Write-Output 'PASS: create, resume, conflicting attachment and missing-tag boundary; no external writes.'
+    Write-Output 'PASS: create, resume, attachment/checksum conflicts, latest-five retention, pagination, cleanup before upload and old/missing-tag boundaries; no external writes.'
 } finally {
     $env:GITEE_ACCESS_TOKEN = $oldToken
     Remove-Variable -Name giteePublisherFixture -Scope Global
