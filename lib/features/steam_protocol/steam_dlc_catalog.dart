@@ -80,6 +80,9 @@ class SteamDlcCatalogService {
 
   final KeyCacheService keyCache;
 
+  SteamDlcCatalog fromMetadata(SteamAppInfo main) =>
+      _build(main, _listedDlcIds(main), const {});
+
   Future<SteamDlcCatalog> load(
     int appId, {
     TaskContext? task,

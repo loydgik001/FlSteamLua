@@ -65,6 +65,63 @@ abstract final class AppGlyphs {
 
   static const clock = requests;
 
+  static const recentPlay = Glyph([
+    GlyphBox(3.3, 5.2, 20.7, 20.6, 3.2),
+    GlyphPath('M7.6 3 V7 M16.4 3 V7', role: GlyphRole.line),
+    GlyphPath('M3.3 9 H20.7', role: GlyphRole.detail),
+    GlyphPath(
+      'M10.5 12.5 L14.4 14.9 L10.5 17.3 Z',
+      role: GlyphRole.detail,
+      solid: true,
+    ),
+  ]);
+
+  static const folder = Glyph([
+    GlyphPath(
+      'M3 7 Q3 4.2 5.8 4.2 H9 L11.5 7 H18.2 Q21 7 21 9.8 V16.8 '
+      'Q21 19.6 18.2 19.6 H5.8 Q3 19.6 3 16.8 Z',
+    ),
+    GlyphPath('M3.5 10 H20.5', role: GlyphRole.detail),
+  ]);
+
+  static const drive = Glyph([
+    GlyphBox(2.8, 12.5, 21.2, 20, 2.7),
+    GlyphPath(
+      'M3 14 L5.6 5.8 Q6.1 4 8 4 H16 Q17.9 4 18.4 5.8 L21 14',
+      role: GlyphRole.line,
+    ),
+    GlyphCircle(17.6, 16.3, 1.1, solid: true, role: GlyphRole.detail),
+    GlyphPath('M6.5 16.3 H10', role: GlyphRole.detail),
+  ]);
+
+  static const branch = Glyph([
+    GlyphCircle(6.5, 5.4, 2.5),
+    GlyphCircle(6.5, 18.6, 2.5),
+    GlyphCircle(17.5, 5.4, 2.5),
+    GlyphPath(
+      'M6.5 7.9 V16.1 M17.5 7.9 Q17.5 12 13.4 12 H10.6 Q6.5 12 6.5 16.1',
+      role: GlyphRole.line,
+    ),
+  ]);
+
+  static const _speaker = GlyphPath(
+    'M4.4 8.8 H7 L12.5 4.1 V19.9 L7 15.2 H4.4 Q3 15.2 3 13.8 V10.2 Q3 8.8 4.4 8.8 Z',
+  );
+  static const volume = Glyph([
+    _speaker,
+    GlyphPath(
+      'M16 9 Q18.6 12 16 15 M18.9 6 Q24 12 18.9 18',
+      role: GlyphRole.line,
+    ),
+  ]);
+  static const muted = Glyph([
+    _speaker,
+    GlyphPath(
+      'M16.2 9.5 L21.2 14.5 M21.2 9.5 L16.2 14.5',
+      role: GlyphRole.line,
+    ),
+  ]);
+
   static const connections = Glyph([
     GlyphCircle(12, 5.2, 2.4),
     GlyphCircle(5.2, 17.6, 2.4),

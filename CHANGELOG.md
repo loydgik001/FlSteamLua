@@ -3,6 +3,46 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.45] - 2026-12-18
+
+### 中文
+
+#### 新增
+
+- 游戏库详情支持对照本地版本、Steam 分支和 Depot 清单。
+- 游戏库详情增加应用信息页。
+- 游戏库详情增加官方素材图库。
+- 商店详情支持预告片播放。
+- 商店详情增加购买版本与试玩版入口。
+- 内容源脚本增加 AES-GCM 解密接口。
+- KeySteam 内容源支持新版 `shiki~` 加密 Lua 参数。
+
+#### 改进
+
+- 重新设计游戏库与商店详情的布局和滚动导航。
+- 商店详情展示完整官方图文介绍。
+- 商店详情补充系统配置、语言和内容评级信息。
+- 游戏库 DLC 展示增加分页和已安装标记。
+
+### English
+
+#### Added
+
+- Library game details compare installed builds, Steam branches and depot manifests.
+- Added an application information tab to library game details.
+- Added an official artwork gallery to library game details.
+- Store details support trailer playback.
+- Added purchase edition and demo links to store details.
+- Added AES-GCM decryption to content-source scripts.
+- KeySteam supports the newer `shiki~` encrypted Lua parameters.
+
+#### Improved
+
+- Redesigned layouts and scrolling navigation for library and store details.
+- Store details display full official descriptions and illustrations.
+- Expanded store details with system requirements, languages and content ratings.
+- Library DLC browsing now has pagination and installed-content indicators.
+
 ## [0.1.44] - 2026-12-18
 
 ### 中文

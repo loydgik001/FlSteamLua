@@ -446,7 +446,178 @@
   "changeLuaState": "Change Lua state",
   "aboutThisGame": "About this game",
   "steamStore": "Steam store",
-  "storeDetailsAreUnavailableLocalGameActionsRemainAvailable": "Store details are unavailable. Local game actions remain available.",
+  "gameArtwork": "Artwork",
+  "gameArtworkHero": "Background",
+  "gameArtworkPortrait": "Portrait cover",
+  "gameArtworkHeader": "Landscape cover",
+  "gameArtworkLogo": "Logo",
+  "gameArtworkEmpty": "No library artwork is available",
+  "gameLocalOverview": "Overview",
+  "gameLocalVersions": "Builds",
+  "gameLocalDepots": "Depots",
+  "gameLocalApplication": "App info",
+  "gameLocalLatest": "Latest build",
+  "gameLocalInstalled": "Local build",
+  "gameLocalBuild": "Build updated",
+  "gameLocalBranch": "Branch",
+  "gameLocalUpdated": "Branch updated",
+  "gameLocalInstalledManifest": "Local manifest",
+  "gameLocalLatestManifest": "Branch manifest",
+  "gameLocalVersionMatches": "Matches",
+  "gameLocalVersionDiffers": "Different",
+  "gameLocalUpdateUnavailable": "No build published for this branch",
+  "gameLocalSharedDepot": "Shared by AppID {id}",
+  "@gameLocalSharedDepot": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalDlcDepot": "DLC {id}",
+  "@gameLocalDlcDepot": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "gameDepotId": "Depot {id}",
+  "@gameDepotId": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalNoDepots": "No depot information available",
+  "gameLocalMetadataError": "Could not refresh SteamCMD data",
+  "gameLocalDataUnavailable": "No game information available",
+  "gameLocalManifestError": "Could not read the local installation manifest",
+  "gameLocalCached": "Showing cached data",
+  "gameLocalLocation": "Local files",
+  "gameLocalTargetBuild": "Target build",
+  "gameLocalChangeNumber": "Change number",
+  "gameLocalBranchPassword": "Password required",
+  "gameLocalNoBranches": "No published branches",
+  "gameLocalComparison": "Build comparison",
+  "gameLocalBranchList": "Branches",
+  "gameLocalBranchMatch": "Up to date",
+  "gameLocalBranchDifferent": "Builds differ",
+  "gameLocalSizeBreakdown": "Installed content",
+  "gameLocalMain": "Base game",
+  "gameLocalOther": "Other",
+  "gameLocalInstalledCount": "{count} installed depots",
+  "@gameLocalInstalledCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalManifestMatch": "{matched} of {count} comparable manifests match",
+  "@gameLocalManifestMatch": {
+    "placeholders": {
+      "matched": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalPinnedManifest": "Lua pin",
+  "gameLocalPinsError": "Could not read pinned manifests",
+  "gameLocalDownload": "Download size",
+  "gameLocalDepotSize": "Unpacked size",
+  "gameLocalCheckBranch": "View manifests",
+  "gameLocalOnly": "Local only",
+  "gameLocalUnavailable": "Not published",
+  "gameLocalNoDlc": "No DLC listed",
+  "gameLocalDlcCount": "{count} add-ons",
+  "@gameLocalDlcCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalShared": "Shared",
+  "gameSteamReviews": "Positive reviews",
+  "gameSteamDeck": "Steam Deck",
+  "gameDeckSupport": "{rating, select, verified{Verified} playable{Playable} unsupported{Unsupported} other{Unknown}}",
+  "@gameDeckSupport": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "gameIdCopied": "AppID copied",
+  "storeAddGame": "Add to library",
+  "storeMediaPrevious": "Previous media",
+  "storeMediaNext": "Next media",
+  "storePlayTrailer": "Play trailer",
+  "storePauseTrailer": "Pause",
+  "storeVideoFailed": "Could not play this trailer",
+  "storeVideoVolume": "Volume",
+  "storeMuteVideo": "Mute",
+  "storeUnmuteVideo": "Unmute",
+  "storeVideoProgress": "Playback position",
+  "storeEdition": "Editions & DLC",
+  "storeEditionsAndDemos": "Editions & demos",
+  "storeSpecsAndLanguages": "Specs & languages",
+  "storeContentAndLegal": "Ratings & notices",
+  "storeLanguageName": "Language",
+  "storeDetailsUnavailable": "Steam has no store details for this app right now.",
+  "storePublisher": "Publisher",
+  "storeDemo": "Demo",
+  "storePackages": "Purchase options",
+  "storePackageId": "Package {id}",
+  "@storePackageId": { "placeholders": { "id": { "type": "int" } } },
+  "storeDiscount": "-{percent}%",
+  "@storeDiscount": { "placeholders": { "percent": { "type": "int" } } },
+  "storeDlcCount": "DLC ({count})",
+  "@storeDlcCount": { "placeholders": { "count": { "type": "int" } } },
+  "storeDlcNamesUnavailable": "Could not load DLC names. You can still open each AppID.",
+  "storeFeatures": "Features",
+  "storeFullController": "Full controller support",
+  "storePartialController": "Partial controller support",
+  "storeSystemRequirements": "System requirements",
+  "storeMinimum": "Minimum",
+  "storeRecommended": "Recommended",
+  "storeRecommendations": "Steam recommendations",
+  "storeReviews": "Reviews",
+  "storeMetacritic": "Metacritic",
+  "storeAchievementCount": "Achievements ({count})",
+  "@storeAchievementCount": { "placeholders": { "count": { "type": "int" } } },
+  "storeContentNotes": "Content description",
+  "storeRatings": "Age ratings",
+  "storeRequiredAge": "Ages {age}+",
+  "@storeRequiredAge": { "placeholders": { "age": { "type": "int" } } },
+  "storeDrm": "Third-party DRM",
+  "storeThirdPartyAccount": "Third-party account",
+  "storeLegalNotice": "Legal notices",
+  "storeWebsite": "Official website",
+  "storeSupportWebsite": "Support website",
+  "storeSupportEmail": "Support email",
+  "storeTrailer": "Trailer",
+  "libraryLocalizedNames": "Localized names",
+  "libraryInterface": "Interface",
+  "libraryFullAudio": "Full audio",
+  "librarySubtitles": "Subtitles",
+  "libraryLaunchOptions": "Launch options",
+  "libraryCloudSettings": "Steam Cloud (UFS)",
+  "libraryCloudQuota": "Storage limit",
+  "libraryCloudMaxFiles": "File limit",
+  "libraryCloudRecursive": "Includes subfolders",
+  "libraryCloudFlat": "This folder only",
+  "libraryCloudRoot": "Root folder · {root}",
+  "@libraryCloudRoot": { "placeholders": { "root": { "type": "String" } } },
+  "libraryReleaseState": "{state, select, released{Released} prerelease{Pre-release} unavailable{Unavailable} other{{state}}}",
+  "@libraryReleaseState": { "placeholders": { "state": { "type": "String" } } },
+  "librarySteamLanguage": "{code, select, arabic{Arabic} brazilian{Portuguese (Brazil)} bulgarian{Bulgarian} czech{Czech} danish{Danish} dutch{Dutch} english{English} finnish{Finnish} french{French} german{German} greek{Greek} hungarian{Hungarian} indonesian{Indonesian} italian{Italian} japanese{Japanese} koreana{Korean} latam{Spanish (Latin America)} norwegian{Norwegian} polish{Polish} portuguese{Portuguese (Portugal)} romanian{Romanian} russian{Russian} schinese{Simplified Chinese} spanish{Spanish (Spain)} swedish{Swedish} tchinese{Traditional Chinese} thai{Thai} turkish{Turkish} ukrainian{Ukrainian} vietnamese{Vietnamese} other{{code}}}",
+  "@librarySteamLanguage": { "placeholders": { "code": { "type": "String" } } },
   "retry": "Retry",
   "developer": "Developer",
   "released": "Released",
@@ -4096,7 +4267,7 @@
   "dashboardDisableCloud": "Disable cloud saves",
   "openSteamDb": "Open SteamDB",
   "openTicketRegistry": "Open ticket registry",
-  "openSteamStore": "Open Steam store",
+  "openSteamStore": "Open Steam Store",
   "clearTicketAuthorization": "Clear tickets",
   "ticketClearDescription": "Clear this game's listed ticket values and old Lua ticket statements. An encrypted backup is saved first; restore it from Authorization tickets → Tools → Restore previous credentials.",
   "ticketNothingToClear": "No tickets or cached identity to clear for this game.",

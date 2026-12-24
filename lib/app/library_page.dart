@@ -22,6 +22,7 @@ import '../features/library/library_preferences.dart';
 import '../features/library/game_file_validation.dart';
 import '../features/content_sources/content_import_dialog.dart';
 import '../features/library/lua_editor_page.dart';
+import '../features/library/online_launch_button.dart';
 import '../features/steam_protocol/steam_dlc_catalog.dart';
 import '../features/lan_transfer/lan_transfer_page.dart';
 import '../features/library/game_card.dart';
@@ -990,40 +991,7 @@ class _LibraryPageState extends State<LibraryPage>
       mainAxisSize: MainAxisSize.min,
       children: [
         if (view.scope == 1) ...[
-          ui.PopupAnchor(
-            targetBuilder: (open) => IconButton(
-              key: ValueKey('online-launch-${game.appId}'),
-              tooltip: context.l10n.onlineLaunch,
-              onPressed: game.isRunning ? null : open,
-              icon: const ui.GlyphIcon(flapp.AppGlyphs.connections, size: 19),
-            ),
-            popupBuilder: (_) => ui.PopupMenu(
-              items: [
-                ui.PopupMenuItem(
-                  label: context.l10n.onlineFixOnly,
-                  glyph: flapp.AppGlyphs.connections,
-                  onPressed: () => showAction(
-                    context,
-                    () => _library.launch(
-                      game.appId,
-                      launchArguments: const ['-onlinefix'],
-                    ),
-                  ),
-                ),
-                ui.PopupMenuItem(
-                  label: context.l10n.onlineFixWithRealAppId,
-                  glyph: flapp.AppGlyphs.link,
-                  onPressed: () => showAction(
-                    context,
-                    () => _library.launch(
-                      game.appId,
-                      launchArguments: const ['-onlinefix', '-realappid'],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+          OnlineLaunchButton(game: game, library: _library),
           IconButton(
             tooltip: (game.isRunning
                 ? context.l10n.stopGame

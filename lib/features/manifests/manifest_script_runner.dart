@@ -114,6 +114,8 @@ Future<void> _runManifestScript(Map<String, Object?> message) async {
   JavascriptRuntime? runtime;
   try {
     runtime = getJavascriptRuntime(
+      // Windows Debug native frames exceed the engine's 256 KiB default.
+      stackSize: 512 * 1024,
       timeout: 5000,
       memoryLimit: 256 * 1024 * 1024,
       webApis: const JsWebApis(
@@ -179,7 +181,7 @@ Future<void> _runManifestScript(Map<String, Object?> message) async {
           crypto: Object.fromEntries([
             'randomHex', 'sha256', 'hmacSha256', 'verifyEd25519',
             'encryptChaCha20Poly1305', 'decryptChaCha20Poly1305',
-            'decryptAesCbc'
+            'decryptAesCbc', 'decryptAesGcm'
           ].map(operation => [operation, async argument => {
             const result = await sendMessage('manifestCrypto', JSON.stringify({operation, argument}));
             if (result && result.__error) throw new Error(result.__error);

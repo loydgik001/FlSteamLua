@@ -1,196 +1,173 @@
-import 'package:prism_ui/prism_ui.dart' as ui;
-import 'package:flapp_ui/flapp_ui.dart' as flapp;
-import 'package:fl_steam_lua/app/presentation/routes.dart' as appui;
-import 'package:fl_steam_lua/l10n/localization.dart';
-
 import 'dart:async';
 import 'dart:io';
 
 import 'package:fl_steam_lua/app/app_services.dart';
 import 'package:fl_steam_lua/app/dashboard_page.dart';
 import 'package:fl_steam_lua/app/game_detail_page.dart';
+import 'package:fl_steam_lua/app/library_game_detail_page.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
-import 'package:fl_steam_lua/features/content_sources/content_import_dialog.dart';
 import 'package:fl_steam_lua/features/key_cache/key_cache_service.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
 import 'package:fl_steam_lua/features/steam_protocol/app_info.dart';
-import 'package:fl_steam_lua/features/store/store_screenshot.dart';
 import 'package:fl_steam_lua/features/store/store_service.dart';
+import 'package:fl_steam_lua/l10n/localization.dart';
+import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:flutter/widgets.dart';
-import 'package:prism_ui/prism_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:prism_ui/prism_ui.dart' as ui;
 
 import '../helpers/prism_test_app.dart';
 
 class _Library extends LibraryService {
   _Library(AppPaths paths, SettingsStore settings)
     : super(paths: paths, settings: settings);
+
   List<GameEntry> entries = [];
   bool connected = true;
-  int launches = 0;
-  int installs = 0;
-  int removals = 0;
-  int metadataWrites = 0;
-  @override
-  List<GameEntry> get games => List.unmodifiable(entries);
-  @override
-  String? get steamPath => connected ? 'C:/FixtureSteam' : null;
-  @override
-  List<String> get warnings => [];
-  @override
-  bool get isScanning => false;
-  void replace(GameEntry game) {
-    entries = [
-      for (final item in entries)
-        if (item.appId == game.appId) game else item,
-    ];
-    notifyListeners();
-  }
-
-  @override
-  Future<void> updateGameMetadata(
-    int appId, {
-    required String name,
-    String? coverUrl,
-  }) async {
-    metadataWrites++;
-    replace(
-      entries
-          .firstWhere((game) => game.appId == appId)
-          .copyWith(name: name, coverUrl: coverUrl),
-    );
-  }
-
-  @override
-  Future<void> setFavorite(int appId, bool favorite) async => replace(
-    entries.firstWhere((g) => g.appId == appId).copyWith(isFavorite: favorite),
-  );
-  @override
-  Future<void> persistLuaEnabled(int appId, bool enabled) async => replace(
-    entries.firstWhere((g) => g.appId == appId).copyWith(luaEnabled: enabled),
-  );
-  @override
-  Future<void> deleteLua(int appId) async {
-    removals++;
-    entries = entries.where((game) => game.appId != appId).toList();
-    notifyListeners();
-  }
+  final launches = <(int, List<String>)>[];
 
   @override
   Future<void> launch(
     int appId, {
     List<String> launchArguments = const [],
   }) async {
-    launches++;
+    launches.add((appId, launchArguments));
   }
 
   @override
-  Future<void> install(int appId) async {
-    installs++;
-  }
-}
+  List<GameEntry> get games => List.unmodifiable(entries);
 
-class _Store extends StoreService {
-  bool fail = false;
-  Completer<StoreGameDetails>? pending;
-  final Map<int, StoreGameDetails> detailsById = {};
-  final requestedIds = <int>[];
   @override
-  Future<StoreGameDetails> details(int appId, {Future<void>? cancelled}) async {
-    requestedIds.add(appId);
-    if (fail) throw const StoreException('Fixture: offline');
-    if (pending != null) return pending!.future;
-    final fixture = detailsById[appId];
-    if (fixture != null) return fixture;
-    return StoreGameDetails(
-      appId: appId,
-      name: 'Fixture Adventure',
-      headerImage: 'https://example.invalid/header.jpg',
-      description: 'A real fixture description.',
-      dlcIds: appId == 440 ? [441, 442] : [],
-      screenshots: const [
-        'https://example.invalid/screenshot-1.jpg',
-        'https://example.invalid/screenshot-2.jpg',
-      ],
-      developers: const ['Fixture Studio'],
-    );
-  }
+  String? get steamPath => connected ? 'C:/FixtureSteam' : null;
+
+  @override
+  List<String> get warnings => [];
+
+  @override
+  bool get isScanning => false;
 }
 
-class _KeyCache extends KeyCacheService {
-  _KeyCache(AppPaths paths, SettingsStore settings)
-    : super(paths: paths, settings: settings);
+class _Metadata extends KeyCacheService {
+  _Metadata({required super.paths, required super.settings});
 
-  final requestedIds = <int>[];
-  final cache = <int, SteamAppInfo>{};
+  late final current = Completer<SteamAppInfo>();
 
   @override
   Future<SteamAppInfo?> cachedPublicAppMetadata(int appId) async =>
-      cache[appId];
+      SteamAppInfo.fromData(appId, {
+        'depots': {
+          'branches': {
+            'public': {'buildid': '390'},
+          },
+        },
+      });
 
   @override
   Future<SteamAppInfo> loadPublicAppMetadata(
     int appId, {
     TaskContext? task,
     bool forceRefresh = false,
+  }) {
+    expect(forceRefresh, isTrue);
+    return current.future;
+  }
+}
+
+class _Store extends StoreService {
+  bool fail = false;
+  Completer<StoreGameDetails>? pending;
+  final detailsById = <int, StoreGameDetails>{};
+  final detailRequests = <int>[];
+  final nameRequests = <List<int>>[];
+
+  @override
+  Future<StoreGameDetails> details(int appId, {Future<void>? cancelled}) async {
+    detailRequests.add(appId);
+    if (fail) throw const StoreException('Fixture: offline');
+    if (pending case final request?) {
+      return cancelled == null
+          ? request.future
+          : Future.any([
+              request.future,
+              cancelled.then<StoreGameDetails>(
+                (_) => throw const StoreRequestCancelled(),
+              ),
+            ]);
+    }
+    return detailsById[appId] ??
+        StoreGameDetails(
+          appId: appId,
+          name: appId == 441 ? 'Fixture DLC' : 'Fixture Adventure',
+          headerImage: 'https://example.invalid/header.jpg',
+          description: 'A real fixture description.',
+          dlcIds: appId == 440 ? [441, 442] : const [],
+          type: appId == 441 ? 'dlc' : 'game',
+          parentGame: appId == 441
+              ? const StoreGame(
+                  appId: 440,
+                  name: 'Fixture Adventure',
+                  headerImage: 'https://example.invalid/header.jpg',
+                  type: 'game',
+                )
+              : null,
+          developers: const ['Fixture Studio'],
+        );
+  }
+
+  @override
+  Future<Map<int, String>> namesForIds(
+    Iterable<int> appIds, {
+    Future<void>? cancelled,
   }) async {
-    requestedIds.add(appId);
-    return cache.putIfAbsent(
-      appId,
-      () => SteamAppInfo.fromData(appId, {
-        'common': {
-          'name': appId == 440 ? 'Fixture Adventure' : 'SteamCMD DLC $appId',
-          'type': appId == 440 ? 'Game' : 'DLC',
-        },
-        'extended': appId == 440
-            ? {'listofdlc': '441,443'}
-            : {'dlcforappid': '440'},
-      }),
-    );
+    final ids = appIds.toList(growable: false);
+    nameRequests.add(ids);
+    return {for (final id in ids) id: 'Fixture DLC $id'};
   }
 }
 
 class _Services extends AppServices {
-  _Services(super.paths, this.fakeStore)
+  _Services(super.paths)
     : fakeLibrary = _Library(paths, SettingsStore(paths)),
-      fakeKeys = _KeyCache(paths, SettingsStore(paths));
+      fakeStore = _Store() {
+    _metadata = _Metadata(paths: paths, settings: settings);
+  }
+
+  _Metadata? _metadata;
+
+  @override
+  KeyCacheService get keyCache => _metadata ?? super.keyCache;
+
   final _Library fakeLibrary;
-  final _KeyCache fakeKeys;
   final _Store fakeStore;
+
   @override
   LibraryService get library => fakeLibrary;
+
   @override
   StoreService get store => fakeStore;
-  @override
-  KeyCacheService get keyCache => fakeKeys;
 
   @override
   void dispose() {
-    final fixtureSettings = fakeLibrary.settings;
+    final settings = fakeLibrary.settings;
     super.library.dispose();
     super.store.dispose();
     super.keyCache.dispose();
     super.dispose();
-    fixtureSettings.dispose();
-    fakeKeys.settings.dispose();
+    settings.dispose();
   }
 }
 
 void main() {
   late Directory temp;
   late _Services services;
-  const game = GameEntry(
-    appId: 440,
-    name: 'Fixture Adventure',
-    luaPath: 'C:/FixtureSteam/config/lua/440.lua',
-  );
+  const game = GameEntry(appId: 440, name: 'Fixture Adventure');
 
   setUp(() async {
     temp = await Directory.systemTemp.createTemp('flsteamlua-detail-test-');
-    services = _Services(AppPaths(temp.path), _Store());
+    services = _Services(AppPaths(temp.path));
     services.fakeLibrary.entries = [game];
   });
 
@@ -208,379 +185,250 @@ void main() {
   );
 
   void largeView(WidgetTester tester) {
-    tester.view.physicalSize = const Size(1600, 1400);
+    tester.view.physicalSize = const Size(1280, 1050);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
   }
 
-  testWidgets('opening Steam details preserves the library scraping result', (
-    tester,
-  ) async {
-    largeView(tester);
-    services.fakeLibrary.replace(
-      game.copyWith(
-        name: '小黑盒名称',
-        coverUrl: 'https://example.invalid/heybox.jpg',
-        installPath: 'C:/FixtureGame',
-      ),
-    );
-    await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(services.fakeLibrary.metadataWrites, 0);
-    expect(services.fakeLibrary.games.single.name, '小黑盒名称');
-    expect(
-      services.fakeLibrary.games.single.coverUrl,
-      'https://example.invalid/heybox.jpg',
-    );
-    expect(find.text('A real fixture description.'), findsOneWidget);
-    final cover = tester.widget<ClipRRect>(
-      find.byKey(const ValueKey('game-detail-cover')),
-    );
-    expect(
-      cover.borderRadius,
-      const BorderRadius.only(
-        topLeft: Radius.circular(ui.AppCorner.xxl),
-        bottomLeft: Radius.circular(ui.AppCorner.xxl),
-      ),
-    );
-    expect(
-      (tester.widget<Wrap>(
-        find.byKey(const ValueKey('game-detail-actions')),
-      )).crossAxisAlignment,
-      WrapCrossAlignment.center,
-    );
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+  GameDetailPage detail({
+    GameEntry selected = game,
+    void Function(BuildContext, GameEntry)? onOpenGame,
+    Future<void> Function(GameEntry)? onAddGame,
+  }) => GameDetailPage(
+    store: services.fakeStore,
+    game: selected,
+    onOpenGame: onOpenGame ?? (_, _) {},
+    onAddGame: onAddGame,
+  );
 
-  testWidgets('DLC add action shows feedback above the base game route', (
+  testWidgets(
+    'library keeps local actions while refreshing and pins tabs below the revealed title',
+    (tester) async {
+      largeView(tester);
+      await tester.pumpWidget(
+        app(
+          LibraryGameDetailPage(
+            services: services,
+            game: game,
+            onDestination: (_, _) {},
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Install with Steam'), findsOneWidget);
+      expect(find.byKey(const ValueKey('online-launch-440')), findsNothing);
+      expect(find.text('Installed'), findsNothing);
+      expect(find.text('390'), findsOneWidget);
+      expect(find.byType(ui.FloatingHeader), findsNothing);
+      final title = find.descendant(
+        of: find.byType(flapp.ToolbarSearchBar),
+        matching: find.text(game.name),
+      );
+      expect(title, findsNothing);
+      services._metadata!.current.complete(
+        SteamAppInfo.fromData(440, {
+          'depots': {
+            'branches': {
+              'public': {'buildid': '412'},
+            },
+            '441': {
+              'manifests': {
+                'public': {'gid': '18446744073709551615'},
+              },
+            },
+          },
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('412'), findsOneWidget);
+      expect(find.text('390'), findsNothing);
+      await tester.drag(
+        find.byKey(const ValueKey('library-game-scroll')),
+        const Offset(0, -580),
+      );
+      await tester.pumpAndSettle();
+      expect(title, findsOneWidget);
+      final tabs = find.byKey(const ValueKey('library-game-tabs'));
+      final pinned = tester.getTopLeft(tabs).dy;
+      expect(pinned, greaterThanOrEqualTo(ui.pageToolbarHeight));
+      await tester.tap(find.text('Depots'));
+      await tester.pumpAndSettle();
+      expect(find.text('18446744073709551615'), findsOneWidget);
+      expect(tester.getTopLeft(tabs).dy, closeTo(pinned, .5));
+      expect(services.fakeStore.detailRequests, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'online launch next to Play forwards the selected Steam arguments',
+    (tester) async {
+      largeView(tester);
+      final installed = game.copyWith(
+        isInstalled: true,
+        installPath: 'Games/Fixture',
+      );
+      services.fakeLibrary.entries = [installed];
+      services._metadata!.current.complete(
+        SteamAppInfo.fromData(game.appId, {
+          'common': {'name': game.name},
+        }),
+      );
+      await tester.pumpWidget(
+        app(
+          LibraryGameDetailPage(
+            services: services,
+            game: installed,
+            onDestination: (_, _) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final launch = find.byKey(const ValueKey('online-launch-440'));
+      final play = tester.getRect(find.text('Play'));
+      final online = tester.getRect(launch);
+      expect(online.left, greaterThan(play.right));
+      expect(online.center.dy, closeTo(play.center.dy, 1));
+      for (final args in [
+        const ['-onlinefix'],
+        const ['-onlinefix', '-realappid'],
+      ]) {
+        await tester.tap(launch);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Online launch (${args.join(' ')})'));
+        await tester.pumpAndSettle();
+        expect(services.fakeLibrary.launches.last.$1, game.appId);
+        expect(services.fakeLibrary.launches.last.$2, args);
+      }
+      expect(services.fakeLibrary.launches, hasLength(2));
+      expect(services.fakeStore.detailRequests, isEmpty);
+    },
+  );
+
+  testWidgets('store details show official metadata and optional actions', (
     tester,
   ) async {
     largeView(tester);
-    const dlc = GameEntry(appId: 441, name: 'Fixture Expansion');
-    const baseGame = StoreGame(
+    services.fakeStore.detailsById[440] = const StoreGameDetails(
       appId: 440,
       name: 'Fixture Adventure',
-      headerImage: 'https://example.invalid/base-game.jpg',
+      headerImage: 'https://example.invalid/header.jpg',
+      description: 'Official store description.',
+      contentBlocks: [StoreParagraph('Official detailed description.')],
+      type: 'game',
+      releaseDate: '1 Jan, 2026',
+      developers: ['Fixture Studio'],
+      publishers: ['Fixture Publisher'],
+      genres: ['Action'],
+      platforms: ['Windows'],
     );
-    services.fakeStore.detailsById[dlc.appId] = const StoreGameDetails(
-      appId: 441,
-      name: 'Fixture Expansion',
-      headerImage: 'https://example.invalid/dlc.jpg',
-      type: 'dlc',
-      parentGame: baseGame,
-    );
-    final openedApps = <int>[];
-    const redirectMessage =
-        'Add this DLC through its base game. The base game page has been opened.';
+    var opened = 0;
     await tester.pumpWidget(
       app(
-        GameDetailPage(
-          services: services,
-          game: dlc,
-          onDestination: (_, _) {},
-          onOpenGame: (context, parent) {
-            openedApps.add(parent.appId);
-            Navigator.of(context).push(
-              appui.buildAppPageRoute<void>(
-                context: context,
-                builder: (_) => GameDetailPage(
-                  services: services,
-                  game: parent,
-                  onDestination: (_, _) {},
-                  onOpenGame: (_, _) {},
-                ),
-              ),
-            );
+        detail(
+          onAddGame: (_) async {
+            opened++;
           },
         ),
       ),
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byKey(const ValueKey('game-detail-view-base-game')));
+    expect(find.text('Official store description.'), findsOneWidget);
+    expect(find.text('Official detailed description.'), findsOneWidget);
+    expect(find.text('Fixture Publisher'), findsOneWidget);
+    expect(find.text('Action'), findsOneWidget);
+    expect(find.byTooltip('Open Steam Store'), findsOneWidget);
+    await tester.tap(find.text('Add to library'));
     await tester.pumpAndSettle();
-    expect(openedApps, [440]);
-    expect(find.text(redirectMessage), findsNothing);
-    Navigator.of(tester.element(find.byType(GameDetailPage))).pop();
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byKey(const ValueKey('game-detail-add-to-library')));
-    await tester.pumpAndSettle();
-    expect(openedApps, [440, 440]);
-    expect(
-      tester.widget<GameDetailPage>(find.byType(GameDetailPage)).game.appId,
-      440,
-    );
-    expect(find.text(redirectMessage), findsOneWidget);
-    expect(find.byType(ContentImportDialog), findsNothing);
+    expect(opened, 1);
+    expect(services.fakeLibrary.games.single.name, game.name);
     expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets(
-    'playtime displays Steam minutes as hours and preserves unknown',
-    (tester) async {
-      largeView(tester);
-      services.fakeLibrary.replace(game.copyWith(playtimeMinutes: 1247));
-      await tester.pumpWidget(
-        app(
-          GameDetailPage(
-            services: services,
-            game: game,
-            onDestination: (_, _) {},
-            onOpenGame: (_, _) {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('20.8 hours'), findsOneWidget);
-
-      services.fakeLibrary.replace(game.copyWith(playtimeMinutes: 0));
-      await tester.pump();
-      expect(find.text('0 minutes'), findsOneWidget);
-
-      services.fakeLibrary.replace(game);
-      await tester.pump();
-      expect(find.text('0 minutes'), findsNothing);
-      expect(find.text('Not recorded'), findsNWidgets(2));
-    },
-  );
-
-  testWidgets(
-    'ownership status stays hidden and local actions survive Store error',
-    (tester) async {
-      largeView(tester);
-      services.fakeStore.fail = true;
-      await tester.pumpWidget(
-        app(
-          GameDetailPage(
-            services: services,
-            game: game,
-            onDestination: (_, _) {},
-            onOpenGame: (_, _) {},
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Lua configured'), findsOneWidget);
-      expect(find.text('Ownership unknown'), findsNothing);
-      expect(find.text('Account owns this game'), findsNothing);
-      expect(find.text('Install with Steam'), findsOneWidget);
-      expect(find.byType(ui.NullStatus), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(ui.NullStatus),
-          matching: find.byType(Scrollable),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.text(
-          'Store details are unavailable. Local game actions remain available.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('Install with Steam'));
-      await tester.pumpAndSettle();
-      expect(services.fakeLibrary.installs, 1);
-      expect(services.tasks.tasks.single.appId, 440);
-      expect(tester.takeException(), isNull);
-    },
-  );
-
-  testWidgets('store details show an animated loading skeleton', (
-    tester,
-  ) async {
+  testWidgets('DLC opens its official base game relationship', (tester) async {
     largeView(tester);
-    services.fakeStore.pending = Completer<StoreGameDetails>();
-    await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
-        ),
-      ),
-    );
-    await tester.pump();
-    expect(find.byKey(const ValueKey('store-details-loading')), findsOneWidget);
-    expect(find.byType(ui.SkeletonPill), findsNWidgets(4));
-    expect(
-      tester
-          .widget<OutlinedButton>(
-            find.byKey(const ValueKey('game-detail-add-to-library')),
-          )
-          .onPressed,
-      isNull,
-    );
-    services.fakeStore.pending!.complete(
-      const StoreGameDetails(
+    services.fakeStore.detailsById[441] = const StoreGameDetails(
+      appId: 441,
+      name: 'Fixture DLC',
+      headerImage: 'https://example.invalid/header.jpg',
+      type: 'dlc',
+      parentGame: StoreGame(
         appId: 440,
         name: 'Fixture Adventure',
-        headerImage: '',
-        description: 'Loaded description.',
+        headerImage: 'https://example.invalid/header.jpg',
+        type: 'game',
       ),
     );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('store-details-loading')), findsNothing);
-    expect(find.text('Loaded description.'), findsOneWidget);
-  });
-
-  testWidgets('store screenshots open a zoomable side preview', (tester) async {
-    largeView(tester);
+    final opened = <int>[];
     await tester.pumpWidget(
       app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
+        detail(
+          selected: const GameEntry(appId: 441, name: 'Fixture DLC'),
+          onOpenGame: (_, parent) => opened.add(parent.appId),
         ),
       ),
     );
     await tester.pumpAndSettle();
-
-    final screenshot = find.byType(StoreScreenshot).first;
-    await tester.scrollUntilVisible(
-      screenshot,
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(screenshot);
-    await tester.pumpAndSettle();
-
-    expect(
-      find.byKey(const ValueKey('store-screenshot-preview')),
-      findsOneWidget,
-    );
-    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('game-detail-view-base-game')));
+    expect(opened, [440]);
+    expect(services.fakeStore.detailRequests, [441]);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('detail destinations retain AppID and realtime library state', (
+  testWidgets('DLC names load on the editions tab and open by AppID', (
     tester,
   ) async {
     largeView(tester);
-    final destinations = <(String, int)>[];
+    final opened = <int>[];
     await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (destination, selected) =>
-              destinations.add((destination, selected.appId)),
-          onOpenGame: (_, _) {},
-        ),
-      ),
+      app(detail(onOpenGame: (_, dlc) => opened.add(dlc.appId))),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Achievements'));
-    expect(destinations, [('achievements', 440)]);
-    await tester.tap(find.text('Cloud saves'));
-    expect(destinations.last, ('cloud', 440));
-    services.fakeLibrary.replace(
-      game.copyWith(isInstalled: true, isFavorite: true),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Installed'), findsOneWidget);
-    expect(find.byTooltip('Unfavorite'), findsOneWidget);
-    expect(find.text('Play'), findsOneWidget);
-    await tester.tap(find.byTooltip('Unfavorite'));
-    await tester.pumpAndSettle();
-    expect(services.fakeLibrary.games.single.isFavorite, isFalse);
-    expect(find.byTooltip('Favorite'), findsOneWidget);
-  });
+    expect(services.fakeStore.nameRequests, isEmpty);
 
-  testWidgets('Lua removal requires explicit confirmation', (tester) async {
-    largeView(tester);
-    await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    expect(services.fakeLibrary.removals, 0);
-    await tester.tap(find.text('Cancel'));
-    await tester.pumpAndSettle();
-    expect(services.fakeLibrary.removals, 0);
-    await tester.tap(find.text('Delete'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete').last);
-    await tester.pumpAndSettle();
-    expect(services.fakeLibrary.removals, 1);
-    expect(find.text('Lua record'), findsNothing);
-    expect(find.text('Lua configured'), findsNothing);
-  });
-
-  testWidgets('DLC section expands metadata without selection controls', (
-    tester,
-  ) async {
-    largeView(tester);
-    await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final section = find.byKey(const ValueKey('game-dlc-section'));
+    final section = find.text('DLC');
     await tester.ensureVisible(section);
     await tester.tap(section);
     await tester.pumpAndSettle();
-    expect(
-      find.descendant(of: section, matching: find.text('AppID 441')),
-      findsOneWidget,
-    );
-    expect(find.text('SteamCMD DLC 443'), findsOneWidget);
-    expect(find.text('AppID 442'), findsNothing);
-    expect(services.fakeKeys.requestedIds, containsAll([440, 441, 443]));
-    expect(services.fakeStore.requestedIds, [440]);
-    expect(
-      find.descendant(of: section, matching: find.byType(ui.Switch)),
-      findsNothing,
-    );
-    expect(find.text('Account owns this game'), findsNothing);
+    expect(services.fakeStore.nameRequests, [
+      [441, 442],
+    ]);
+    expect(find.text('Fixture DLC 441'), findsOneWidget);
+    await tester.tap(find.text('Fixture DLC 441'));
+    expect(opened, [441]);
+    expect(services.fakeStore.detailRequests, [440]);
+    expect(tester.takeException(), isNull);
   });
 
-  testWidgets('pending details completion after page removal is ignored', (
+  testWidgets('unavailable Store data can be retried', (tester) async {
+    largeView(tester);
+    services.fakeStore.fail = true;
+    await tester.pumpWidget(app(detail()));
+    await tester.pumpAndSettle();
+    expect(find.text('Store unavailable'), findsOneWidget);
+    expect(
+      find.text('Steam has no store details for this app right now.'),
+      findsOneWidget,
+    );
+
+    services.fakeStore.fail = false;
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('A real fixture description.'), findsOneWidget);
+    expect(services.fakeStore.detailRequests, [440, 440]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pending Store lookup is cancelled when the page leaves', (
     tester,
   ) async {
     largeView(tester);
     services.fakeStore.pending = Completer<StoreGameDetails>();
-    await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
-        ),
-      ),
-    );
+    await tester.pumpWidget(app(detail()));
     await tester.pump();
-    await tester.pumpWidget(app(const SizedBox()));
+    await tester.pumpWidget(app(const SizedBox.shrink()));
     services.fakeStore.pending!.complete(
       const StoreGameDetails(appId: 440, name: 'Late data', headerImage: ''),
     );
@@ -613,30 +461,6 @@ void main() {
     expect(find.byTooltip('Choose Steam folder'), findsOneWidget);
     await tester.tap(find.byTooltip('Choose Steam folder'));
     expect(settingsOpened, 1);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('Chinese detail labels and compact layout render', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(720, 1100);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(
-      app(
-        GameDetailPage(
-          services: services,
-          game: game,
-          onDestination: (_, _) {},
-          onOpenGame: (_, _) {},
-        ),
-        language: 'zh',
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('拥有状态未知'), findsNothing);
-    expect(find.text('在 Steam 中安装'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

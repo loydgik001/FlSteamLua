@@ -1,25 +1,18 @@
-# v0.1.44 scope compared with published v0.1.43.
-# Library preferences and layouts, ticket import and lifetime, tools and task presentation.
+# v0.1.45 preparation compared with published v0.1.44.
+# Library/store details, public game versions, media and KeySteam authenticated decryption.
+test/app/detail_test.dart
 test/app/library_page_test.dart
 test/app/shell_test.dart
-test/app/task_panel_test.dart
-test/app/settings_test.dart
-test/content_sources/content_sources_page_test.dart
-test/achievements/achievement_page_test.dart
-test/preferences/settings_controller_test.dart
-test/library/lua_operations_test.dart
-test/library/lua_toggle_test.dart
-test/tools/tools_page_test.dart
-test/tools/denuvo_extraction_service_test.dart
-test/patching/ticket_page_test.dart
-test/patching/ticket_transaction_test.dart
-test/patching/ticket_identity_page_test.dart
-test/patching/offline_patch_service_test.dart
-test/patching/offline_patch_page_test.dart
-test/patching/goldberg_settings_page_test.dart
-test/cloud/cloud_page_test.dart
-test/core/settings_store_test.dart
+test/library/game_versions_test.dart
+test/steam_protocol/steam_dlc_catalog_test.dart
+test/store/store_service_test.dart
+test/store/store_page_test.dart
+test/manifests/keysteam_script_test.dart
+test/manifests/manifest_crypto_host_test.dart
+test/manifests/quickjs_runtime_test.dart
+test/tools/ks_lua_converter_test.dart
 test/l10n/localization_test.dart
 test/app/release_notes_test.dart
 test/core/app_changelog_test.dart
+packages/flapp_ui/test/widgets/image_test.dart
 packages/flapp_ui/test/widgets/paged_form_sheet_test.dart

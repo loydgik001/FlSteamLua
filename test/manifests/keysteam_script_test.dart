@@ -11,12 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 // or device secret is included.
 const _publicConfig = <String, dynamic>{
   'success': true,
-  'share_link':
-      'shiki~6lQzOVl2scw_zh-VClyB_AygsKXLBX-1XNg4FszekXVHXSz8JgEY7hpjzY_iwoUgth5uUoCPxzOLH0dvD4rk-5S12a8hQ8HaaJu_9AXVSV4SplDmNpBJ',
+  'share_link': 'shiki~6lQzOVl2scw_zh-VClyB_AygsKXLBX-1XNg4FszekXVHXSz8JgEY7hpjzY_iwoUgth5uUoCPxzOLH0dvD4rk-5S12a8hQ8HaaJu_9AXVSV4SplDmNpBJ',
   'published_at': '2026-11-27T16:00:08.681457+00:00',
   'server_time': '2026-11-28T10:26:22.551154+00:00',
-  'sig':
-      'isIX4MrjEgOdr60QgtE0Gqlw8y5JyF0BAesoyyiSvPle2W92TeszuHYk/WKx68az26y2wPqQ7t9vYryh/tfuDg==',
+  'sig': 'isIX4MrjEgOdr60QgtE0Gqlw8y5JyF0BAesoyyiSvPle2W92TeszuHYk/WKx68az26y2wPqQ7t9vYryh/tfuDg==',
 };
 const _publicLink =
     'https://key.steamofl.com/q/50da94aaa844098cb7c759aa533d17e7';
@@ -32,9 +30,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late String source;
   late Map<String, dynamic> innerVectors;
-  final now = DateTime.parse(
-    _publicConfig['server_time']! as String,
-  ).millisecondsSinceEpoch;
+  final now = DateTime.parse(_publicConfig['server_time']! as String)
+      .millisecondsSinceEpoch;
 
   setUpAll(() async {
     if (Platform.environment['FLUTTER_QJS_NEXT_LIBRARY'] == null) {
@@ -48,16 +45,12 @@ void main() {
         }
       }
     }
-    source = await File(
-      'assets/manifest_sources/keysteam.js',
-    ).readAsString(encoding: utf8);
-    innerVectors =
-        jsonDecode(
-              await File(
-                'test/content_sources/fixtures/keysteam_inner_vectors.json',
-              ).readAsString(encoding: utf8),
-            )
-            as Map<String, dynamic>;
+    source = await File('assets/manifest_sources/keysteam.js')
+        .readAsString(encoding: utf8);
+    innerVectors = jsonDecode(
+      await File('test/content_sources/fixtures/keysteam_inner_vectors.json')
+          .readAsString(encoding: utf8),
+    ) as Map<String, dynamic>;
   });
 
   Future<Object?> invoke({
@@ -198,21 +191,16 @@ void main() {
     'authorization refresh verifies and decodes the public config',
     () async {
       final requests = <String>[];
-      final result =
-          await invoke(
-                function: 'authorization',
-                input: {'refresh': true},
-                request: (request) async {
-                  expect(request['method'], 'GET');
-                  expect(
-                    request['url'],
-                    'https://key.steamofl.com/api/verification',
-                  );
-                  requests.add(request['url'] as String);
-                  return {'ok': true, 'status': 200, 'data': _publicConfig};
-                },
-              )
-              as Map<Object?, Object?>;
+      final result = await invoke(
+        function: 'authorization',
+        input: {'refresh': true},
+        request: (request) async {
+          expect(request['method'], 'GET');
+          expect(request['url'], 'https://key.steamofl.com/api/verification');
+          requests.add(request['url'] as String);
+          return {'ok': true, 'status': 200, 'data': _publicConfig};
+        },
+      ) as Map<Object?, Object?>;
 
       expect(requests, hasLength(1));
       expect(result.containsKey('error'), isFalse);
@@ -227,17 +215,15 @@ void main() {
   );
 
   test('authorization rejects a changed signed configuration', () async {
-    final result =
-        await invoke(
-              function: 'authorization',
-              input: {'refresh': true},
-              request: (_) async => {
-                'ok': true,
-                'status': 200,
-                'data': {..._publicConfig, 'success': false},
-              },
-            )
-            as Map<Object?, Object?>;
+    final result = await invoke(
+      function: 'authorization',
+      input: {'refresh': true},
+      request: (_) async => {
+        'ok': true,
+        'status': 200,
+        'data': {..._publicConfig, 'success': false},
+      },
+    ) as Map<Object?, Object?>;
     expect(result['errorKind'], 'invalid_response');
     expect(result['error'], contains('signature'));
     expect(result.containsKey('session'), isFalse);
@@ -246,9 +232,10 @@ void main() {
   test(
     'download without authorization returns an error without HTTP',
     () async {
-      final result =
-          await invoke(function: 'download', params: {'appid': 993090})
-              as Map<Object?, Object?>;
+      final result = await invoke(
+        function: 'download',
+        params: {'appid': 993090},
+      ) as Map<Object?, Object?>;
       expect(result['errorKind'], 'missing_key');
       expect(result.containsKey('content'), isFalse);
     },
@@ -277,13 +264,10 @@ void main() {
   );
 
   test('KSL5 binary fixture crosses the real HMAC and AEAD bridge', () async {
-    final fixture =
-        jsonDecode(
-              await File(
-                'test/content_sources/fixtures/keysteam_content_vector.json',
-              ).readAsString(encoding: utf8),
-            )
-            as Map<String, dynamic>;
+    final fixture = jsonDecode(
+      await File('test/content_sources/fixtures/keysteam_content_vector.json')
+          .readAsString(encoding: utf8),
+    ) as Map<String, dynamic>;
     final result = await invoke(
       function: 'test',
       params: {
@@ -398,17 +382,28 @@ void main() {
     );
   });
 
+  test(
+    'local conversion preserves ordinary arguments with a shiki comment',
+    () async {
+      final content = '-- shiki fixture\naddappid(480,0,"${'a' * 64}")\n';
+      final result = await invoke(
+        function: 'convert',
+        input: {'content': content},
+      ) as Map<Object?, Object?>;
+
+      expect(result.containsKey('error'), isFalse);
+      expect(result['content'], content);
+    },
+  );
+
   group('shikii Lua parameters', () {
     late Map<String, dynamic> fixtures;
 
     setUpAll(() async {
-      fixtures =
-          jsonDecode(
-                await File(
-                  'test/content_sources/fixtures/keysteam_shikii_vectors.json',
-                ).readAsString(encoding: utf8),
-              )
-              as Map<String, dynamic>;
+      fixtures = jsonDecode(
+        await File('test/content_sources/fixtures/keysteam_shikii_vectors.json')
+            .readAsString(encoding: utf8),
+      ) as Map<String, dynamic>;
     });
 
     test('download decrypts new and old fields in the same Lua', () async {
@@ -454,5 +449,37 @@ void main() {
         expect(result['content'], vector['expectedLua']);
       },
     );
+  });
+
+  group('shiki AES-GCM Lua parameters', () {
+    late Map<String, dynamic> fixtures;
+
+    setUpAll(() async {
+      fixtures = jsonDecode(
+        await File(
+          'test/content_sources/fixtures/keysteam_shiki_gcm_vectors.json',
+        ).readAsString(encoding: utf8),
+      ) as Map<String, dynamic>;
+    });
+
+    test('download preserves all three protocols and plain fields', () async {
+      final vector = fixtures['mixed'] as Map<Object?, Object?>;
+      final result = await downloadInnerVector(vector, fixtureSet: fixtures);
+
+      expect(result.containsKey('error'), isFalse);
+      expect(result['filename'], '${fixtures['appId']}.lua');
+      expect(result['capability'], 'lua');
+      expect(result['encoding'], 'text');
+      expect(result['content'], vector['expectedLua']);
+    });
+
+    test('download rejects GCM binding, authentication and plaintext failures atomically', () async {
+      for (final vector in fixtures['invalid'] as List) {
+        await expectInnerFailure(
+          vector as Map<Object?, Object?>,
+          fixtureSet: fixtures,
+        );
+      }
+    });
   });
 }

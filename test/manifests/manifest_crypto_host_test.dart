@@ -102,6 +102,70 @@ void main() {
     );
   });
 
+  // Independent Node/OpenSSL vectors with synthetic keys and authenticated data.
+  const gcmNonce = '101112131415161718191a1b';
+  Map<String, String> gcmArguments(String ciphertext, {int keyLength = 32}) => {
+    'keyHex': aesKey(keyLength),
+    'nonceHex': gcmNonce,
+    'dataBase64': ciphertext,
+    'aadBase64': base64.encode(utf8.encode('fixture-aad')),
+  };
+
+  test('AES-GCM decrypts independent vectors and empty plaintext', () async {
+    for (final (length, ciphertext, emptyCiphertext) in [
+      (
+        16,
+        'o0ttyn0m1c9WmA7YgGSmeg75YMeUtsXmr0QlrCgGSA==',
+        'M+FNOSWWYX6gapN7GVYvqA==',
+      ),
+      (
+        24,
+        'UTJJcHHhoNihw4yhF59k0985RgLIgSZjnPsQCf1sGg==',
+        'DrewqlSxNPr025OWHnKK6A==',
+      ),
+      (
+        32,
+        'Gpv2czugWZOLMFswSDok2NbRBPm8tFqMa6j7RESbyQ==',
+        'nGUAjLkY76OP4OvP37CEuw==',
+      ),
+    ]) {
+      expect(
+        await host.invoke(
+          'decryptAesGcm',
+          gcmArguments(ciphertext, keyLength: length),
+        ),
+        base64.encode(utf8.encode('generic AES-GCM')),
+      );
+      expect(
+        await host.invoke(
+          'decryptAesGcm',
+          gcmArguments(emptyCiphertext, keyLength: length),
+        ),
+        '',
+      );
+    }
+  });
+
+  test('AES-GCM rejects changed ciphertext, tag, nonce and AAD', () async {
+    const ciphertext = 'Gpv2czugWZOLMFswSDok2NbRBPm8tFqMa6j7RESbyQ==';
+    final bytes = base64.decode(ciphertext);
+    final cases = [
+      for (final position in [0, bytes.length - 1])
+        gcmArguments(base64.encode([...bytes]..[position] ^= 1)),
+      {...gcmArguments(ciphertext), 'nonceHex': '101112131415161718191a1c'},
+      {
+        ...gcmArguments(ciphertext),
+        'aadBase64': base64.encode([1, 2, 3]),
+      },
+    ];
+    for (final argument in cases) {
+      await expectLater(
+        host.invoke('decryptAesGcm', argument),
+        throwsStateError,
+      );
+    }
+  });
+
   // RFC 8032 section 7.1, Ed25519 test 1 (empty message).
   const publicKey =
       'd75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a';
@@ -217,6 +281,9 @@ void main() {
       ('encryptChaCha20Poly1305', {...aeadArguments(''), 'keyHex': '00'}),
       ('encryptChaCha20Poly1305', {...aeadArguments(''), 'nonceHex': '00'}),
       ('decryptChaCha20Poly1305', aeadArguments(base64.encode([1]))),
+      ('decryptAesGcm', {...gcmArguments(''), 'keyHex': '00'}),
+      ('decryptAesGcm', {...gcmArguments(''), 'nonceHex': '00'}),
+      ('decryptAesGcm', gcmArguments(base64.encode([1]))),
       ('decryptAesCbc', {'keyHex': '00', 'ivHex': aesIv, 'dataBase64': ''}),
       (
         'decryptAesCbc',

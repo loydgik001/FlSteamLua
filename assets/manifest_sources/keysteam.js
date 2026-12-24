@@ -3,7 +3,7 @@
 // @provides lua
 // @description 扫码获取验证码后授权一天；验证码有效期为 20 分钟。授权票据由本内容源独立保存。
 // @author FlSteamLua
-// @version 1.0.3
+// @version 1.0.4
 // @homepage https://key.steamofl.com
 // @param appid type=number label="AppID" required=true
 
@@ -248,29 +248,50 @@ var KS_LUA_AAD_PREFIX = "KSL4-KS|";
 var KS_LUA_ROOT_V2 = "83bcab49465e439e16d4cc507d46e8ee267a51871a628ba2db14ad20f3b8e765";
 var KS_LUA_AAD_PREFIX_V2 = "KSL4-KS2|";
 
+// The newer shiki~ envelope binds AES-GCM to the field purpose and uint32 ID.
+var KS_LUA_ROOT_GCM = "fb28bfdbacc2e035e790af10e29ce2c438f8d7bc8bb55bda373a591489be2464";
+var KS_LUA_AAD_PREFIX_GCM = "KSL6-KS|";
+
+function ksLuaBoundAad(prefix, kind, id) {
+    var numericId = id.replace(/^0+/, "") || "0";
+    if (numericId.length > 10 || (numericId.length === 10 && numericId > "4294967295")) throw new Error();
+    return prefix + kind + "|" + numericId;
+}
+
+async function ksLuaDecrypt(ctx, packed, key, aad, operation) {
+    return ctx.crypto[operation]({
+        keyHex: key,
+        nonceHex: ksHex(packed.subarray(0, 12)),
+        dataBase64: ksBase64(packed.subarray(12)),
+        aadBase64: ksBase64(ksUtf8(aad))
+    });
+}
+
 async function ksLuaValue(ctx, value, kind, id) {
     try {
         var current = value.startsWith("shikii~");
         if (!current && !value.startsWith("shiki~")) throw new Error();
-        var aad = KS_LUA_AAD_PREFIX + kind, key = KS_LUA_KEY;
-        if (current) {
-            var numericId = id.replace(/^0+/, "") || "0";
-            if (numericId.length > 10 || (numericId.length === 10 && numericId > "4294967295")) throw new Error();
-            aad = KS_LUA_AAD_PREFIX_V2 + kind + "|" + numericId;
-            key = await ctx.crypto.hmacSha256({ keyHex: KS_LUA_ROOT_V2, data: aad, encoding: "utf8" });
-        }
         var encoded = value.slice(current ? 7 : 6);
         if (!/^[A-Za-z0-9+/_-]+={0,2}$/.test(encoded) ||
             encoded.replace(/=+$/, "").length % 4 === 1 ||
             (encoded.indexOf("=") >= 0 && encoded.length % 4 !== 0)) throw new Error();
         var packed = ksBytes(encoded);
         if (packed.length <= 28) throw new Error();
-        var decoded = await ctx.crypto.decryptChaCha20Poly1305({
-            keyHex: key,
-            nonceHex: ksHex(packed.subarray(0, 12)),
-            dataBase64: ksBase64(packed.subarray(12)),
-            aadBase64: ksBase64(ksUtf8(aad))
-        });
+        var decoded, aad, key;
+        if (current) {
+            aad = ksLuaBoundAad(KS_LUA_AAD_PREFIX_V2, kind, id);
+            key = await ctx.crypto.hmacSha256({ keyHex: KS_LUA_ROOT_V2, data: aad, encoding: "utf8" });
+            decoded = await ksLuaDecrypt(ctx, packed, key, aad, "decryptChaCha20Poly1305");
+        } else {
+            // Both generations use shiki~; follow the kernel's authenticated dispatch.
+            try {
+                aad = ksLuaBoundAad(KS_LUA_AAD_PREFIX_GCM, kind, id);
+                key = await ctx.crypto.hmacSha256({ keyHex: KS_LUA_ROOT_GCM, data: aad, encoding: "utf8" });
+                decoded = await ksLuaDecrypt(ctx, packed, key, aad, "decryptAesGcm");
+            } catch (_) {
+                decoded = await ksLuaDecrypt(ctx, packed, KS_LUA_KEY, KS_LUA_AAD_PREFIX + kind, "decryptChaCha20Poly1305");
+            }
+        }
         var plain = new TextDecoder("utf-8", { fatal: true }).decode(ksBytes(decoded));
         if (kind === "APPID") {
             if (!/^[a-fA-F0-9]{64}$/.test(plain)) throw new Error();

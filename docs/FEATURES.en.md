@@ -8,8 +8,8 @@ FlSteamLua combines Lua content, Steam libraries, achievements, cloud saves, ker
 | --- | --- |
 | Dashboard | Libraries, kernel, sources, recent games, tasks and common controls/tools. |
 | Lua library | Import, edit, export, batch enable/disable/delete, save management and Steam verification. |
-| Steam library | Browse installed games and open details, Lua, DLC, achievements and saves. |
-| Store | Search/filter Steam products, details and DLC; the [extension](STEAM_STORE_EXTENSION.en.md) opens import previews. Steam handles purchases and installation. |
+| Steam library | Browse installed games, compare local and Steam-branch builds and depot manifests, view application information, DLC and official artwork, and manage Lua, achievements and saves. |
+| Store | Search/filter Steam products, view official descriptions, illustrations, screenshots, trailers, system requirements and DLC, and open purchase editions or demos. The [extension](STEAM_STORE_EXTENSION.en.md) opens import previews. Steam handles purchases and installation. |
 | Achievements | Read/edit achievements and statistics, verify commits by reading back, and extract tickets. |
 | Kernel management | Configure sources, import/download, install, switch, enable/disable, restore and remove; see [kernels](KERNEL_MANAGEMENT.en.md). |
 | Steam versions | Browse clients by architecture, verify cached packages, install and restore client backups. |

@@ -17,6 +17,8 @@ class AppScaffold extends StatelessWidget {
     required this.body,
     this.title,
     this.titleWidget,
+    this.titleReveal,
+    this.transparentAppBar = false,
     this.titleMenuItems = const [],
     this.actions = const [],
     this.actionGroups,
@@ -39,6 +41,10 @@ class AppScaffold extends StatelessWidget {
   final Widget body;
   final String? title;
   final Widget? titleWidget;
+
+  /// The scroll position where a cover gives way to the toolbar title.
+  final ({ScrollController controller, double offset})? titleReveal;
+  final bool transparentAppBar;
   final List<prism.PopupMenuItem> titleMenuItems;
   final List<Widget> actions;
   final List<List<Widget>>? actionGroups;
@@ -56,6 +62,28 @@ class AppScaffold extends StatelessWidget {
   final String? searchHint;
 
   Widget _title(BuildContext context) {
+    final reveal = titleReveal;
+    final title = _titleContent(context);
+    if (reveal == null) return title;
+    return ListenableBuilder(
+      listenable: reveal.controller,
+      child: title,
+      builder: (context, child) {
+        final position = reveal.controller.hasClients
+            ? reveal.controller.offset
+            : 0.0;
+        final delta = position - reveal.offset;
+        if (delta <= 0) return const SizedBox.shrink();
+        if (MediaQuery.disableAnimationsOf(context)) return child!;
+        return Opacity(
+          opacity: (delta / prism.pageToolbarHeight).clamp(0.0, 1.0),
+          child: child,
+        );
+      },
+    );
+  }
+
+  Widget _titleContent(BuildContext context) {
     final custom = titleWidget;
     if (custom != null) return custom;
     final text = Text(
@@ -124,6 +152,7 @@ class AppScaffold extends StatelessWidget {
         listenable: loading,
         loading: loading,
         backgroundColor: backgroundColor,
+        transparentBackground: transparentAppBar,
         builder: (context) => SafeArea(
           bottom: false,
           child: SizedBox(

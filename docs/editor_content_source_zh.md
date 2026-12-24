@@ -137,7 +137,7 @@ LuaTools 通过 `/api/manifest/check?appid=440` 核验 Cookie，并将其保存�
 
 ## 加密工具与运行限制
 
-`ctx.crypto` 提供异步的 `randomHex`、`sha256`、`hmacSha256`、`verifyEd25519`、`encryptChaCha20Poly1305`、`decryptChaCha20Poly1305`、`decryptAesCbc`。
+`ctx.crypto` 提供异步的 `randomHex`、`sha256`、`hmacSha256`、`verifyEd25519`、`encryptChaCha20Poly1305`、`decryptChaCha20Poly1305`、`decryptAesCbc`、`decryptAesGcm`。
 
 | API | 参数与返回 |
 | --- | --- |
@@ -148,5 +148,6 @@ LuaTools 通过 `/api/manifest/check?appid=440` 核验 Cookie，并将其保存�
 | `encryptChaCha20Poly1305({keyHex, nonceHex, dataBase64, aadBase64})` | 32 字节密钥、12 字节 nonce，返回密文及尾随 16 字节 tag 的 base64 |
 | `decryptChaCha20Poly1305(...)` | 相同字段，`dataBase64` 为密文与 tag，返回明文 base64 |
 | `decryptAesCbc({keyHex, ivHex, dataBase64})` | 16、24 或 32 字节密钥，16 字节 IV，密文长度为 16 的正整数倍，使用 PKCS7 填充，返回明文 base64 |
+| `decryptAesGcm({keyHex, nonceHex, dataBase64, aadBase64})` | 16、24 或 32 字节密钥，12 字节 nonce；`dataBase64` 为密文与 16 字节 tag，认证成功后返回明文 base64 |
 
 默认一次调用总超时为 5 分钟，QuickJS 执行时限为 5000 ms，堆上限 256 MiB。使用异步宿主请求；避免同步忙等待、大型循环或把二进制内容展开到日志。

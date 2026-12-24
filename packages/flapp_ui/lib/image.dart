@@ -28,6 +28,7 @@ class AppImage extends StatelessWidget {
     this.placeholder,
     this.placeholderGlyph = AppGlyphs.photos,
     this.file,
+    this.provider,
     this.errorBuilder,
     this.loadingBuilder,
     this.frameBuilder,
@@ -53,6 +54,7 @@ class AppImage extends StatelessWidget {
   final Widget? placeholder;
   final Glyph placeholderGlyph;
   final File? file;
+  final ImageProvider<Object>? provider;
   final ImageErrorWidgetBuilder? errorBuilder;
   final ImageLoadingBuilder? loadingBuilder;
   final ImageFrameBuilder? frameBuilder;
@@ -80,9 +82,11 @@ class AppImage extends StatelessWidget {
     BuildContext context,
     BoxConstraints constraints,
   ) {
-    final ImageProvider<Object> provider = file == null
-        ? NetworkImage(url, headers: headers ?? _defaultHeaders)
-        : FileImage(file!);
+    final ImageProvider<Object> provider =
+        this.provider ??
+        (file == null
+            ? NetworkImage(url, headers: headers ?? _defaultHeaders)
+            : FileImage(file!));
     if (cacheWidth != null || cacheHeight != null) {
       return ResizeImage.resizeIfNeeded(cacheWidth, cacheHeight, provider);
     }
@@ -122,7 +126,18 @@ class AppImage extends StatelessWidget {
       color: color,
       colorBlendMode: colorBlendMode,
       excludeFromSemantics: excludeFromSemantics,
-      frameBuilder: frameBuilder,
+      frameBuilder: (context, child, frame, synchronous) {
+        final content =
+            frameBuilder?.call(context, child, frame, synchronous) ?? child;
+        // Transparent artwork must composite against its parent once decoded.
+        if (frame != null) return content;
+        return Stack(
+          fit: constraints.hasBoundedWidth && constraints.hasBoundedHeight
+              ? StackFit.expand
+              : StackFit.loose,
+          children: [_placeholder(context), content],
+        );
+      },
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
         return loadingBuilder?.call(context, child, progress) ??
@@ -142,15 +157,13 @@ class AppImage extends StatelessWidget {
             width: width,
             height: height,
             child: LayoutBuilder(
-              builder: (context, constraints) => Stack(
-                fit: constraints.hasBoundedWidth && constraints.hasBoundedHeight
-                    ? StackFit.expand
-                    : StackFit.loose,
-                children: [
-                  _placeholder(context),
-                  _buildImage(context, constraints),
-                ],
-              ),
+              builder: (context, constraints) {
+                final image = _buildImage(context, constraints);
+                return constraints.hasBoundedWidth &&
+                        constraints.hasBoundedHeight
+                    ? SizedBox.expand(child: image)
+                    : image;
+              },
             ),
           );
     final image = borderRadius == null
@@ -165,6 +178,7 @@ class AppImage extends StatelessWidget {
                 initialIndex: previewIndex,
                 headers: headers,
                 initialFile: file,
+                initialProvider: provider,
               )
             : null);
     if (preview == null) return image;
@@ -282,6 +296,7 @@ class AppImagePreview extends StatefulWidget {
     this.initialIndex = 0,
     this.headers,
     this.initialFile,
+    this.initialProvider,
     this.sheetKey,
   });
 
@@ -289,6 +304,7 @@ class AppImagePreview extends StatefulWidget {
   final int initialIndex;
   final Map<String, String>? headers;
   final File? initialFile;
+  final ImageProvider<Object>? initialProvider;
   final Key? sheetKey;
 
   @override
@@ -344,6 +360,9 @@ class _AppImagePreviewState extends State<AppImagePreview> {
                       height: constraints.maxHeight,
                       child: AppImage(
                         url: urls[_index],
+                        provider: _index == widget.initialIndex
+                            ? widget.initialProvider
+                            : null,
                         file: _index == widget.initialIndex
                             ? widget.initialFile
                             : null,
@@ -369,6 +388,9 @@ class _AppImagePreviewState extends State<AppImagePreview> {
                     height: 72,
                     child: AppImage(
                       url: urls[index],
+                      provider: index == widget.initialIndex
+                          ? widget.initialProvider
+                          : null,
                       file: index == widget.initialIndex
                           ? widget.initialFile
                           : null,
@@ -393,6 +415,7 @@ Future<void> showImagePreview(
   int initialIndex = 0,
   Map<String, String>? headers,
   File? initialFile,
+  ImageProvider<Object>? initialProvider,
 }) {
   if (urls.isEmpty) return Future.value();
   return showModalSideSheet<void>(
@@ -402,6 +425,7 @@ Future<void> showImagePreview(
       initialIndex: initialIndex,
       headers: headers,
       initialFile: initialFile,
+      initialProvider: initialProvider,
     ),
   );
 }

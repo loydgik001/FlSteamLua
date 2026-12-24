@@ -103,6 +103,7 @@ void main() {
       fit: BoxFit.contain,
     );
     expect(decodedSize(tester), const Size(448, 149));
+    expect(find.byType(AppImagePlaceholder), findsNothing);
     expect(await contain.obtainKey(ImageConfiguration.empty), isNot(coverKey));
     await tester.pumpWidget(const SizedBox.shrink());
   });

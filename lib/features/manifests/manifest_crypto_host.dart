@@ -78,11 +78,23 @@ class ManifestCryptoHost {
         );
       case 'encryptChaCha20Poly1305':
       case 'decryptChaCha20Poly1305':
-        final key = _hexBytes(_string(argument, 'keyHex'), length: 32);
+      case 'decryptAesGcm':
+        final aes = operation == 'decryptAesGcm';
+        final key = _hexBytes(
+          _string(argument, 'keyHex'),
+          length: aes ? null : 32,
+        );
+        if (aes && key.length != 16 && key.length != 24 && key.length != 32) {
+          throw const FormatException(
+            'AES key must contain 16, 24 or 32 bytes',
+          );
+        }
         final nonce = _hexBytes(_string(argument, 'nonceHex'), length: 12);
         final data = _base64Bytes(_string(argument, 'dataBase64'));
         final aad = _base64Bytes(_string(argument, 'aadBase64'));
-        final algorithm = Chacha20.poly1305Aead();
+        final Cipher algorithm = aes
+            ? Cryptography.instance.aesGcm(secretKeyLength: key.length)
+            : Chacha20.poly1305Aead();
         if (operation == 'encryptChaCha20Poly1305') {
           final box = await algorithm.encrypt(
             data,

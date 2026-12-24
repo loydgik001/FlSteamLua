@@ -51,7 +51,7 @@ The lens presentation in `lib/navigation_dock.dart` uses the updated `LensConten
 | `lib/scroll.dart` | Reserves a stable desktop scrollbar content lane; explicit wrappers own their controller and avoid duplicate automatic bars. |
 | `lib/dialog.dart`, `lib/form_sheet.dart`, `lib/side_sheet.dart` | Shared sheet scrollbar metrics; dialogs preserve content padding and reduced-motion behavior. |
 | `lib/theme_data.dart`, `lib/dialog.dart`, `lib/side_sheet.dart`, `lib/snap_sheet.dart` | A theme backdrop builder composes application blur around the existing barrier for dialogs, forms, side sheets and Live Activity decks. |
-| `lib/scaffold.dart`, `lib/context.dart` | Compact modal AppBars and body clearance use the same toolbar height, including custom toolbar heights. Flapp forms select appropriate top spacing for grouped sections and plain text. |
+| `lib/scaffold.dart`, `lib/context.dart` | Compact modal AppBars and body clearance use the same toolbar height, including custom toolbar heights. Flapp forms select appropriate top spacing for grouped sections and plain text. Media pages can use `ScaffoldBar.transparentBackground` to show artwork through the toolbar while preserving window control clearance and loading progress. |
 | `lib/navigation_bar.dart`, `lib/sidebar.dart` | Selection surfaces, footer and reduced-motion options for desktop sidebar composition. |
 | `lib/motion.dart`, `lib/page_transition.dart` | SpringCurve initial velocity and CardPageTransition for retained navigation stacks. |
 | `lib/navigator.dart`, `lib/paged_sheet.dart` | Covered-page snapshots and card, fade or no-motion nested sheet routes. |

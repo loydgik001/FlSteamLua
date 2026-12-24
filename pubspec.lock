@@ -49,6 +49,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.13.1"
+  async_value_notifier:
+    dependency: transitive
+    description:
+      name: async_value_notifier
+      sha256: "9d8b5244c4117e49f0aab71839cad4bc7326b41bbc52345b9d8017f398e36c53"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.1.0"
   boolean_selector:
     dependency: transitive
     description:
@@ -579,6 +587,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "3.2.0"
+  platform_image_converter:
+    dependency: "direct main"
+    description:
+      name: platform_image_converter
+      sha256: "334558ce42ec5b490050c9d59972a0e0523aa8932c25ef191a40157ba6c84144"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "2.4.1"
   plugin_platform_interface:
     dependency: transitive
     description:
@@ -903,6 +919,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.4.4"
+  video_view:
+    dependency: "direct main"
+    description:
+      name: video_view
+      sha256: b04f0cb9fc41a34692dbf35eae054ee34c02ed1529905b35eb8f89ca5dd9a108
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.3.3"
   vm_service:
     dependency: transitive
     description:

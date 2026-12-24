@@ -861,8 +861,415 @@ class AppLocalizationsZh extends AppLocalizations {
   String get steamStore => 'Steam 商店';
 
   @override
-  String get storeDetailsAreUnavailableLocalGameActionsRemainAvailable =>
-      '暂时无法获取商店资料，本地游戏操作仍可使用。';
+  String get gameArtwork => '艺术作品';
+
+  @override
+  String get gameArtworkHero => '背景';
+
+  @override
+  String get gameArtworkPortrait => '竖版封面';
+
+  @override
+  String get gameArtworkHeader => '横版封面';
+
+  @override
+  String get gameArtworkLogo => '游戏徽标';
+
+  @override
+  String get gameArtworkEmpty => '暂无游戏库艺术作品';
+
+  @override
+  String get gameLocalOverview => '概览';
+
+  @override
+  String get gameLocalVersions => '版本分支';
+
+  @override
+  String get gameLocalDepots => '仓库与清单';
+
+  @override
+  String get gameLocalApplication => '应用信息';
+
+  @override
+  String get gameLocalLatest => '最新构建';
+
+  @override
+  String get gameLocalInstalled => '本地构建';
+
+  @override
+  String get gameLocalBuild => '构建更新时间';
+
+  @override
+  String get gameLocalBranch => '分支';
+
+  @override
+  String get gameLocalUpdated => '分支更新时间';
+
+  @override
+  String get gameLocalInstalledManifest => '本地清单';
+
+  @override
+  String get gameLocalLatestManifest => '分支清单';
+
+  @override
+  String get gameLocalVersionMatches => '一致';
+
+  @override
+  String get gameLocalVersionDiffers => '有差异';
+
+  @override
+  String get gameLocalUpdateUnavailable => '此分支暂无公开构建';
+
+  @override
+  String gameLocalSharedDepot(int id) {
+    return '共享自 AppID $id';
+  }
+
+  @override
+  String gameLocalDlcDepot(int id) {
+    return 'DLC $id';
+  }
+
+  @override
+  String gameDepotId(int id) {
+    return '仓库 $id';
+  }
+
+  @override
+  String get gameLocalNoDepots => '暂无仓库信息';
+
+  @override
+  String get gameLocalMetadataError => '未能获取最新的 SteamCMD 数据';
+
+  @override
+  String get gameLocalDataUnavailable => '暂无游戏资料';
+
+  @override
+  String get gameLocalManifestError => '无法读取本地安装清单';
+
+  @override
+  String get gameLocalCached => '当前显示缓存数据';
+
+  @override
+  String get gameLocalLocation => '本地文件';
+
+  @override
+  String get gameLocalTargetBuild => '目标构建';
+
+  @override
+  String get gameLocalChangeNumber => '变更号';
+
+  @override
+  String get gameLocalBranchPassword => '需要密码';
+
+  @override
+  String get gameLocalNoBranches => '暂无公开分支';
+
+  @override
+  String get gameLocalComparison => '构建对比';
+
+  @override
+  String get gameLocalBranchList => '版本分支';
+
+  @override
+  String get gameLocalBranchMatch => '已是最新构建';
+
+  @override
+  String get gameLocalBranchDifferent => '构建不同';
+
+  @override
+  String get gameLocalSizeBreakdown => '已安装内容';
+
+  @override
+  String get gameLocalMain => '游戏本体';
+
+  @override
+  String get gameLocalOther => '其他';
+
+  @override
+  String gameLocalInstalledCount(int count) {
+    return '已安装 $count 个仓库';
+  }
+
+  @override
+  String gameLocalManifestMatch(int matched, int count) {
+    return '可对比的 $count 份清单中有 $matched 份一致';
+  }
+
+  @override
+  String get gameLocalPinnedManifest => 'Lua 固定清单';
+
+  @override
+  String get gameLocalPinsError => '未能读取 Lua 固定清单';
+
+  @override
+  String get gameLocalDownload => '下载大小';
+
+  @override
+  String get gameLocalDepotSize => '解压后大小';
+
+  @override
+  String get gameLocalCheckBranch => '查看清单';
+
+  @override
+  String get gameLocalOnly => '仅本地';
+
+  @override
+  String get gameLocalUnavailable => '未公开';
+
+  @override
+  String get gameLocalNoDlc => '暂无 DLC';
+
+  @override
+  String gameLocalDlcCount(int count) {
+    return '$count 项扩展内容';
+  }
+
+  @override
+  String get gameLocalShared => '共享仓库';
+
+  @override
+  String get gameSteamReviews => '好评率';
+
+  @override
+  String get gameSteamDeck => 'Steam Deck';
+
+  @override
+  String gameDeckSupport(String rating) {
+    String _temp0 = intl.Intl.selectLogic(rating, {
+      'verified': '完全兼容',
+      'playable': '可玩',
+      'unsupported': '不支持',
+      'other': '尚未评估',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get gameIdCopied => 'AppID 已复制';
+
+  @override
+  String get storeAddGame => '入库';
+
+  @override
+  String get storeMediaPrevious => '上一个媒体';
+
+  @override
+  String get storeMediaNext => '下一个媒体';
+
+  @override
+  String get storePlayTrailer => '播放预告片';
+
+  @override
+  String get storePauseTrailer => '暂停';
+
+  @override
+  String get storeVideoFailed => '预告片播放失败';
+
+  @override
+  String get storeVideoVolume => '音量';
+
+  @override
+  String get storeMuteVideo => '静音';
+
+  @override
+  String get storeUnmuteVideo => '取消静音';
+
+  @override
+  String get storeVideoProgress => '播放进度';
+
+  @override
+  String get storeEdition => '版本与 DLC';
+
+  @override
+  String get storeEditionsAndDemos => '版本与试玩';
+
+  @override
+  String get storeSpecsAndLanguages => '配置与语言';
+
+  @override
+  String get storeContentAndLegal => '分级与声明';
+
+  @override
+  String get storeLanguageName => '语言';
+
+  @override
+  String get storeDetailsUnavailable => '暂时无法获取此应用的 Steam 商店详情。';
+
+  @override
+  String get storePublisher => '发行商';
+
+  @override
+  String get storeDemo => '试玩版';
+
+  @override
+  String get storePackages => '购买选项';
+
+  @override
+  String storePackageId(int id) {
+    return '软件包 $id';
+  }
+
+  @override
+  String storeDiscount(int percent) {
+    return '-$percent%';
+  }
+
+  @override
+  String storeDlcCount(int count) {
+    return 'DLC（$count）';
+  }
+
+  @override
+  String get storeDlcNamesUnavailable => '暂时无法获取 DLC 名称，仍可通过 AppID 查看详情。';
+
+  @override
+  String get storeFeatures => '功能';
+
+  @override
+  String get storeFullController => '完全支持控制器';
+
+  @override
+  String get storePartialController => '部分支持控制器';
+
+  @override
+  String get storeSystemRequirements => '系统需求';
+
+  @override
+  String get storeMinimum => '最低配置';
+
+  @override
+  String get storeRecommended => '推荐配置';
+
+  @override
+  String get storeRecommendations => 'Steam 推荐数';
+
+  @override
+  String get storeReviews => '媒体评测';
+
+  @override
+  String get storeMetacritic => 'Metacritic';
+
+  @override
+  String storeAchievementCount(int count) {
+    return '成就（$count）';
+  }
+
+  @override
+  String get storeContentNotes => '内容描述';
+
+  @override
+  String get storeRatings => '年龄分级';
+
+  @override
+  String storeRequiredAge(int age) {
+    return '$age 岁以上';
+  }
+
+  @override
+  String get storeDrm => '第三方 DRM';
+
+  @override
+  String get storeThirdPartyAccount => '第三方账号';
+
+  @override
+  String get storeLegalNotice => '法律声明';
+
+  @override
+  String get storeWebsite => '官方网站';
+
+  @override
+  String get storeSupportWebsite => '支持网站';
+
+  @override
+  String get storeSupportEmail => '支持邮箱';
+
+  @override
+  String get storeTrailer => '预告片';
+
+  @override
+  String get libraryLocalizedNames => '各语言名称';
+
+  @override
+  String get libraryInterface => '界面';
+
+  @override
+  String get libraryFullAudio => '完整配音';
+
+  @override
+  String get librarySubtitles => '字幕';
+
+  @override
+  String get libraryLaunchOptions => '启动项';
+
+  @override
+  String get libraryCloudSettings => 'Steam 云存档（UFS）';
+
+  @override
+  String get libraryCloudQuota => '存储空间上限';
+
+  @override
+  String get libraryCloudMaxFiles => '文件数量上限';
+
+  @override
+  String get libraryCloudRecursive => '包含子目录';
+
+  @override
+  String get libraryCloudFlat => '仅当前目录';
+
+  @override
+  String libraryCloudRoot(String root) {
+    return '根目录 · $root';
+  }
+
+  @override
+  String libraryReleaseState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'released': '已发行',
+      'prerelease': '尚未发行',
+      'unavailable': '不可用',
+      'other': '$state',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String librarySteamLanguage(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'arabic': '阿拉伯语',
+      'brazilian': '巴西葡萄牙语',
+      'bulgarian': '保加利亚语',
+      'czech': '捷克语',
+      'danish': '丹麦语',
+      'dutch': '荷兰语',
+      'english': '英语',
+      'finnish': '芬兰语',
+      'french': '法语',
+      'german': '德语',
+      'greek': '希腊语',
+      'hungarian': '匈牙利语',
+      'indonesian': '印度尼西亚语',
+      'italian': '意大利语',
+      'japanese': '日语',
+      'koreana': '韩语',
+      'latam': '拉丁美洲西班牙语',
+      'norwegian': '挪威语',
+      'polish': '波兰语',
+      'portuguese': '葡萄牙语',
+      'romanian': '罗马尼亚语',
+      'russian': '俄语',
+      'schinese': '简体中文',
+      'spanish': '西班牙语',
+      'swedish': '瑞典语',
+      'tchinese': '繁体中文',
+      'thai': '泰语',
+      'turkish': '土耳其语',
+      'ukrainian': '乌克兰语',
+      'vietnamese': '越南语',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get retry => '重试';

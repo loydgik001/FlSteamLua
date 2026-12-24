@@ -356,7 +356,178 @@
   "changeLuaState": "切换 Lua 状态",
   "aboutThisGame": "关于这款游戏",
   "steamStore": "Steam 商店",
-  "storeDetailsAreUnavailableLocalGameActionsRemainAvailable": "暂时无法获取商店资料，本地游戏操作仍可使用。",
+  "gameArtwork": "艺术作品",
+  "gameArtworkHero": "背景",
+  "gameArtworkPortrait": "竖版封面",
+  "gameArtworkHeader": "横版封面",
+  "gameArtworkLogo": "游戏徽标",
+  "gameArtworkEmpty": "暂无游戏库艺术作品",
+  "gameLocalOverview": "概览",
+  "gameLocalVersions": "版本分支",
+  "gameLocalDepots": "仓库与清单",
+  "gameLocalApplication": "应用信息",
+  "gameLocalLatest": "最新构建",
+  "gameLocalInstalled": "本地构建",
+  "gameLocalBuild": "构建更新时间",
+  "gameLocalBranch": "分支",
+  "gameLocalUpdated": "分支更新时间",
+  "gameLocalInstalledManifest": "本地清单",
+  "gameLocalLatestManifest": "分支清单",
+  "gameLocalVersionMatches": "一致",
+  "gameLocalVersionDiffers": "有差异",
+  "gameLocalUpdateUnavailable": "此分支暂无公开构建",
+  "gameLocalSharedDepot": "共享自 AppID {id}",
+  "@gameLocalSharedDepot": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalDlcDepot": "DLC {id}",
+  "@gameLocalDlcDepot": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "gameDepotId": "仓库 {id}",
+  "@gameDepotId": {
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalNoDepots": "暂无仓库信息",
+  "gameLocalMetadataError": "未能获取最新的 SteamCMD 数据",
+  "gameLocalDataUnavailable": "暂无游戏资料",
+  "gameLocalManifestError": "无法读取本地安装清单",
+  "gameLocalCached": "当前显示缓存数据",
+  "gameLocalLocation": "本地文件",
+  "gameLocalTargetBuild": "目标构建",
+  "gameLocalChangeNumber": "变更号",
+  "gameLocalBranchPassword": "需要密码",
+  "gameLocalNoBranches": "暂无公开分支",
+  "gameLocalComparison": "构建对比",
+  "gameLocalBranchList": "版本分支",
+  "gameLocalBranchMatch": "已是最新构建",
+  "gameLocalBranchDifferent": "构建不同",
+  "gameLocalSizeBreakdown": "已安装内容",
+  "gameLocalMain": "游戏本体",
+  "gameLocalOther": "其他",
+  "gameLocalInstalledCount": "已安装 {count} 个仓库",
+  "@gameLocalInstalledCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalManifestMatch": "可对比的 {count} 份清单中有 {matched} 份一致",
+  "@gameLocalManifestMatch": {
+    "placeholders": {
+      "matched": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalPinnedManifest": "Lua 固定清单",
+  "gameLocalPinsError": "未能读取 Lua 固定清单",
+  "gameLocalDownload": "下载大小",
+  "gameLocalDepotSize": "解压后大小",
+  "gameLocalCheckBranch": "查看清单",
+  "gameLocalOnly": "仅本地",
+  "gameLocalUnavailable": "未公开",
+  "gameLocalNoDlc": "暂无 DLC",
+  "gameLocalDlcCount": "{count} 项扩展内容",
+  "@gameLocalDlcCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "gameLocalShared": "共享仓库",
+  "gameSteamReviews": "好评率",
+  "gameSteamDeck": "Steam Deck",
+  "gameDeckSupport": "{rating, select, verified{完全兼容} playable{可玩} unsupported{不支持} other{尚未评估}}",
+  "@gameDeckSupport": {
+    "placeholders": {
+      "rating": {
+        "type": "String"
+      }
+    }
+  },
+  "gameIdCopied": "AppID 已复制",
+  "storeAddGame": "入库",
+  "storeMediaPrevious": "上一个媒体",
+  "storeMediaNext": "下一个媒体",
+  "storePlayTrailer": "播放预告片",
+  "storePauseTrailer": "暂停",
+  "storeVideoFailed": "预告片播放失败",
+  "storeVideoVolume": "音量",
+  "storeMuteVideo": "静音",
+  "storeUnmuteVideo": "取消静音",
+  "storeVideoProgress": "播放进度",
+  "storeEdition": "版本与 DLC",
+  "storeEditionsAndDemos": "版本与试玩",
+  "storeSpecsAndLanguages": "配置与语言",
+  "storeContentAndLegal": "分级与声明",
+  "storeLanguageName": "语言",
+  "storeDetailsUnavailable": "暂时无法获取此应用的 Steam 商店详情。",
+  "storePublisher": "发行商",
+  "storeDemo": "试玩版",
+  "storePackages": "购买选项",
+  "storePackageId": "软件包 {id}",
+  "@storePackageId": { "placeholders": { "id": { "type": "int" } } },
+  "storeDiscount": "-{percent}%",
+  "@storeDiscount": { "placeholders": { "percent": { "type": "int" } } },
+  "storeDlcCount": "DLC（{count}）",
+  "@storeDlcCount": { "placeholders": { "count": { "type": "int" } } },
+  "storeDlcNamesUnavailable": "暂时无法获取 DLC 名称，仍可通过 AppID 查看详情。",
+  "storeFeatures": "功能",
+  "storeFullController": "完全支持控制器",
+  "storePartialController": "部分支持控制器",
+  "storeSystemRequirements": "系统需求",
+  "storeMinimum": "最低配置",
+  "storeRecommended": "推荐配置",
+  "storeRecommendations": "Steam 推荐数",
+  "storeReviews": "媒体评测",
+  "storeMetacritic": "Metacritic",
+  "storeAchievementCount": "成就（{count}）",
+  "@storeAchievementCount": { "placeholders": { "count": { "type": "int" } } },
+  "storeContentNotes": "内容描述",
+  "storeRatings": "年龄分级",
+  "storeRequiredAge": "{age} 岁以上",
+  "@storeRequiredAge": { "placeholders": { "age": { "type": "int" } } },
+  "storeDrm": "第三方 DRM",
+  "storeThirdPartyAccount": "第三方账号",
+  "storeLegalNotice": "法律声明",
+  "storeWebsite": "官方网站",
+  "storeSupportWebsite": "支持网站",
+  "storeSupportEmail": "支持邮箱",
+  "storeTrailer": "预告片",
+  "libraryLocalizedNames": "各语言名称",
+  "libraryInterface": "界面",
+  "libraryFullAudio": "完整配音",
+  "librarySubtitles": "字幕",
+  "libraryLaunchOptions": "启动项",
+  "libraryCloudSettings": "Steam 云存档（UFS）",
+  "libraryCloudQuota": "存储空间上限",
+  "libraryCloudMaxFiles": "文件数量上限",
+  "libraryCloudRecursive": "包含子目录",
+  "libraryCloudFlat": "仅当前目录",
+  "libraryCloudRoot": "根目录 · {root}",
+  "@libraryCloudRoot": { "placeholders": { "root": { "type": "String" } } },
+  "libraryReleaseState": "{state, select, released{已发行} prerelease{尚未发行} unavailable{不可用} other{{state}}}",
+  "@libraryReleaseState": { "placeholders": { "state": { "type": "String" } } },
+  "librarySteamLanguage": "{code, select, arabic{阿拉伯语} brazilian{巴西葡萄牙语} bulgarian{保加利亚语} czech{捷克语} danish{丹麦语} dutch{荷兰语} english{英语} finnish{芬兰语} french{法语} german{德语} greek{希腊语} hungarian{匈牙利语} indonesian{印度尼西亚语} italian{意大利语} japanese{日语} koreana{韩语} latam{拉丁美洲西班牙语} norwegian{挪威语} polish{波兰语} portuguese{葡萄牙语} romanian{罗马尼亚语} russian{俄语} schinese{简体中文} spanish{西班牙语} swedish{瑞典语} tchinese{繁体中文} thai{泰语} turkish{土耳其语} ukrainian{乌克兰语} vietnamese{越南语} other{{code}}}",
+  "@librarySteamLanguage": { "placeholders": { "code": { "type": "String" } } },
   "retry": "重试",
   "developer": "开发商",
   "released": "发行日期",

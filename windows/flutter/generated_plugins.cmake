@@ -9,6 +9,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   tray_manager
   url_launcher_windows
   share_plus
+  video_view
   window_manager
 )
 

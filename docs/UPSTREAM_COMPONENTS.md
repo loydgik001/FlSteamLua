@@ -51,7 +51,7 @@ CodeForge 使用官方 `9.10.0` Dart 实现，MIT 原始声明与资源保留在
 | `lib/scroll.dart` | 为桌面滚动条保留稳定内容通道；显式包装器管理自己的控制器，避免重复自动滚动条。 |
 | `lib/dialog.dart`、`lib/form_sheet.dart`、`lib/side_sheet.dart` | 共享 sheet 滚动条度量；对话框兼顾正文内边距和减少动画设置。 |
 | `lib/theme_data.dart`、`lib/dialog.dart`、`lib/side_sheet.dart`、`lib/snap_sheet.dart` | 主题可传入遮罩背景构建器，在原有遮罩外组合应用背景模糊，供弹窗、表单、侧栏和实况卡组共用。 |
-| `lib/scaffold.dart`、`lib/context.dart` | 紧凑弹窗的 AppBar 与正文预留使用同一工具栏高度，正文也计入自定义工具栏高度。Flapp 表单为分组和纯文本分别选择顶部间距。 |
+| `lib/scaffold.dart`、`lib/context.dart` | 紧凑弹窗的 AppBar 与正文预留使用同一工具栏高度，正文也计入自定义工具栏高度。Flapp 表单为分组和纯文本分别选择顶部间距。媒体页可用 `ScaffoldBar.transparentBackground` 让头图透过工具栏，同时保留窗口按钮避让和加载进度。 |
 | `lib/navigation_bar.dart`、`lib/sidebar.dart` | 扩展选中表面、页脚和减少动画选项，支持桌面侧栏组合。 |
 | `lib/motion.dart`、`lib/page_transition.dart` | SpringCurve 支持初速度，提供用于保留导航栈的 CardPageTransition。 |
 | `lib/navigator.dart`、`lib/paged_sheet.dart` | 支持页面覆盖快照及卡片、淡入或无动画的嵌套 sheet 路由。 |

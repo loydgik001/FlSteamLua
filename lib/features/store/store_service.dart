@@ -1,9 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
+import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 
+import '../../core/download_manager.dart';
 import '../../core/settings_store.dart';
 import 'store_models.dart';
 
@@ -28,6 +31,13 @@ class StoreService {
   String countryCode;
   String language;
   final Duration timeout;
+
+  Future<Uint8List> illustration(Uri uri) => DownloadManager(_client).bytes(
+    uri,
+    headers: const {'Referer': 'https://store.steampowered.com/'},
+    requestTimeout: timeout,
+    maxBytes: 20 * 1024 * 1024,
+  );
 
   Future<StorePageResult> search(
     String query, {
@@ -182,7 +192,10 @@ class StoreService {
     }
     final data = _map(envelope['data']);
     final name = data['name'];
-    if (name is! String || name.trim().isEmpty) {
+    if (name is! String ||
+        name.trim().isEmpty ||
+        (data.containsKey('steam_appid') &&
+            _integer(data['steam_appid']) != appId)) {
       throw const StoreException('Steam returned invalid game details');
     }
     final release = _map(data['release_date']);
@@ -216,12 +229,17 @@ class StoreService {
             type: 'game',
           )
         : null;
-    final websiteString = _string(data['website']);
-    final website = Uri.tryParse(websiteString);
+    final support = _map(data['support_info']);
+    final metacritic = _map(data['metacritic']);
+    final achievements = _map(data['achievements']);
+    final description = _clean(_plainText(data['short_description']));
+    final controllerSupport = _string(data['controller_support']).trim();
     return StoreGameDetails(
       appId: appId,
-      name: name,
+      name: name.trim(),
       headerImage: _image(data['header_image'], appId),
+      backgroundImage: _media(data['background_raw'], data['background']),
+      capsuleImage: _media(data['capsule_imagev5'], data['capsule_image']),
       price: price,
       priceText: price?.finalFormatted ?? '',
       releaseDate: _string(release['date']),
@@ -232,44 +250,51 @@ class StoreService {
         if (platformMap['mac'] == true) 'macOS',
         if (platformMap['linux'] == true) 'Linux',
       ],
-      description: _clean(
-        html
-                .parseFragment(
-                  _string(
-                    data['short_description'],
-                  ).replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), ' '),
-                )
-                .text ??
-            '',
-      ),
+      description: description,
+      contentBlocks: _article(data, description),
+      supportedLanguages: _languages(data['supported_languages']),
+      reviews: _reviews(data['reviews']),
+      legalNotice: _plainText(data['legal_notice']),
+      drmNotice: _plainText(data['drm_notice']),
+      extUserAccountNotice: _plainText(data['ext_user_account_notice']),
       type: _string(data['type']),
       parentGame: parentGame,
-      website:
-          website != null &&
-              (website.scheme == 'http' || website.scheme == 'https')
-          ? website
-          : null,
-      dlcIds: _list(data['dlc'])
-          .map(_integer)
-          .whereType<int>()
-          .where((id) => id > 0)
-          .toSet()
-          .toList(growable: false),
-      screenshots: _list(data['screenshots'])
-          .map((item) => _string(_map(item)['path_full']))
-          .where((item) => item.isNotEmpty)
-          .toList(growable: false),
+      website: _webUri(data['website']),
+      supportUrl: _webUri(support['url']),
+      supportEmail: _string(support['email']).trim(),
+      metacriticUrl: _webUri(metacritic['url']),
+      metacriticScore: _integer(metacritic['score']),
+      recommendations: _integer(_map(data['recommendations'])['total']),
+      dlcIds: _ids(data['dlc']).toList(growable: false),
+      demos: [
+        for (final demo in _objects(data['demos']))
+          if (_integer(demo['appid']) case final id? when id > 0)
+            (appId: id, description: _plainText(demo['description'])),
+      ],
+      packages: _packages(data),
+      screenshots: [
+        for (final item in _objects(data['screenshots']))
+          if (_media(item['path_full'], item['path_thumbnail']) case final url
+              when url.isNotEmpty)
+            url,
+      ],
+      movies: _movies(data['movies']),
       developers: _strings(data['developers']),
       publishers: _strings(data['publishers']),
-      genres: _list(data['genres'])
-          .map((item) => _string(_map(item)['description']))
-          .where((item) => item.isNotEmpty)
-          .toList(growable: false),
-      achievementCount: _integer(_map(data['achievements'])['total']) ?? 0,
-      controllerSupport: data['controller_support'] is String
-          ? data['controller_support'] as String
-          : null,
+      genres: _descriptions(data['genres']),
+      categories: _descriptions(data['categories']),
+      requirements: _requirements(data),
+      achievementCount: _integer(achievements['total']) ?? 0,
+      achievements: [
+        for (final item in _objects(achievements['highlighted']))
+          if (_string(item['localized_name'], _string(item['name']))
+              case final title when title.isNotEmpty)
+            (name: title, icon: _media(item['path'], item['icon'])),
+      ],
+      controllerSupport: controllerSupport.isEmpty ? null : controllerSupport,
       requiredAge: _integer(data['required_age']) ?? 0,
+      contentNotes: _plainText(_map(data['content_descriptors'])['notes']),
+      ratings: _ratings(data['ratings']),
     );
   }
 
@@ -306,32 +331,66 @@ class StoreService {
   Future<Map<int, String>> typesForIds(
     Iterable<int> appIds, {
     Future<void>? cancelled,
+  }) => _browseApps(
+    appIds,
+    (item) => switch (_integer(item['type'])) {
+      0 => 'game',
+      4 => 'dlc',
+      _ => '',
+    },
+    cancelled: cancelled,
+  );
+
+  Future<Map<int, String>> namesForIds(
+    Iterable<int> appIds, {
+    Future<void>? cancelled,
+  }) => _browseApps(
+    appIds,
+    (item) => _string(item['name']).trim(),
+    cancelled: cancelled,
+  );
+
+  Future<Map<int, String>> _browseApps(
+    Iterable<int> appIds,
+    String Function(Map<String, dynamic>) select, {
+    Future<void>? cancelled,
   }) async {
     final ids = appIds.toSet().toList(growable: false);
-    if (ids.isEmpty) return const {};
-    final input = <String, Object>{
-      'ids': [
-        for (final id in ids) {'appid': id},
-      ],
-      'context': {'language': language, 'country_code': countryCode},
-      'data_request': {'include_basic_info': true},
-    };
-    final root = await _getJson(
-      Uri.https('api.steampowered.com', '/IStoreBrowseService/GetItems/v1/', {
-        'input_json': jsonEncode(input),
-      }),
-      cancelled: cancelled,
-    );
-    final response = root['response'];
-    if (response is! Map<String, dynamic> || response['store_items'] is! List) {
-      throw const StoreException('Steam returned invalid Store Browse data');
+    final result = <int, String>{};
+    // Large DLC catalogs need bounded input_json URLs.
+    const batchSize = 50;
+    for (var offset = 0; offset < ids.length; offset += batchSize) {
+      final batch = ids.skip(offset).take(batchSize).toSet();
+      final input = <String, Object>{
+        'ids': [
+          for (final id in batch) {'appid': id},
+        ],
+        'context': {'language': language, 'country_code': countryCode},
+        'data_request': {'include_basic_info': true},
+      };
+      final root = await _getJson(
+        Uri.https('api.steampowered.com', '/IStoreBrowseService/GetItems/v1/', {
+          'input_json': jsonEncode(input),
+        }),
+        cancelled: cancelled,
+      );
+      final items = _map(root['response'])['store_items'];
+      if (items is! List) {
+        throw const StoreException('Steam returned invalid Store Browse data');
+      }
+      for (final item in _objects(items)) {
+        final id = _integer(item['appid']);
+        if (_integer(item['success']) != 1 ||
+            id == null ||
+            id <= 0 ||
+            !batch.contains(id)) {
+          continue;
+        }
+        final value = select(item);
+        if (value.isNotEmpty) result[id] = value;
+      }
     }
-    final items = response['store_items'] as List;
-    return Map.unmodifiable({
-      for (final value in items)
-        if (_parseStoreBrowseType(_map(value)) case final entry?)
-          entry.$1: entry.$2,
-    });
+    return Map.unmodifiable(result);
   }
 
   Future<Map<String, dynamic>> _getJson(
@@ -345,9 +404,7 @@ class StoreService {
             headers: {
               'Accept': 'application/json',
               'User-Agent': 'FlSteamLua/0.1 (Windows; Flutter)',
-              if (_includeAdultContent)
-                'Cookie':
-                    'birthtime=28800; mature_content=1; wants_mature_content=1; lastagecheckage=1-0-1990',
+              if (_includeAdultContent) 'Cookie': 'birthtime=28800; mature_content=1; wants_mature_content=1; lastagecheckage=1-0-1990',
             },
           )
           .timeout(timeout);
@@ -445,26 +502,237 @@ class StoreService {
   static Map<String, dynamic> _map(Object? value) =>
       value is Map<String, dynamic> ? value : const {};
   static List<dynamic> _list(Object? value) => value is List ? value : const [];
+  static Iterable<Map<String, dynamic>> _objects(Object? value) =>
+      _list(value).whereType<Map<String, dynamic>>();
   static List<String> _strings(Object? value) =>
-      _list(value).whereType<String>().toList(growable: false);
+      _list(value)
+          .whereType<String>()
+          .where((s) => s.trim().isNotEmpty)
+          .toList(growable: false);
   static String _string(Object? value, [String fallback = '']) =>
       value is String ? value : fallback;
-  static int? _integer(Object? value) => value is num
-      ? value.toInt()
-      : value is String
-      ? int.tryParse(value)
-      : null;
-  static (int, String)? _parseStoreBrowseType(Map<String, dynamic> item) {
-    final appId = _integer(item['appid']);
-    if (_integer(item['success']) != 1 || appId == null || appId <= 0) {
-      return null;
+  static int? _integer(Object? value) => switch (value) {
+    int n => n,
+    String s => int.tryParse(s, radix: 10),
+    _ => null,
+  };
+  static Set<int> _ids(Object? value) =>
+      _list(value).map(_integer).whereType<int>().where((id) => id > 0).toSet();
+
+  static List<String> _descriptions(Object? value) => [
+    for (final item in _objects(value))
+      if (item['description'] case final String text when text.isNotEmpty) text,
+  ];
+
+  static Uri? _webUri(Object? value) {
+    if (value is! String || value.isEmpty) return null;
+    final uri = Uri.tryParse(value.trim());
+    if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) return null;
+    return uri.scheme == 'https' || uri.scheme == 'http' ? uri : null;
+  }
+
+  static String _media(Object? primary, Object? secondary) =>
+      (_webUri(primary) ?? _webUri(secondary))?.toString() ?? '';
+
+  static String _plainText(Object? value) {
+    if (value is! String || value.isEmpty) return '';
+    final fragment = html.parseFragment(value);
+    for (final tag in fragment.querySelectorAll('script,style,template')) {
+      tag.remove();
     }
-    final type = switch (_integer(item['type'])) {
-      0 => 'game',
-      4 => 'dlc',
-      _ => '',
-    };
-    return type.isEmpty ? null : (appId, type);
+    for (final tag in fragment.querySelectorAll(
+      'br,p,li,div,blockquote,h1,h2,h3,h4,h5,h6,tr',
+    )) {
+      if (tag.localName != 'br') tag.nodes.insert(0, dom.Text('\n'));
+      tag.append(dom.Text('\n'));
+    }
+    return (fragment.text ?? '')
+        .split('\n')
+        .map(_clean)
+        .where((line) => line.isNotEmpty)
+        .join('\n');
+  }
+
+  static final _requirementsHeading = RegExp(
+    r'^\s*<strong>\s*(?:Minimum|最低配置|Recommended|推荐配置)\s*[:：]\s*</strong>\s*(?=<br\b|<ul\b)',
+    caseSensitive: false,
+  );
+
+  static List<StoreRequirements> _requirements(Map<String, dynamic> data) {
+    String section(Object? value) =>
+        _plainText(_string(value).replaceFirst(_requirementsHeading, ''));
+    final result = <StoreRequirements>[];
+    for (final (key, platform) in const [
+      ('pc_requirements', 'Windows'),
+      ('mac_requirements', 'macOS'),
+      ('linux_requirements', 'Linux'),
+    ]) {
+      final requirements = _map(data[key]);
+      if (requirements.isEmpty) continue;
+      final minimum = section(requirements['minimum']);
+      final recommended = section(requirements['recommended']);
+      if (minimum.isNotEmpty || recommended.isNotEmpty) {
+        result.add((
+          platform: platform,
+          minimum: minimum,
+          recommended: recommended,
+        ));
+      }
+    }
+    return result;
+  }
+
+  static List<StoreMovie> _movies(Object? value) {
+    final result = <StoreMovie>[];
+    for (final movie in _objects(value)) {
+      final mp4 = _map(movie['mp4']);
+      final webm = _map(movie['webm']);
+      final url =
+          _webUri(mp4['max']) ??
+          _webUri(mp4['480']) ??
+          _webUri(movie['hls_h264']) ??
+          _webUri(movie['dash_h264']) ??
+          _webUri(webm['max']) ??
+          _webUri(webm['480']) ??
+          _webUri(movie['dash_av1']);
+      final name = _string(movie['name']).trim();
+      final thumbnail = _webUri(movie['thumbnail'])?.toString() ?? '';
+      if (url != null) {
+        result.add((name: name, thumbnail: thumbnail, url: url));
+      }
+    }
+    return result;
+  }
+
+  static List<StorePackage> _packages(Map<String, dynamic> data) {
+    final packages = {for (final id in _ids(data['packages'])) id: ''};
+    for (final group in _objects(data['package_groups'])) {
+      for (final sub in _objects(group['subs'])) {
+        final id = _integer(sub['packageid']);
+        if (id == null || id <= 0) continue;
+        final option = _plainText(sub['option_text']);
+        packages[id] = [
+          option.isEmpty ? _plainText(group['title']) : option,
+          _plainText(sub['percent_savings_text']),
+          _plainText(sub['option_description']),
+        ].where((part) => part.isNotEmpty).join(' ');
+      }
+    }
+    return [
+      for (final entry in packages.entries)
+        (packageId: entry.key, title: entry.value),
+    ];
+  }
+
+  static List<StoreLanguage> _languages(Object? value) {
+    final lines = _plainText(value).split('\n');
+    return [
+      for (final name
+          in lines
+              .expand((line) => line.split(RegExp('[,，、]')))
+              .map((part) => part.trim()))
+        if (name.isNotEmpty && !name.startsWith('*'))
+          (
+            name: name.replaceAll('*', '').trim(),
+            fullAudio: name.endsWith('*'),
+          ),
+    ];
+  }
+
+  static List<StoreReview> _reviews(Object? value) {
+    final parts = _string(value)
+        .split(RegExp(r'(?:<br\s*/?>\s*){2,}', caseSensitive: false));
+    final reviews = <StoreReview>[];
+    for (final part in parts) {
+      final text = _plainText(part);
+      if (text.isEmpty) continue;
+      final lines = text.split('\n');
+      reviews.add((quote: lines.first, credit: lines.skip(1).join(' ')));
+    }
+    return reviews;
+  }
+
+  // Steam folds the About section into detailed_description, often below
+  // edition-specific banners. Keep the markup order and show each block once.
+  static List<StoreContentBlock> _article(
+    Map<String, dynamic> data,
+    String summary,
+  ) {
+    final blocks = <StoreContentBlock>[];
+    final seen = {summary, _string(data['name'])};
+    final buffer = StringBuffer();
+    void flush({bool heading = false}) {
+      final text = _clean(buffer.toString());
+      buffer.clear();
+      if (text.isEmpty || !seen.add(text)) return;
+      if (heading &&
+          {'关于游戏', '关于这款游戏', 'about this game'}.contains(text.toLowerCase())) {
+        return;
+      }
+      blocks.add(StoreParagraph(text, heading: heading));
+    }
+
+    void visit(dom.Node node) {
+      if (node is dom.Text) {
+        buffer.write(node.data);
+        return;
+      }
+      if (node is! dom.Element) return;
+      final tag = node.localName;
+      if (const {'script', 'style', 'template'}.contains(tag)) return;
+      if (tag == 'img' || tag == 'video') {
+        flush();
+        final attrs = node.attributes;
+        final src = tag == 'video'
+            ? attrs['poster']
+            : attrs['src'] ?? attrs['data-src'];
+        final uri = _webUri(src);
+        if (uri == null || !seen.add(uri.toString())) return;
+        final width = _integer(attrs['width']);
+        final height = _integer(attrs['height']);
+        blocks.add(
+          StoreIllustration(
+            uri.toString(),
+            aspectRatio:
+                width != null && height != null && width > 0 && height > 0
+                ? width / height
+                : null,
+          ),
+        );
+        return;
+      }
+      final heading = const {'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}.contains(tag);
+      final block =
+          heading ||
+          const {'br', 'li', 'p', 'div', 'blockquote', 'tr'}.contains(tag);
+      if (block) flush();
+      node.nodes.forEach(visit);
+      if (block) flush(heading: heading);
+    }
+
+    for (final source in {
+      _string(data['detailed_description']),
+      _string(data['about_the_game']),
+    }) {
+      if (source.isEmpty) continue;
+      html.parseFragment(source).nodes.forEach(visit);
+      flush();
+    }
+    return List.unmodifiable(blocks);
+  }
+
+  static Map<String, String> _ratings(Object? value) {
+    final result = <String, String>{};
+    for (final entry in _map(value).entries) {
+      final item = _map(entry.value);
+      final text = [
+        _string(item['rating']),
+        _clean(_plainText(item['descriptors'])),
+        _clean(_plainText(item['interactive_elements'])),
+      ].where((part) => part.isNotEmpty).join(' · ');
+      if (text.isNotEmpty) result[entry.key] = text;
+    }
+    return result;
   }
 
   static String _clean(String value) =>
@@ -486,10 +754,7 @@ class StoreService {
     return symbol.isEmpty ? '$currency $amount' : '$symbol$amount';
   }
 
-  static String _image(Object? value, int appId) {
-    final uri = value is String ? Uri.tryParse(value) : null;
-    return uri != null && (uri.scheme == 'https' || uri.scheme == 'http')
-        ? uri.toString()
-        : 'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$appId/header.jpg';
-  }
+  static String _image(Object? value, int appId) =>
+      _webUri(value)?.toString() ??
+      'https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/$appId/header.jpg';
 }

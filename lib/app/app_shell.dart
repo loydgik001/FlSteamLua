@@ -49,6 +49,7 @@ import 'app_services.dart';
 import 'app_window_header.dart';
 import 'dashboard_page.dart';
 import 'game_detail_page.dart';
+import 'library_game_detail_page.dart';
 import 'library_page.dart';
 import 'settings_page.dart';
 import 'task_panel.dart';
@@ -400,17 +401,24 @@ class _AppShellState extends State<AppShell> {
             ),
           );
 
-  Widget _detail(GameEntry game) => GameDetailPage(
-    services: services,
+  Widget _storeDetail(GameEntry game) => GameDetailPage(
+    store: services.store,
     game: game,
-    onDestination: _destination,
-    onOpenGame: (context, game) => Navigator.of(context).push(
+    onAddGame: (selected) =>
+        _addStoreGame(selected, resolveStoreDetails: false),
+    onOpenGame: (context, selected) => Navigator.of(context).push(
       appui.buildAppPageRoute<void>(
         context: context,
-        builder: (_) => _detail(game),
+        builder: (_) => _storeDetail(selected),
         reduceMotion: MediaQuery.disableAnimationsOf(context),
       ),
     ),
+  );
+
+  Widget _libraryDetail(GameEntry game) => LibraryGameDetailPage(
+    services: services,
+    game: game,
+    onDestination: _destination,
   );
 
   void _destination(String destination, GameEntry game) {
@@ -800,7 +808,7 @@ class _AppShellState extends State<AppShell> {
         }
         appui.showAppFeedback(context, context.l10n.dlcAddRedirectedToBaseGame);
         await _push(
-          _detail(parent.toGameEntry()),
+          _storeDetail(parent.toGameEntry()),
           useRootNavigator: useRootNavigator,
         );
         return;
@@ -846,7 +854,7 @@ class _AppShellState extends State<AppShell> {
     _ShellTab.dashboard => DashboardPage(
       services: services,
       onNavigate: _select,
-      detailBuilder: _detail,
+      detailBuilder: _libraryDetail,
       onSettings: _steamFiles,
       onOpenFeature: _openFeature,
       onLibraryTab: _openLibrary,
@@ -854,7 +862,7 @@ class _AppShellState extends State<AppShell> {
     ),
     _ShellTab.library => LibraryPage(
       services: services,
-      detailBuilder: _detail,
+      detailBuilder: _libraryDetail,
       onSettings: _steamFiles,
       onDestination: _destination,
       initialTab: services.settingsController.libraryTab.value,
@@ -866,7 +874,7 @@ class _AppShellState extends State<AppShell> {
       onOpenGame: (game) => _navigators[2].currentState?.push(
         appui.buildAppPageRoute<void>(
           context: context,
-          builder: (_) => _detail(game),
+          builder: (_) => _storeDetail(game),
         ),
       ),
       onAddGame: _addStoreGame,

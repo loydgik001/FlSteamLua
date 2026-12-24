@@ -888,8 +888,418 @@ class AppLocalizationsEn extends AppLocalizations {
   String get steamStore => 'Steam store';
 
   @override
-  String get storeDetailsAreUnavailableLocalGameActionsRemainAvailable =>
-      'Store details are unavailable. Local game actions remain available.';
+  String get gameArtwork => 'Artwork';
+
+  @override
+  String get gameArtworkHero => 'Background';
+
+  @override
+  String get gameArtworkPortrait => 'Portrait cover';
+
+  @override
+  String get gameArtworkHeader => 'Landscape cover';
+
+  @override
+  String get gameArtworkLogo => 'Logo';
+
+  @override
+  String get gameArtworkEmpty => 'No library artwork is available';
+
+  @override
+  String get gameLocalOverview => 'Overview';
+
+  @override
+  String get gameLocalVersions => 'Builds';
+
+  @override
+  String get gameLocalDepots => 'Depots';
+
+  @override
+  String get gameLocalApplication => 'App info';
+
+  @override
+  String get gameLocalLatest => 'Latest build';
+
+  @override
+  String get gameLocalInstalled => 'Local build';
+
+  @override
+  String get gameLocalBuild => 'Build updated';
+
+  @override
+  String get gameLocalBranch => 'Branch';
+
+  @override
+  String get gameLocalUpdated => 'Branch updated';
+
+  @override
+  String get gameLocalInstalledManifest => 'Local manifest';
+
+  @override
+  String get gameLocalLatestManifest => 'Branch manifest';
+
+  @override
+  String get gameLocalVersionMatches => 'Matches';
+
+  @override
+  String get gameLocalVersionDiffers => 'Different';
+
+  @override
+  String get gameLocalUpdateUnavailable => 'No build published for this branch';
+
+  @override
+  String gameLocalSharedDepot(int id) {
+    return 'Shared by AppID $id';
+  }
+
+  @override
+  String gameLocalDlcDepot(int id) {
+    return 'DLC $id';
+  }
+
+  @override
+  String gameDepotId(int id) {
+    return 'Depot $id';
+  }
+
+  @override
+  String get gameLocalNoDepots => 'No depot information available';
+
+  @override
+  String get gameLocalMetadataError => 'Could not refresh SteamCMD data';
+
+  @override
+  String get gameLocalDataUnavailable => 'No game information available';
+
+  @override
+  String get gameLocalManifestError =>
+      'Could not read the local installation manifest';
+
+  @override
+  String get gameLocalCached => 'Showing cached data';
+
+  @override
+  String get gameLocalLocation => 'Local files';
+
+  @override
+  String get gameLocalTargetBuild => 'Target build';
+
+  @override
+  String get gameLocalChangeNumber => 'Change number';
+
+  @override
+  String get gameLocalBranchPassword => 'Password required';
+
+  @override
+  String get gameLocalNoBranches => 'No published branches';
+
+  @override
+  String get gameLocalComparison => 'Build comparison';
+
+  @override
+  String get gameLocalBranchList => 'Branches';
+
+  @override
+  String get gameLocalBranchMatch => 'Up to date';
+
+  @override
+  String get gameLocalBranchDifferent => 'Builds differ';
+
+  @override
+  String get gameLocalSizeBreakdown => 'Installed content';
+
+  @override
+  String get gameLocalMain => 'Base game';
+
+  @override
+  String get gameLocalOther => 'Other';
+
+  @override
+  String gameLocalInstalledCount(int count) {
+    return '$count installed depots';
+  }
+
+  @override
+  String gameLocalManifestMatch(int matched, int count) {
+    return '$matched of $count comparable manifests match';
+  }
+
+  @override
+  String get gameLocalPinnedManifest => 'Lua pin';
+
+  @override
+  String get gameLocalPinsError => 'Could not read pinned manifests';
+
+  @override
+  String get gameLocalDownload => 'Download size';
+
+  @override
+  String get gameLocalDepotSize => 'Unpacked size';
+
+  @override
+  String get gameLocalCheckBranch => 'View manifests';
+
+  @override
+  String get gameLocalOnly => 'Local only';
+
+  @override
+  String get gameLocalUnavailable => 'Not published';
+
+  @override
+  String get gameLocalNoDlc => 'No DLC listed';
+
+  @override
+  String gameLocalDlcCount(int count) {
+    return '$count add-ons';
+  }
+
+  @override
+  String get gameLocalShared => 'Shared';
+
+  @override
+  String get gameSteamReviews => 'Positive reviews';
+
+  @override
+  String get gameSteamDeck => 'Steam Deck';
+
+  @override
+  String gameDeckSupport(String rating) {
+    String _temp0 = intl.Intl.selectLogic(rating, {
+      'verified': 'Verified',
+      'playable': 'Playable',
+      'unsupported': 'Unsupported',
+      'other': 'Unknown',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get gameIdCopied => 'AppID copied';
+
+  @override
+  String get storeAddGame => 'Add to library';
+
+  @override
+  String get storeMediaPrevious => 'Previous media';
+
+  @override
+  String get storeMediaNext => 'Next media';
+
+  @override
+  String get storePlayTrailer => 'Play trailer';
+
+  @override
+  String get storePauseTrailer => 'Pause';
+
+  @override
+  String get storeVideoFailed => 'Could not play this trailer';
+
+  @override
+  String get storeVideoVolume => 'Volume';
+
+  @override
+  String get storeMuteVideo => 'Mute';
+
+  @override
+  String get storeUnmuteVideo => 'Unmute';
+
+  @override
+  String get storeVideoProgress => 'Playback position';
+
+  @override
+  String get storeEdition => 'Editions & DLC';
+
+  @override
+  String get storeEditionsAndDemos => 'Editions & demos';
+
+  @override
+  String get storeSpecsAndLanguages => 'Specs & languages';
+
+  @override
+  String get storeContentAndLegal => 'Ratings & notices';
+
+  @override
+  String get storeLanguageName => 'Language';
+
+  @override
+  String get storeDetailsUnavailable =>
+      'Steam has no store details for this app right now.';
+
+  @override
+  String get storePublisher => 'Publisher';
+
+  @override
+  String get storeDemo => 'Demo';
+
+  @override
+  String get storePackages => 'Purchase options';
+
+  @override
+  String storePackageId(int id) {
+    return 'Package $id';
+  }
+
+  @override
+  String storeDiscount(int percent) {
+    return '-$percent%';
+  }
+
+  @override
+  String storeDlcCount(int count) {
+    return 'DLC ($count)';
+  }
+
+  @override
+  String get storeDlcNamesUnavailable =>
+      'Could not load DLC names. You can still open each AppID.';
+
+  @override
+  String get storeFeatures => 'Features';
+
+  @override
+  String get storeFullController => 'Full controller support';
+
+  @override
+  String get storePartialController => 'Partial controller support';
+
+  @override
+  String get storeSystemRequirements => 'System requirements';
+
+  @override
+  String get storeMinimum => 'Minimum';
+
+  @override
+  String get storeRecommended => 'Recommended';
+
+  @override
+  String get storeRecommendations => 'Steam recommendations';
+
+  @override
+  String get storeReviews => 'Reviews';
+
+  @override
+  String get storeMetacritic => 'Metacritic';
+
+  @override
+  String storeAchievementCount(int count) {
+    return 'Achievements ($count)';
+  }
+
+  @override
+  String get storeContentNotes => 'Content description';
+
+  @override
+  String get storeRatings => 'Age ratings';
+
+  @override
+  String storeRequiredAge(int age) {
+    return 'Ages $age+';
+  }
+
+  @override
+  String get storeDrm => 'Third-party DRM';
+
+  @override
+  String get storeThirdPartyAccount => 'Third-party account';
+
+  @override
+  String get storeLegalNotice => 'Legal notices';
+
+  @override
+  String get storeWebsite => 'Official website';
+
+  @override
+  String get storeSupportWebsite => 'Support website';
+
+  @override
+  String get storeSupportEmail => 'Support email';
+
+  @override
+  String get storeTrailer => 'Trailer';
+
+  @override
+  String get libraryLocalizedNames => 'Localized names';
+
+  @override
+  String get libraryInterface => 'Interface';
+
+  @override
+  String get libraryFullAudio => 'Full audio';
+
+  @override
+  String get librarySubtitles => 'Subtitles';
+
+  @override
+  String get libraryLaunchOptions => 'Launch options';
+
+  @override
+  String get libraryCloudSettings => 'Steam Cloud (UFS)';
+
+  @override
+  String get libraryCloudQuota => 'Storage limit';
+
+  @override
+  String get libraryCloudMaxFiles => 'File limit';
+
+  @override
+  String get libraryCloudRecursive => 'Includes subfolders';
+
+  @override
+  String get libraryCloudFlat => 'This folder only';
+
+  @override
+  String libraryCloudRoot(String root) {
+    return 'Root folder · $root';
+  }
+
+  @override
+  String libraryReleaseState(String state) {
+    String _temp0 = intl.Intl.selectLogic(state, {
+      'released': 'Released',
+      'prerelease': 'Pre-release',
+      'unavailable': 'Unavailable',
+      'other': '$state',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String librarySteamLanguage(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'arabic': 'Arabic',
+      'brazilian': 'Portuguese (Brazil)',
+      'bulgarian': 'Bulgarian',
+      'czech': 'Czech',
+      'danish': 'Danish',
+      'dutch': 'Dutch',
+      'english': 'English',
+      'finnish': 'Finnish',
+      'french': 'French',
+      'german': 'German',
+      'greek': 'Greek',
+      'hungarian': 'Hungarian',
+      'indonesian': 'Indonesian',
+      'italian': 'Italian',
+      'japanese': 'Japanese',
+      'koreana': 'Korean',
+      'latam': 'Spanish (Latin America)',
+      'norwegian': 'Norwegian',
+      'polish': 'Polish',
+      'portuguese': 'Portuguese (Portugal)',
+      'romanian': 'Romanian',
+      'russian': 'Russian',
+      'schinese': 'Simplified Chinese',
+      'spanish': 'Spanish (Spain)',
+      'swedish': 'Swedish',
+      'tchinese': 'Traditional Chinese',
+      'thai': 'Thai',
+      'turkish': 'Turkish',
+      'ukrainian': 'Ukrainian',
+      'vietnamese': 'Vietnamese',
+      'other': '$code',
+    });
+    return '$_temp0';
+  }
 
   @override
   String get retry => 'Retry';
@@ -8172,7 +8582,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openTicketRegistry => 'Open ticket registry';
 
   @override
-  String get openSteamStore => 'Open Steam store';
+  String get openSteamStore => 'Open Steam Store';
 
   @override
   String get clearTicketAuthorization => 'Clear tickets';

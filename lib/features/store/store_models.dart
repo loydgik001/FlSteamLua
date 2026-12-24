@@ -60,6 +60,36 @@ class StoreGame {
       GameEntry(appId: appId, name: name, coverUrl: headerImage);
 }
 
+typedef StoreRequirements = ({
+  String platform,
+  String minimum,
+  String recommended,
+});
+typedef StoreMovie = ({String name, String thumbnail, Uri url});
+typedef StoreAchievement = ({String name, String icon});
+typedef StoreDemo = ({int appId, String description});
+typedef StorePackage = ({int packageId, String title});
+typedef StoreReview = ({String quote, String credit});
+typedef StoreLanguage = ({String name, bool fullAudio});
+
+sealed class StoreContentBlock {
+  const StoreContentBlock();
+}
+
+class StoreParagraph extends StoreContentBlock {
+  const StoreParagraph(this.text, {this.heading = false});
+
+  final String text;
+  final bool heading;
+}
+
+class StoreIllustration extends StoreContentBlock {
+  const StoreIllustration(this.url, {this.aspectRatio});
+
+  final String url;
+  final double? aspectRatio;
+}
+
 class StoreGameDetails extends StoreGame {
   const StoreGameDetails({
     required super.appId,
@@ -71,32 +101,74 @@ class StoreGameDetails extends StoreGame {
     super.isFree,
     super.comingSoon,
     this.description = '',
+    this.supportedLanguages = const [],
+    this.reviews = const [],
+    this.legalNotice = '',
+    this.drmNotice = '',
+    this.extUserAccountNotice = '',
     super.type = '',
     this.website,
+    this.supportUrl,
+    this.supportEmail = '',
+    this.metacriticUrl,
+    this.metacriticScore,
+    this.recommendations,
     this.price,
     this.dlcIds = const [],
+    this.demos = const [],
+    this.packages = const [],
+    this.backgroundImage = '',
+    this.capsuleImage = '',
     this.screenshots = const [],
+    this.movies = const [],
     this.developers = const [],
     this.publishers = const [],
     this.genres = const [],
+    this.categories = const [],
+    this.requirements = const [],
     this.achievementCount = 0,
+    this.achievements = const [],
     this.controllerSupport,
     this.requiredAge = 0,
+    this.contentNotes = '',
+    this.ratings = const {},
     this.parentGame,
+    this.contentBlocks = const [],
   });
 
   final String description;
+  final List<StoreLanguage> supportedLanguages;
+  final List<StoreReview> reviews;
+  final String legalNotice;
+  final String drmNotice;
+  final String extUserAccountNotice;
   final Uri? website;
+  final Uri? supportUrl;
+  final String supportEmail;
+  final Uri? metacriticUrl;
+  final int? metacriticScore;
+  final int? recommendations;
   final StorePrice? price;
   final List<int> dlcIds;
+  final List<StoreDemo> demos;
+  final List<StorePackage> packages;
+  final String backgroundImage;
+  final String capsuleImage;
   final List<String> screenshots;
+  final List<StoreMovie> movies;
   final List<String> developers;
   final List<String> publishers;
   final List<String> genres;
+  final List<String> categories;
+  final List<StoreRequirements> requirements;
   final int achievementCount;
+  final List<StoreAchievement> achievements;
   final String? controllerSupport;
   final int requiredAge;
+  final String contentNotes;
+  final Map<String, String> ratings;
   final StoreGame? parentGame;
+  final List<StoreContentBlock> contentBlocks;
 }
 
 class StorePageResult {

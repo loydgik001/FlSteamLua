@@ -222,6 +222,7 @@ class ScaffoldBar extends StatelessWidget implements PreferredSizeWidget {
     required this.builder,
     required this.loading,
     this.backgroundColor,
+    this.transparentBackground = false,
   });
 
   final bool isCompact;
@@ -230,19 +231,22 @@ class ScaffoldBar extends StatelessWidget implements PreferredSizeWidget {
   final WidgetBuilder builder;
   final ValueListenable<bool> loading;
   final Color? backgroundColor;
+  final bool transparentBackground;
 
   @override
   Size get preferredSize =>
       Size.fromHeight(isCompact ? sheetToolbarHeight : pageToolbarHeight);
 
   Widget _floating(BuildContext context, Widget bar) {
+    final controls = _WindowControlsClearance(child: bar);
+    if (transparentBackground) return controls;
     final top = MediaQuery.paddingOf(context).top;
     return FloatingHeader(
       backgroundColor:
           backgroundColor ?? SurfaceLevel.page.colorOf(context.colorScheme),
       fadeStart: top / (top + pageToolbarHeight),
       overhang: _headerOverhang,
-      child: _WindowControlsClearance(child: bar),
+      child: controls,
     );
   }
 

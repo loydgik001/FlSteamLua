@@ -1678,11 +1678,677 @@ abstract class AppLocalizations {
   /// **'Steam store'**
   String get steamStore;
 
-  /// No description provided for @storeDetailsAreUnavailableLocalGameActionsRemainAvailable.
+  /// No description provided for @gameArtwork.
   ///
   /// In en, this message translates to:
-  /// **'Store details are unavailable. Local game actions remain available.'**
-  String get storeDetailsAreUnavailableLocalGameActionsRemainAvailable;
+  /// **'Artwork'**
+  String get gameArtwork;
+
+  /// No description provided for @gameArtworkHero.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get gameArtworkHero;
+
+  /// No description provided for @gameArtworkPortrait.
+  ///
+  /// In en, this message translates to:
+  /// **'Portrait cover'**
+  String get gameArtworkPortrait;
+
+  /// No description provided for @gameArtworkHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Landscape cover'**
+  String get gameArtworkHeader;
+
+  /// No description provided for @gameArtworkLogo.
+  ///
+  /// In en, this message translates to:
+  /// **'Logo'**
+  String get gameArtworkLogo;
+
+  /// No description provided for @gameArtworkEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No library artwork is available'**
+  String get gameArtworkEmpty;
+
+  /// No description provided for @gameLocalOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get gameLocalOverview;
+
+  /// No description provided for @gameLocalVersions.
+  ///
+  /// In en, this message translates to:
+  /// **'Builds'**
+  String get gameLocalVersions;
+
+  /// No description provided for @gameLocalDepots.
+  ///
+  /// In en, this message translates to:
+  /// **'Depots'**
+  String get gameLocalDepots;
+
+  /// No description provided for @gameLocalApplication.
+  ///
+  /// In en, this message translates to:
+  /// **'App info'**
+  String get gameLocalApplication;
+
+  /// No description provided for @gameLocalLatest.
+  ///
+  /// In en, this message translates to:
+  /// **'Latest build'**
+  String get gameLocalLatest;
+
+  /// No description provided for @gameLocalInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Local build'**
+  String get gameLocalInstalled;
+
+  /// No description provided for @gameLocalBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Build updated'**
+  String get gameLocalBuild;
+
+  /// No description provided for @gameLocalBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch'**
+  String get gameLocalBranch;
+
+  /// No description provided for @gameLocalUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch updated'**
+  String get gameLocalUpdated;
+
+  /// No description provided for @gameLocalInstalledManifest.
+  ///
+  /// In en, this message translates to:
+  /// **'Local manifest'**
+  String get gameLocalInstalledManifest;
+
+  /// No description provided for @gameLocalLatestManifest.
+  ///
+  /// In en, this message translates to:
+  /// **'Branch manifest'**
+  String get gameLocalLatestManifest;
+
+  /// No description provided for @gameLocalVersionMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'Matches'**
+  String get gameLocalVersionMatches;
+
+  /// No description provided for @gameLocalVersionDiffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Different'**
+  String get gameLocalVersionDiffers;
+
+  /// No description provided for @gameLocalUpdateUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No build published for this branch'**
+  String get gameLocalUpdateUnavailable;
+
+  /// No description provided for @gameLocalSharedDepot.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared by AppID {id}'**
+  String gameLocalSharedDepot(int id);
+
+  /// No description provided for @gameLocalDlcDepot.
+  ///
+  /// In en, this message translates to:
+  /// **'DLC {id}'**
+  String gameLocalDlcDepot(int id);
+
+  /// No description provided for @gameDepotId.
+  ///
+  /// In en, this message translates to:
+  /// **'Depot {id}'**
+  String gameDepotId(int id);
+
+  /// No description provided for @gameLocalNoDepots.
+  ///
+  /// In en, this message translates to:
+  /// **'No depot information available'**
+  String get gameLocalNoDepots;
+
+  /// No description provided for @gameLocalMetadataError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not refresh SteamCMD data'**
+  String get gameLocalMetadataError;
+
+  /// No description provided for @gameLocalDataUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No game information available'**
+  String get gameLocalDataUnavailable;
+
+  /// No description provided for @gameLocalManifestError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read the local installation manifest'**
+  String get gameLocalManifestError;
+
+  /// No description provided for @gameLocalCached.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing cached data'**
+  String get gameLocalCached;
+
+  /// No description provided for @gameLocalLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Local files'**
+  String get gameLocalLocation;
+
+  /// No description provided for @gameLocalTargetBuild.
+  ///
+  /// In en, this message translates to:
+  /// **'Target build'**
+  String get gameLocalTargetBuild;
+
+  /// No description provided for @gameLocalChangeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Change number'**
+  String get gameLocalChangeNumber;
+
+  /// No description provided for @gameLocalBranchPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Password required'**
+  String get gameLocalBranchPassword;
+
+  /// No description provided for @gameLocalNoBranches.
+  ///
+  /// In en, this message translates to:
+  /// **'No published branches'**
+  String get gameLocalNoBranches;
+
+  /// No description provided for @gameLocalComparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Build comparison'**
+  String get gameLocalComparison;
+
+  /// No description provided for @gameLocalBranchList.
+  ///
+  /// In en, this message translates to:
+  /// **'Branches'**
+  String get gameLocalBranchList;
+
+  /// No description provided for @gameLocalBranchMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get gameLocalBranchMatch;
+
+  /// No description provided for @gameLocalBranchDifferent.
+  ///
+  /// In en, this message translates to:
+  /// **'Builds differ'**
+  String get gameLocalBranchDifferent;
+
+  /// No description provided for @gameLocalSizeBreakdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Installed content'**
+  String get gameLocalSizeBreakdown;
+
+  /// No description provided for @gameLocalMain.
+  ///
+  /// In en, this message translates to:
+  /// **'Base game'**
+  String get gameLocalMain;
+
+  /// No description provided for @gameLocalOther.
+  ///
+  /// In en, this message translates to:
+  /// **'Other'**
+  String get gameLocalOther;
+
+  /// No description provided for @gameLocalInstalledCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} installed depots'**
+  String gameLocalInstalledCount(int count);
+
+  /// No description provided for @gameLocalManifestMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'{matched} of {count} comparable manifests match'**
+  String gameLocalManifestMatch(int matched, int count);
+
+  /// No description provided for @gameLocalPinnedManifest.
+  ///
+  /// In en, this message translates to:
+  /// **'Lua pin'**
+  String get gameLocalPinnedManifest;
+
+  /// No description provided for @gameLocalPinsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read pinned manifests'**
+  String get gameLocalPinsError;
+
+  /// No description provided for @gameLocalDownload.
+  ///
+  /// In en, this message translates to:
+  /// **'Download size'**
+  String get gameLocalDownload;
+
+  /// No description provided for @gameLocalDepotSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpacked size'**
+  String get gameLocalDepotSize;
+
+  /// No description provided for @gameLocalCheckBranch.
+  ///
+  /// In en, this message translates to:
+  /// **'View manifests'**
+  String get gameLocalCheckBranch;
+
+  /// No description provided for @gameLocalOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Local only'**
+  String get gameLocalOnly;
+
+  /// No description provided for @gameLocalUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Not published'**
+  String get gameLocalUnavailable;
+
+  /// No description provided for @gameLocalNoDlc.
+  ///
+  /// In en, this message translates to:
+  /// **'No DLC listed'**
+  String get gameLocalNoDlc;
+
+  /// No description provided for @gameLocalDlcCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} add-ons'**
+  String gameLocalDlcCount(int count);
+
+  /// No description provided for @gameLocalShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared'**
+  String get gameLocalShared;
+
+  /// No description provided for @gameSteamReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Positive reviews'**
+  String get gameSteamReviews;
+
+  /// No description provided for @gameSteamDeck.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam Deck'**
+  String get gameSteamDeck;
+
+  /// No description provided for @gameDeckSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'{rating, select, verified{Verified} playable{Playable} unsupported{Unsupported} other{Unknown}}'**
+  String gameDeckSupport(String rating);
+
+  /// No description provided for @gameIdCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'AppID copied'**
+  String get gameIdCopied;
+
+  /// No description provided for @storeAddGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to library'**
+  String get storeAddGame;
+
+  /// No description provided for @storeMediaPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous media'**
+  String get storeMediaPrevious;
+
+  /// No description provided for @storeMediaNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next media'**
+  String get storeMediaNext;
+
+  /// No description provided for @storePlayTrailer.
+  ///
+  /// In en, this message translates to:
+  /// **'Play trailer'**
+  String get storePlayTrailer;
+
+  /// No description provided for @storePauseTrailer.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get storePauseTrailer;
+
+  /// No description provided for @storeVideoFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play this trailer'**
+  String get storeVideoFailed;
+
+  /// No description provided for @storeVideoVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get storeVideoVolume;
+
+  /// No description provided for @storeMuteVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get storeMuteVideo;
+
+  /// No description provided for @storeUnmuteVideo.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get storeUnmuteVideo;
+
+  /// No description provided for @storeVideoProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback position'**
+  String get storeVideoProgress;
+
+  /// No description provided for @storeEdition.
+  ///
+  /// In en, this message translates to:
+  /// **'Editions & DLC'**
+  String get storeEdition;
+
+  /// No description provided for @storeEditionsAndDemos.
+  ///
+  /// In en, this message translates to:
+  /// **'Editions & demos'**
+  String get storeEditionsAndDemos;
+
+  /// No description provided for @storeSpecsAndLanguages.
+  ///
+  /// In en, this message translates to:
+  /// **'Specs & languages'**
+  String get storeSpecsAndLanguages;
+
+  /// No description provided for @storeContentAndLegal.
+  ///
+  /// In en, this message translates to:
+  /// **'Ratings & notices'**
+  String get storeContentAndLegal;
+
+  /// No description provided for @storeLanguageName.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get storeLanguageName;
+
+  /// No description provided for @storeDetailsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam has no store details for this app right now.'**
+  String get storeDetailsUnavailable;
+
+  /// No description provided for @storePublisher.
+  ///
+  /// In en, this message translates to:
+  /// **'Publisher'**
+  String get storePublisher;
+
+  /// No description provided for @storeDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Demo'**
+  String get storeDemo;
+
+  /// No description provided for @storePackages.
+  ///
+  /// In en, this message translates to:
+  /// **'Purchase options'**
+  String get storePackages;
+
+  /// No description provided for @storePackageId.
+  ///
+  /// In en, this message translates to:
+  /// **'Package {id}'**
+  String storePackageId(int id);
+
+  /// No description provided for @storeDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'-{percent}%'**
+  String storeDiscount(int percent);
+
+  /// No description provided for @storeDlcCount.
+  ///
+  /// In en, this message translates to:
+  /// **'DLC ({count})'**
+  String storeDlcCount(int count);
+
+  /// No description provided for @storeDlcNamesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load DLC names. You can still open each AppID.'**
+  String get storeDlcNamesUnavailable;
+
+  /// No description provided for @storeFeatures.
+  ///
+  /// In en, this message translates to:
+  /// **'Features'**
+  String get storeFeatures;
+
+  /// No description provided for @storeFullController.
+  ///
+  /// In en, this message translates to:
+  /// **'Full controller support'**
+  String get storeFullController;
+
+  /// No description provided for @storePartialController.
+  ///
+  /// In en, this message translates to:
+  /// **'Partial controller support'**
+  String get storePartialController;
+
+  /// No description provided for @storeSystemRequirements.
+  ///
+  /// In en, this message translates to:
+  /// **'System requirements'**
+  String get storeSystemRequirements;
+
+  /// No description provided for @storeMinimum.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum'**
+  String get storeMinimum;
+
+  /// No description provided for @storeRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get storeRecommended;
+
+  /// No description provided for @storeRecommendations.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam recommendations'**
+  String get storeRecommendations;
+
+  /// No description provided for @storeReviews.
+  ///
+  /// In en, this message translates to:
+  /// **'Reviews'**
+  String get storeReviews;
+
+  /// No description provided for @storeMetacritic.
+  ///
+  /// In en, this message translates to:
+  /// **'Metacritic'**
+  String get storeMetacritic;
+
+  /// No description provided for @storeAchievementCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Achievements ({count})'**
+  String storeAchievementCount(int count);
+
+  /// No description provided for @storeContentNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'Content description'**
+  String get storeContentNotes;
+
+  /// No description provided for @storeRatings.
+  ///
+  /// In en, this message translates to:
+  /// **'Age ratings'**
+  String get storeRatings;
+
+  /// No description provided for @storeRequiredAge.
+  ///
+  /// In en, this message translates to:
+  /// **'Ages {age}+'**
+  String storeRequiredAge(int age);
+
+  /// No description provided for @storeDrm.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party DRM'**
+  String get storeDrm;
+
+  /// No description provided for @storeThirdPartyAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Third-party account'**
+  String get storeThirdPartyAccount;
+
+  /// No description provided for @storeLegalNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal notices'**
+  String get storeLegalNotice;
+
+  /// No description provided for @storeWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Official website'**
+  String get storeWebsite;
+
+  /// No description provided for @storeSupportWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Support website'**
+  String get storeSupportWebsite;
+
+  /// No description provided for @storeSupportEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Support email'**
+  String get storeSupportEmail;
+
+  /// No description provided for @storeTrailer.
+  ///
+  /// In en, this message translates to:
+  /// **'Trailer'**
+  String get storeTrailer;
+
+  /// No description provided for @libraryLocalizedNames.
+  ///
+  /// In en, this message translates to:
+  /// **'Localized names'**
+  String get libraryLocalizedNames;
+
+  /// No description provided for @libraryInterface.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface'**
+  String get libraryInterface;
+
+  /// No description provided for @libraryFullAudio.
+  ///
+  /// In en, this message translates to:
+  /// **'Full audio'**
+  String get libraryFullAudio;
+
+  /// No description provided for @librarySubtitles.
+  ///
+  /// In en, this message translates to:
+  /// **'Subtitles'**
+  String get librarySubtitles;
+
+  /// No description provided for @libraryLaunchOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch options'**
+  String get libraryLaunchOptions;
+
+  /// No description provided for @libraryCloudSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam Cloud (UFS)'**
+  String get libraryCloudSettings;
+
+  /// No description provided for @libraryCloudQuota.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage limit'**
+  String get libraryCloudQuota;
+
+  /// No description provided for @libraryCloudMaxFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'File limit'**
+  String get libraryCloudMaxFiles;
+
+  /// No description provided for @libraryCloudRecursive.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes subfolders'**
+  String get libraryCloudRecursive;
+
+  /// No description provided for @libraryCloudFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder only'**
+  String get libraryCloudFlat;
+
+  /// No description provided for @libraryCloudRoot.
+  ///
+  /// In en, this message translates to:
+  /// **'Root folder · {root}'**
+  String libraryCloudRoot(String root);
+
+  /// No description provided for @libraryReleaseState.
+  ///
+  /// In en, this message translates to:
+  /// **'{state, select, released{Released} prerelease{Pre-release} unavailable{Unavailable} other{{state}}}'**
+  String libraryReleaseState(String state);
+
+  /// No description provided for @librarySteamLanguage.
+  ///
+  /// In en, this message translates to:
+  /// **'{code, select, arabic{Arabic} brazilian{Portuguese (Brazil)} bulgarian{Bulgarian} czech{Czech} danish{Danish} dutch{Dutch} english{English} finnish{Finnish} french{French} german{German} greek{Greek} hungarian{Hungarian} indonesian{Indonesian} italian{Italian} japanese{Japanese} koreana{Korean} latam{Spanish (Latin America)} norwegian{Norwegian} polish{Polish} portuguese{Portuguese (Portugal)} romanian{Romanian} russian{Russian} schinese{Simplified Chinese} spanish{Spanish (Spain)} swedish{Swedish} tchinese{Traditional Chinese} thai{Thai} turkish{Turkish} ukrainian{Ukrainian} vietnamese{Vietnamese} other{{code}}}'**
+  String librarySteamLanguage(String code);
 
   /// No description provided for @retry.
   ///
@@ -14480,7 +15146,7 @@ abstract class AppLocalizations {
   /// No description provided for @openSteamStore.
   ///
   /// In en, this message translates to:
-  /// **'Open Steam store'**
+  /// **'Open Steam Store'**
   String get openSteamStore;
 
   /// No description provided for @clearTicketAuthorization.

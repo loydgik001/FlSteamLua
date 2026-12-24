@@ -137,7 +137,7 @@ Check which providers are available for the AppID on the website, then choose on
 
 ## Crypto helpers and runtime limits
 
-`ctx.crypto` offers asynchronous `randomHex`, `sha256`, `hmacSha256`, `verifyEd25519`, `encryptChaCha20Poly1305`, `decryptChaCha20Poly1305` and `decryptAesCbc`.
+`ctx.crypto` offers asynchronous `randomHex`, `sha256`, `hmacSha256`, `verifyEd25519`, `encryptChaCha20Poly1305`, `decryptChaCha20Poly1305`, `decryptAesCbc` and `decryptAesGcm`.
 
 | API | Arguments and result |
 | --- | --- |
@@ -148,5 +148,6 @@ Check which providers are available for the AppID on the website, then choose on
 | `encryptChaCha20Poly1305({keyHex, nonceHex, dataBase64, aadBase64})` | 32-byte key, 12-byte nonce; returns base64 ciphertext with an appended 16-byte tag |
 | `decryptChaCha20Poly1305(...)` | Same fields; `dataBase64` contains ciphertext and tag; returns base64 plaintext |
 | `decryptAesCbc({keyHex, ivHex, dataBase64})` | 16-, 24- or 32-byte key, 16-byte IV and positive whole-block ciphertext, with PKCS7 padding, returns base64 plaintext |
+| `decryptAesGcm({keyHex, nonceHex, dataBase64, aadBase64})` | 16-, 24- or 32-byte key and 12-byte nonce; `dataBase64` contains ciphertext and a 16-byte tag; returns base64 plaintext after successful authentication |
 
 The default outer invocation timeout is five minutes, the QuickJS execution limit is 5000 ms, and the heap limit is 256 MiB. Use asynchronous host requests. Avoid synchronous busy-waits, large computation loops and binary dumps in logs.

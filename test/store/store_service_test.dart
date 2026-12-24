@@ -308,6 +308,95 @@ void main() {
       },
     );
 
+    test(
+      'reads storefront HTML, purchase options and safe media links',
+      () async {
+        final data = {
+          'name': 'Fixture',
+          'detailed_description': '<h2>A &amp; B</h2><p>First<br>Second</p>',
+          'about_the_game': 'First<br>Second<img src="https://cdn.example/shot.jpg" width="800" height="450">',
+          'supported_languages': 'English<strong>*</strong>, 中文<br>* Audio',
+          'pc_requirements': {
+            'minimum':
+                '<strong>最低配置:</strong><br><ul><li>OS</li><li>RAM</li></ul>',
+            'recommended': '8 GB',
+          },
+          'mac_requirements': <Object?>[],
+          'packages': [9, 10],
+          'package_groups': [
+            {
+              'subs': [
+                {'packageid': 9, 'option_text': 'Gold &amp; Silver'},
+              ],
+            },
+          ],
+          'movies': [
+            {
+              'name': 'Preview',
+              'mp4': {'max': 'file:///invalid.mp4'},
+              'hls_h264': 'https://cdn.example/video.m3u8',
+            },
+            {'name': 'Demo', 'dash_h264': 'https://cdn.example/demo.mpd'},
+          ],
+          'screenshots': [
+            {'path_full': 'javascript:void(0)'},
+            {'path_full': 'https://cdn.example/screen.jpg'},
+          ],
+          'support_info': {'url': 'https:missing-host'},
+          'achievements': {
+            'highlighted': [
+              {'localized_name': '开端', 'path': 'https://cdn.example/start.jpg'},
+            ],
+          },
+          'ratings': {
+            'usk': {'rating': '12'},
+          },
+        };
+        final service = StoreService(
+          client: MockClient((request) async {
+            expect(request.url.host, 'store.steampowered.com');
+            return _json({
+              '123': {'success': true, 'data': data},
+            });
+          }),
+        );
+
+        final details = await service.details(123);
+        expect(
+          details.contentBlocks.whereType<StoreParagraph>().map((p) => p.text),
+          ['A & B', 'First', 'Second'],
+        );
+        expect(
+          details.contentBlocks
+              .whereType<StoreIllustration>()
+              .single
+              .aspectRatio,
+          16 / 9,
+        );
+        expect(details.supportedLanguages, [
+          (name: 'English', fullAudio: true),
+          (name: '中文', fullAudio: false),
+        ]);
+        expect(details.requirements.single, (
+          platform: 'Windows',
+          minimum: 'OS\nRAM',
+          recommended: '8 GB',
+        ));
+        expect(details.packages, [
+          (packageId: 9, title: 'Gold & Silver'),
+          (packageId: 10, title: ''),
+        ]);
+        expect(details.movies.map((movie) => movie.url.path), [
+          '/video.m3u8',
+          '/demo.mpd',
+        ]);
+        expect(details.screenshots, ['https://cdn.example/screen.jpg']);
+        expect(details.supportUrl, isNull);
+        expect(details.achievements.single.name, '开端');
+        expect(details.ratings['usk'], '12');
+      },
+    );
+
     test('free and unavailable titles are distinguished', () async {
       final free = StoreService(
         client: MockClient(
@@ -375,9 +464,9 @@ void main() {
           requests++;
           expect(request.url.host, 'api.steampowered.com');
           expect(request.url.path, '/IStoreBrowseService/GetItems/v1/');
-          final input =
-              jsonDecode(request.url.queryParameters['input_json']!)
-                  as Map<String, dynamic>;
+          final input = jsonDecode(
+            request.url.queryParameters['input_json']!,
+          ) as Map<String, dynamic>;
           expect(input['ids'], [
             {'appid': 378648},
             {'appid': 292030},
@@ -404,6 +493,47 @@ void main() {
       expect(requests, 1);
       expect(types, {378648: 'dlc', 292030: 'game'});
     });
+
+    test(
+      'resolves DLC names in batches and skips unavailable or unrelated apps',
+      () async {
+        final requested = <int>[];
+        final service = StoreService(
+          client: MockClient((request) async {
+            expect(request.url.host, 'api.steampowered.com');
+            expect(request.url.path, '/IStoreBrowseService/GetItems/v1/');
+            final input = jsonDecode(
+              request.url.queryParameters['input_json']!,
+            ) as Map<String, dynamic>;
+            final ids = (input['ids'] as List<dynamic>)
+                .cast<Map<String, dynamic>>()
+                .map((item) => item['appid'] as int);
+            requested.addAll(ids);
+            expect(ids.length, lessThanOrEqualTo(50));
+            return _json({
+              'response': {
+                'store_items': [
+                  for (final id in ids)
+                    {
+                      'appid': id,
+                      'success': id == 3 ? 0 : 1,
+                      'name': 'DLC $id',
+                    },
+                  {'appid': 999, 'success': 1, 'name': 'Unrelated'},
+                ],
+              },
+            });
+          }),
+        );
+        final ids = List.generate(52, (index) => index + 1);
+        final names = await service.namesForIds([...ids, 1]);
+        expect(requested, ids);
+        expect(names, {
+          for (final id in ids)
+            if (id != 3) id: 'DLC $id',
+        });
+      },
+    );
 
     test('adult details retry against the global catalog region', () async {
       final temp = await Directory.systemTemp.createTemp('flsl-store-');

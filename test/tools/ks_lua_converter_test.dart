@@ -29,13 +29,10 @@ void main() {
       }
     }
     source = await File('assets/manifest_sources/keysteam.js').readAsString();
-    vectors =
-        jsonDecode(
-              await File(
-                'test/content_sources/fixtures/keysteam_inner_vectors.json',
-              ).readAsString(),
-            )
-            as Map<String, dynamic>;
+    vectors = jsonDecode(
+      await File('test/content_sources/fixtures/keysteam_inner_vectors.json')
+          .readAsString(),
+    ) as Map<String, dynamic>;
   });
   setUp(
     () async => temp = await Directory.systemTemp.createTemp('ks-converter-'),
@@ -50,21 +47,20 @@ void main() {
     String? downloadUrl,
   }) async {
     return await const QuickJsManifestRunner().invoke(
-          script: '''$source
+      script: '''$source
         test = async function(ctx) {
           return await ksContent(ctx, ksBytes(ctx.params.envelope), ctx.params.url);
         };
       ''',
-          function: 'test',
-          params: {
-            'envelope': vector['envelopeBase64'],
-            'url': downloadUrl ?? vectors['downloadUrl'],
-          },
-          request: (_) async =>
-              throw StateError('No network in fixture conversion'),
-          log: (_) => fail('No content logging in fixture conversion'),
-        )
-        as String;
+      function: 'test',
+      params: {
+        'envelope': vector['envelopeBase64'],
+        'url': downloadUrl ?? vectors['downloadUrl'],
+      },
+      request: (_) async =>
+          throw StateError('No network in fixture conversion'),
+      log: (_) => fail('No content logging in fixture conversion'),
+    ) as String;
   }
 
   Future<File> write(String relative, String content) async {
@@ -73,43 +69,37 @@ void main() {
     return file.writeAsString(content, encoding: utf8);
   }
 
-  test(
-    'local conversion uses the JS codec and preserves BOM, content and subfolders',
-    () async {
-      final mixed = vectors['mixed'] as Map<Object?, Object?>;
-      final input = await write(
-        'in/nested/fixture.ks',
-        await unwrapFixture(mixed),
-      );
-      final output = p.join(temp.path, 'out');
-      final results = await converter().convertFiles(
-        await resolveConversionInputs(
-          [p.join(temp.path, 'in')],
-          extensions: {'.ks'},
-        ),
-        outputDirectory: output,
-      );
-      expect(results.single.succeeded, isTrue);
-      expect(results.single.output, p.join(output, 'nested', 'fixture.lua'));
-      expect(
-        await File(results.single.output!).readAsBytes(),
-        utf8.encode(mixed['expectedLua'] as String),
-      );
-      expect((await input.readAsString()).contains('shiki~'), isTrue);
-    },
-  );
+  test('local conversion uses the JS codec and preserves BOM, content and subfolders', () async {
+    final mixed = vectors['mixed'] as Map<Object?, Object?>;
+    final input = await write(
+      'in/nested/fixture.ks',
+      await unwrapFixture(mixed),
+    );
+    final output = p.join(temp.path, 'out');
+    final results = await converter().convertFiles(
+      await resolveConversionInputs(
+        [p.join(temp.path, 'in')],
+        extensions: {'.ks'},
+      ),
+      outputDirectory: output,
+    );
+    expect(results.single.succeeded, isTrue);
+    expect(results.single.output, p.join(output, 'nested', 'fixture.lua'));
+    expect(
+      await File(results.single.output!).readAsBytes(),
+      utf8.encode(mixed['expectedLua'] as String),
+    );
+    expect((await input.readAsString()).contains('shiki~'), isTrue);
+  });
 
   group('shikii local conversion', () {
     late Map<String, dynamic> fixtures;
 
     setUpAll(() async {
-      fixtures =
-          jsonDecode(
-                await File(
-                  'test/content_sources/fixtures/keysteam_shikii_vectors.json',
-                ).readAsString(encoding: utf8),
-              )
-              as Map<String, dynamic>;
+      fixtures = jsonDecode(
+        await File('test/content_sources/fixtures/keysteam_shikii_vectors.json')
+            .readAsString(encoding: utf8),
+      ) as Map<String, dynamic>;
     });
 
     Future<String> unwrap(Map<Object?, Object?> vector) =>
@@ -204,6 +194,66 @@ void main() {
     );
   });
 
+  test('GCM conversion preserves mixed protocols and publishes no failed partial result', () async {
+    final fixtures = jsonDecode(
+      await File(
+        'test/content_sources/fixtures/keysteam_shiki_gcm_vectors.json',
+      ).readAsString(encoding: utf8),
+    ) as Map<String, dynamic>;
+    final vector = fixtures['mixed'] as Map<Object?, Object?>;
+    final content = await unwrapFixture(
+      vector,
+      downloadUrl: fixtures['downloadUrl'] as String,
+    );
+    final input = await write('gcm/mixed.ks', content);
+    final outputDirectory = p.join(temp.path, 'out');
+    final results = await converter().convertFiles([
+      ConversionInput(path: input.path, relativePath: 'gcm/mixed.ks'),
+    ], outputDirectory: outputDirectory);
+
+    expect(results.single.succeeded, isTrue);
+    expect(
+      await File(results.single.output!).readAsBytes(),
+      utf8.encode(vector['expectedLua'] as String),
+    );
+    expect(await input.readAsBytes(), utf8.encode(content));
+
+    for (final (index, invalid) in (fixtures['invalid'] as List).indexed) {
+      final failed = invalid as Map<Object?, Object?>;
+      final failedContent = await unwrapFixture(
+        failed,
+        downloadUrl: fixtures['downloadUrl'] as String,
+      );
+      final failedInput = await write('bad-$index.ks', failedContent);
+      final oldOutput = await write('out/bad-$index.lua', 'existing Lua');
+      final failedResults = await converter().convertFiles(
+        [
+          ConversionInput(
+            path: failedInput.path,
+            relativePath: 'bad-$index.ks',
+          ),
+        ],
+        outputDirectory: outputDirectory,
+        overwrite: true,
+        deleteSource: true,
+      );
+
+      expect(
+        failedResults.single.errorCode,
+        'invalid_content',
+        reason: failed['name'] as String,
+      );
+      expect(failedResults.single.output, isNull);
+      expect(await failedInput.readAsBytes(), utf8.encode(failedContent));
+      expect(await oldOutput.readAsString(), 'existing Lua');
+      final error = failedResults.single.error ?? '';
+      expect(error, isNot(contains('shiki~')));
+      for (final secret in fixtures['syntheticSecrets'] as List) {
+        expect(error, isNot(contains(secret as String)));
+      }
+    }
+  });
+
   test(
     'invalid local inputs fail per file and do not create partial output',
     () async {
@@ -293,26 +343,23 @@ void main() {
     },
   );
 
-  test(
-    'authentication failure preserves old output and source despite both switches',
-    () async {
-      final content = await unwrapFixture(
-        (vectors['tampered'] as List).first as Map<Object?, Object?>,
-      );
-      final input = await write('fixture.ks', content);
-      final previous = await write('out/fixture.lua', 'old Lua bytes');
-      final results = await converter().convertFiles(
-        [ConversionInput(path: input.path, relativePath: 'fixture.ks')],
-        outputDirectory: p.join(temp.path, 'out'),
-        overwrite: true,
-        deleteSource: true,
-      );
-      expect(results.single.errorCode, 'invalid_content');
-      expect(results.single.output, isNull);
-      expect(await previous.readAsString(), 'old Lua bytes');
-      expect(await input.readAsString(), content);
-    },
-  );
+  test('authentication failure preserves old output and source despite both switches', () async {
+    final content = await unwrapFixture(
+      (vectors['tampered'] as List).first as Map<Object?, Object?>,
+    );
+    final input = await write('fixture.ks', content);
+    final previous = await write('out/fixture.lua', 'old Lua bytes');
+    final results = await converter().convertFiles(
+      [ConversionInput(path: input.path, relativePath: 'fixture.ks')],
+      outputDirectory: p.join(temp.path, 'out'),
+      overwrite: true,
+      deleteSource: true,
+    );
+    expect(results.single.errorCode, 'invalid_content');
+    expect(results.single.output, isNull);
+    expect(await previous.readAsString(), 'old Lua bytes');
+    expect(await input.readAsString(), content);
+  });
 
   test(
     'a failed publish keeps the source and cleans up the temporary file',

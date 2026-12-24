@@ -179,13 +179,6 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
                       border: ui.AppShape.input,
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    texts.denuvoTicketExtractionDescription,
-                    style: ui.AppTextStyle.caption1
-                        .of(context)
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
-                  ),
                   const SizedBox(height: 24),
                   Text(
                     texts.ticketExportFormat,
@@ -204,13 +197,6 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
                     value: _format,
                     onChanged: (format) => setState(() => _format = format),
                   ),
-                  const SizedBox(height: 12 + ui.segmentedControlOverhangY),
-                  Text(
-                    texts.ticketExtractionFormatDescription,
-                    style: ui.AppTextStyle.caption1
-                        .of(context)
-                        .copyWith(color: context.colorScheme.onSurfaceVariant),
-                  ),
                   const SizedBox(height: 24),
                   Align(
                     alignment: AlignmentDirectional.centerEnd,
@@ -224,10 +210,6 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
                 ],
               ),
             ),
-            ui.ListFooter(
-              text: texts.denuvoExtractionManagedOutput,
-              last: true,
-            ),
             const SizedBox(height: 16),
             ui.Card(
               key: const ValueKey('denuvo-extraction-guidance'),
@@ -240,10 +222,14 @@ class _DenuvoExtractionPageState extends State<DenuvoExtractionPage> {
                 children: [
                   _DenuvoGuidancePoint(
                     index: 1,
-                    text: texts.ticketExtractionFormatDescription,
+                    text: texts.denuvoTicketExtractionDescription,
                   ),
                   _DenuvoGuidancePoint(
                     index: 2,
+                    text: texts.ticketExtractionFormatDescription,
+                  ),
+                  _DenuvoGuidancePoint(
+                    index: 3,
                     text: texts.denuvoExtractionManagedOutput,
                   ),
                 ],
