@@ -1,6 +1,6 @@
 #Requires -Version 7.0
 [CmdletBinding()]
-param()
+param([switch]$PrepareOnly)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -15,6 +15,9 @@ Push-Location -LiteralPath $projectRoot
 try {
     $previousEnvironment = Enter-BuildEnvironment -ProjectRoot $projectRoot -TempDirectory $debugTemp
     $flutterCommand = (Get-FlutterToolchain -ProjectRoot $projectRoot).Flutter
+    $cargo = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CARGO_COMMAND' -Names @('cargo.exe', 'cargo')
+    & (Join-Path $PSScriptRoot 'build-multiplayer.ps1') -Configuration Debug -CargoCommand $cargo
+    if ($PrepareOnly) { return }
     & $flutterCommand --suppress-analytics --print-dtd run -d windows --debug --target lib/main.dart
     $debugExitCode = $LASTEXITCODE
 }

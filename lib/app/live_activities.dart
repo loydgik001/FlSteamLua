@@ -23,6 +23,7 @@ class ComponentActivity {
     required this.color,
     required this.actionLabel,
     required this.onAction,
+    this.onOpen,
     this.glyph,
   });
 
@@ -30,6 +31,7 @@ class ComponentActivity {
   final Color color;
   final Glyph? glyph;
   final VoidCallback? onAction;
+  final VoidCallback? onOpen;
 
   Widget icon(double size, {Key? key}) => glyph == null
       ? SteamLogo(key: key, color: color, size: size)
@@ -41,7 +43,7 @@ class ComponentActivity {
       key: ValueKey('caption-$id-status'),
       shape: AppShape.circle,
       overlay: PressRegion.hoverOverlay,
-      onTap: onAction,
+      onTap: onOpen ?? onAction,
       child: SizedBox.square(
         dimension: 26,
         child: Center(
@@ -56,7 +58,17 @@ class ComponentActivity {
     title: title,
     body: description,
     tint: color.withValues(alpha: .1),
-    hero: icon(64),
+    hero: onOpen == null
+        ? icon(64)
+        : IconButton(
+            icon: icon(64),
+            iconSize: 64,
+            tooltip: title,
+            onPressed: () {
+              Navigator.of(context).pop();
+              onOpen!();
+            },
+          ),
     actionLabel: actionLabel,
     onAction: onAction == null
         ? null

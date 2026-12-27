@@ -45,6 +45,12 @@ FlSteamLua 以 GNU GPL v3 分发。界面、功能与原生组件使用不同上
 
 Markdown 来源参考 [flutter_markdown_plus](https://github.com/foresightmobile/flutter_markdown_plus) 与 [dart-lang/markdown](https://github.com/dart-lang/markdown)，BSD 3-Clause。许可通过 Flutter 注册及应用许可页展示，用于发行说明的 GitHub-flavored Markdown 呈现。
 
+## 游戏联机
+
+联机核心和内置插件的 Rust 依赖声明见 `third_party/meridian/THIRD-PARTY.txt`。Steam 插件通过 steamworks-rs 使用 Valve 的 Steamworks API，随插件提供 Steamworks SDK 运行库 steam_api64.dll。Steam 和 Steamworks 为 Valve Corporation 的商标。
+
+联机 SDK 的虚拟局域网模块使用 [Wintun 0.14.1](https://www.wintun.net/builds/wintun-0.14.1.zip) 的原版 AMD64 动态库。归档 SHA-256 为 `07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51`。WireGuard LLC 的二进制许可随插件提供，见 [LICENSE.txt](third_party/meridian/crates/sdk/wintun/LICENSE.txt)。
+
 ## LocalSend 与 Rust 局域网引擎
 
 [LocalSend](https://github.com/localsend/localsend/tree/c9c3e3fc01fbf96a835838b067a30f51787344bc)，固定修订 `c9c3e3fc01fbf96a835838b067a30f51787344bc`，Copyright 2022–2026 Tien Nam Do，使用 Apache-2.0。原始许可在 `assets/licenses/LocalSend-Apache-2.0.txt`。它提供设备发现、HTTPS 身份、接收确认、文件令牌和取消生命周期参考。协议参考、游戏扩展和实现边界见[上游记录](docs/UPSTREAMS.md)。

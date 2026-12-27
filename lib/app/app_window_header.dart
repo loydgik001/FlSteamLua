@@ -14,6 +14,7 @@ import '../core/steam_client_status.dart';
 import '../core/task_center.dart';
 import '../features/cloud/cloud_models.dart';
 import '../features/kernel/kernel_models.dart';
+import '../features/multiplayer/multiplayer_activity.dart';
 import '../features/preferences/settings_controller.dart';
 
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -28,10 +29,12 @@ class AppWindowHeader extends StatefulWidget {
     super.key,
     required this.services,
     required this.onOpenPage,
+    this.onOpenMultiplayer,
     this.onCancelTask,
   });
   final AppServices services;
   final ValueChanged<Widget> onOpenPage;
+  final VoidCallback? onOpenMultiplayer;
   final ValueChanged<TaskProgress>? onCancelTask;
 
   @override
@@ -44,6 +47,7 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
   late (String, String) _location;
   late int _expandedCount;
   int _generation = 0;
+  MultiplayerActivity? _multiplayer;
 
   (String, String) get _currentLocation =>
       (widget.services.settings.steamPath, widget.services.kernel.installRoot);
@@ -62,6 +66,16 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
     widget.services.settings.addListener(_settingsChanged);
     widget.services.kernel.addListener(_kernelChanged);
     widget.services.cloud.addListener(_cloudChanged);
+    if (widget.onOpenMultiplayer != null) {
+      final service = widget.services.tools.multiplayer;
+      _multiplayer = multiplayerActivity(service);
+      service.addListener(_multiplayerChanged);
+    }
+  }
+
+  void _multiplayerChanged() {
+    final activity = multiplayerActivity(widget.services.tools.multiplayer);
+    if (activity != _multiplayer) setState(() => _multiplayer = activity);
   }
 
   void _settingsChanged() {
@@ -111,6 +125,9 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
     widget.services.settings.removeListener(_settingsChanged);
     widget.services.kernel.removeListener(_kernelChanged);
     widget.services.cloud.removeListener(_cloudChanged);
+    if (widget.onOpenMultiplayer != null) {
+      widget.services.tools.multiplayer.removeListener(_multiplayerChanged);
+    }
     super.dispose();
   }
 
@@ -125,6 +142,7 @@ class _AppWindowHeaderState extends State<AppWindowHeader> {
       kernelReadFailed: _kernelReadFailed,
       cloudReadFailed: _cloudReadFailed,
       steamStatus: widget.services.steamStatus,
+      multiplayer: _multiplayer?.component(context, widget.onOpenMultiplayer!),
       expandedCount: _expandedCount,
       tasks: widget.services.tasks,
       onCancelTask: widget.onCancelTask,
@@ -214,6 +232,7 @@ class KernelPluginStatusIndicator extends StatelessWidget {
     this.kernelReadFailed = false,
     this.cloudReadFailed = false,
     this.steamStatus,
+    this.multiplayer,
     this.onSetup,
     this.expandedCount = 3,
     this.tasks,
@@ -224,6 +243,7 @@ class KernelPluginStatusIndicator extends StatelessWidget {
   final CloudStatus cloud;
   final bool kernelReading, cloudReading, kernelReadFailed, cloudReadFailed;
   final SteamClientStatus? steamStatus;
+  final ComponentActivity? multiplayer;
   final VoidCallback? onSetup;
   final int expandedCount;
   final TaskCenter? tasks;
@@ -303,6 +323,7 @@ class KernelPluginStatusIndicator extends StatelessWidget {
       builder: (context, _) => LiveActivityBar(
         registry: applicationTaskActivities,
         components: [
+          ?multiplayer,
           kernelActivity,
           cloudActivity,
           if (steamStatus case final status?) _steamActivity(context, status),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Collect original license texts for the Windows Rust LAN engine dependencies."""
+"""Collect original license texts for the Windows Rust engine dependencies."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ class PackageTexts:
         return not any(original.license for original in self.files)
 
 
-def metadata(arguments: argparse.Namespace) -> dict:
+def metadata(arguments: argparse.Namespace, manifest: Path) -> dict:
     command = [
         arguments.cargo,
         "metadata",
@@ -65,7 +65,7 @@ def metadata(arguments: argparse.Namespace) -> dict:
         "--filter-platform",
         arguments.platform,
         "--manifest-path",
-        str(arguments.manifest),
+        str(manifest),
     ]
     if arguments.features:
         command.extend(["--features", arguments.features])
@@ -75,8 +75,8 @@ def metadata(arguments: argparse.Namespace) -> dict:
     if result.returncode:
         raise ValueError(result.stderr.strip() or "Cargo metadata failed")
     value = json.loads(result.stdout)
-    if not value.get("resolve") or not value["resolve"].get("root"):
-        raise ValueError("Cargo metadata must identify the LAN engine package as its root")
+    if not value.get("resolve") or not value.get("workspace_members"):
+        raise ValueError("Cargo metadata must identify the workspace members")
     return value
 
 
@@ -85,7 +85,7 @@ def dependency_packages(value: dict) -> tuple[list[Package], tuple[str, ...]]:
     nodes = {node["id"]: node for node in resolve["nodes"]}
     packages = {package["id"]: package for package in value["packages"]}
     selected: set[str] = set()
-    pending = [resolve["root"]]
+    pending = list(value["workspace_members"])
     while pending:
         identifier = pending.pop()
         if identifier in selected:
@@ -112,7 +112,8 @@ def dependency_packages(value: dict) -> tuple[list[Package], tuple[str, ...]]:
             license_file=package.get("license_file"),
         ))
     output.sort(key=lambda package: (package.name, package.version))
-    return output, tuple(sorted(nodes[resolve["root"]]["features"]))
+    features = {feature for member in value["workspace_members"] for feature in nodes[member]["features"]}
+    return output, tuple(sorted(features))
 
 
 def linked(information: os.stat_result) -> bool:
@@ -233,9 +234,9 @@ def collect(packages: list[Package], supplement: Path | None) -> list[PackageTex
     return output
 
 
-def artifact(packages: list[PackageTexts], platform: str, features: tuple[str, ...]) -> bytes:
+def artifact(packages: list[PackageTexts], platform: str, features: tuple[str, ...], component: str = "LAN transfer engine") -> bytes:
     parts = [
-        "Rust LAN transfer engine third-party licenses and notices\n",
+        f"Rust {component} third-party licenses and notices\n",
         f"Platform: {platform}\n",
         f"Root package features: {', '.join(features) or '(none)'}\n",
         "Dependency scope: reachable normal and build dependencies; development-only edges excluded.\n",
@@ -287,9 +288,10 @@ def main() -> int:
     parser.add_argument("--check", action="store_true", help="Verify that the asset matches the current locked dependencies")
     arguments = parser.parse_args()
     try:
-        packages, features = dependency_packages(metadata(arguments))
+        packages, features = dependency_packages(metadata(arguments, arguments.manifest))
         collected = collect(packages, arguments.supplement)
-        expected = artifact(collected, arguments.platform, features)
+        component = "Meridian engine, CLI and plugins" if arguments.manifest.parent.name.lower() == "meridian" else "LAN transfer engine"
+        expected = artifact(collected, arguments.platform, features, component)
         if arguments.check:
             if arguments.output.read_bytes() != expected:
                 raise ValueError("License asset differs from the current locked release dependencies")

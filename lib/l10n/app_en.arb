@@ -5024,5 +5024,350 @@
   "steamSignaturesDeleted": "Deleted {count} Steam signature files. The kernel will fetch them when Steam next starts.",
   "@steamSignaturesDeleted": {
     "placeholders": { "count": { "type": "int" } }
-  }
+  },
+  "mpPickPorts": "Choose ports",
+  "mpPickSinglePort": "Choose a port",
+  "mpPickerManual": "Add manually",
+  "mpPickerProtocol": "Protocol",
+  "mpPickerAddress": "Local or LAN address",
+  "mpPickerAddressInvalid": "Enter a local or LAN IPv4 address or a hostname that resolves to one.",
+  "mpPickerMap": "Map to a different port",
+  "mpPickerExposed": "Mapped port",
+  "mpPickerConflict": "This protocol already uses that mapped port. Remove the conflicting entry or choose another port.",
+  "mpPickerLimit": "You can add up to 128 ports and track up to 32 applications.",
+  "mpPickerInvalid": "The saved port settings are invalid. Choose ports again.",
+  "mpPickerProcesses": "Local processes",
+  "mpPickerSearch": "Search by process name or port",
+  "mpPickerHideTemporary": "Hide ephemeral ports",
+  "mpPickerBackground": "Show background services ({count})",
+  "@mpPickerBackground": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPickerAddAll": "Add all visible ports for this process",
+  "mpPickerTrack": "Track",
+  "mpPickerTrackHelp": "Tracking uses the full executable path to share ports as they open and stop sharing them as they close. Filters only affect this list.",
+  "mpPickerExclude": "Exclude from tracking",
+  "mpPickerExcludeInvalid": "Separate ports or ranges with commas, for example 80,443,9000-9010.",
+  "mpPickerNoPorts": "No matching listening ports",
+  "mpPickerScanFailed": "Could not read local listening ports. Refresh to try again.",
+  "mpTitle": "Multiplayer",
+  "mpSummary": "Host or join a room using shared game ports or a virtual LAN.",
+  "mpMethod": "Connection method",
+  "mpHost": "Host a room",
+  "mpJoin": "Join a room",
+  "mpLeave": "Leave room",
+  "mpEnd": "Close room",
+  "mpOpening": "Connecting…",
+  "mpHosting": "Hosting",
+  "mpJoined": "Connected",
+  "mpStopping": "Stopping…",
+  "mpAddress": "Game address",
+  "mpLanLocal": "Your virtual IP",
+  "mpLanDevices": "LAN devices",
+  "mpCode": "Invite code",
+  "mpCopy": "Copy",
+  "mpCopied": "Copied",
+  "mpPeers": "Connected players: {count}",
+  "@mpPeers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpSettings": "Connection settings",
+  "mpPorts": "Game ports",
+  "mpPortCount": "{ports} manual ports, {apps} tracked apps",
+  "@mpPortCount": {
+    "placeholders": {
+      "ports": {
+        "type": "int"
+      },
+      "apps": {
+        "type": "int"
+      }
+    }
+  },
+  "mpShared": "Shared ports",
+  "mpWaiting": "Waiting for the game to open ports",
+  "mpNoSharedPorts": "No ports shared yet",
+  "mpWaitingForHost": "Waiting for the host to share ports",
+  "mpLocal": "Local ports",
+  "mpPluginFolder": "Open multiplayer plugin folder",
+  "mpMissing": "No multiplayer plugins found",
+  "mpInvalid": "Check the manifests, executables and duplicate IDs for these plugins.",
+  "mpConfigError": "Check the required fields and settings.",
+  "mpRuntimeError": "The multiplayer engine could not start. Check the installation.",
+  "mpProtocolError": "The plugin returned invalid data.",
+  "mpLaunchError": "The multiplayer plugin failed to start or exited unexpectedly.",
+  "mpDisconnected": "The room connection was lost.",
+  "mpTimeout": "Connection timed out. Try again.",
+  "mpBindError": "Could not bind the local game port. Check if it is in use.",
+  "mpInviteError": "Invalid invite code for this connection method.",
+  "mpPortError": "Check your port rules. Valid ports range from 1 to 65535.",
+  "mpClearHistoryMessage": "Remove all session history? Saved room presets will still be available.",
+  "mpError": "Multiplayer operation failed ({code})",
+  "@mpError": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "mpFriends": "Invite friends",
+  "mpNoFriends": "No friends yet",
+  "mpNoOnlineFriends": "No friends online",
+  "mpFriendOnline": "Online",
+  "mpFriendOffline": "Offline",
+  "mpHideOffline": "Hide offline friends",
+  "mpShowOffline": "Show offline friends",
+  "mpSendInvite": "Send invite code",
+  "mpSent": "Sent",
+  "mpSendFailed": "Could not send the invitation. Try again.",
+  "mpAccount": "Multiplayer account",
+  "mpCheck": "Check sign-in status",
+  "mpSignedOut": "Signed out",
+  "mpLoginWait": "Complete authorization in your browser",
+  "mpLoginOpen": "Open authorization page",
+  "mpLoginError": "Could not open the authorization page.",
+  "mpSaved": "Multiplayer settings saved",
+  "mpSaveError": "Could not save multiplayer settings.",
+  "mpRefresh": "Refresh plugins",
+  "mpTrackExecutable": "Choose a game executable to track",
+  "mpPluginHint": "Put the plugin folder in the multiplayer plugin directory, then refresh. Run only trusted plugins.",
+  "mpTracking": "Tracked apps",
+  "mpRefreshAccount": "Refresh account",
+  "mpPickerSelected": "Selected ({count})",
+  "@mpPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPickerProcessInfo": "PID {pid} · {memory}",
+  "@mpPickerProcessInfo": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      },
+      "memory": {
+        "type": "String"
+      }
+    }
+  },
+  "mpPickerMappedTo": "Mapped to port {port}",
+  "@mpPickerMappedTo": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPickerTracking": "Tracking · {name}",
+  "@mpPickerTracking": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mpShowCode": "Show invite code",
+  "mpHideCode": "Hide invite code",
+  "mpPluginManager": "Manage multiplayer plugins",
+  "mpBuiltinPlugins": "Built-in plugins",
+  "mpExternalPlugins": "External plugins",
+  "mpNoExternalPlugins": "No external plugins installed",
+  "mpInstallPlugin": "Install plugin",
+  "mpDropPlugin": "Drop a plugin ZIP or folder here to install it.",
+  "mpPluginId": "Plugin ID",
+  "mpPluginEntry": "Entry point",
+  "mpReleaseTag": "Release tag",
+  "mpInstallGithub": "Install from GitHub",
+  "mpInstallGithubHint": "Enter a repository URL to download the Windows x64 plugin package from the latest stable release.",
+  "mpInstallZip": "Choose a ZIP archive",
+  "mpInstallDirectory": "Choose a plugin folder",
+  "mpInstallDirectoryHint": "Select the folder containing plugin.toml.",
+  "mpInstallTrust": "Plugins can run programs on your computer. Check the source and install only plugins you trust.",
+  "mpUpdatePlugin": "Update plugin",
+  "mpUpdateWarning": "This will replace all files in the plugin folder.",
+  "mpUninstallPlugin": "Uninstall plugin",
+  "mpUninstallWarning": "The plugin folder below and all its files will be deleted.",
+  "mpInstalled": "Multiplayer plugin installed",
+  "mpUpdated": "Multiplayer plugin updated",
+  "mpUninstalled": "Multiplayer plugin uninstalled",
+  "mpPluginCurrent": "This plugin is up to date",
+  "mpInvalidRepo": "Enter a valid GitHub repository URL.",
+  "mpReleaseMissing": "The latest stable release has no unique Windows x64 ZIP package. Download the package manually and install it locally.",
+  "mpDownloadFailed": "Could not fetch the release or download the plugin. Check the repository URL and your connection.",
+  "mpGithubRateLimited": "GitHub’s request limit has been reached. Try again later or download the Windows x64 ZIP from Releases and drop it onto the plugin manager.",
+  "mpPackageInvalid": "Invalid package. Check plugin.toml, the language files, and the plugin entry point.",
+  "mpPluginConflict": "The plugin ID or folder conflicts with an existing installation. Check the source and installation folder.",
+  "mpPluginLocked": "Finish the current multiplayer task to manage plugins.",
+  "mpEmptyRoom": "Start now and share ports from the lobby.",
+  "mpBrowse": "Browse rooms",
+  "mpRecent": "Recent sessions",
+  "mpAllHistory": "Session history",
+  "mpNoHistory": "No recent sessions",
+  "mpNoHistoryHint": "Rooms appear here after you host or join.",
+  "mpRejoin": "Join again",
+  "mpRehost": "Host again",
+  "mpRemember": "Save session history",
+  "mpPreferences": "Preferences",
+  "mpConnection": "Connection settings",
+  "mpLobbySettings": "Room settings",
+  "mpMembers": "Members",
+  "mpOwner": "Host",
+  "mpMemberDetails": "Member details",
+  "mpGuest": "Guest",
+  "mpSelf": "You",
+  "mpMemberGone": "This player has left the room.",
+  "mpMemberId": "Member ID",
+  "mpOpenProfile": "Open profile",
+  "mpPluginVersion": "Plugin version",
+  "mpKick": "Kick",
+  "mpBan": "Ban",
+  "mpUnban": "Unban",
+  "mpBanList": "Banned players",
+  "mpBanListEmpty": "No one is banned from this room",
+  "mpConfirmKick": "Remove {name} from this room? They can rejoin.",
+  "@mpConfirmKick": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mpConfirmBan": "Ban {name} from this room? They will be removed and cannot rejoin with this identity until you lift the ban or close the room.",
+  "@mpConfirmBan": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mpKicked": "The host removed you from the room.",
+  "mpBanned": "The host has banned you from this room.",
+  "mpLinkPing": "Round-trip latency",
+  "mpLinkLocal": "Incoming quality",
+  "mpLinkRemote": "Outgoing quality",
+  "mpLinkMs": "{ms} ms",
+  "@mpLinkMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "mpLinkQuality": "{value}%",
+  "@mpLinkQuality": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "mpChat": "Room chat",
+  "mpMessage": "Type a message",
+  "mpSend": "Send",
+  "mpChatStart": "Say hello to the room",
+  "mpLongMessage": "The message is too long. Shorten it and try again.",
+  "mpEmptyLobby": "No rooms available",
+  "mpFriendsRooms": "Friends",
+  "mpPublicRooms": "All rooms",
+  "mpRoomSearch": "Search rooms or hosts",
+  "mpLocked": "Password required",
+  "mpFull": "Full",
+  "mpPickGame": "Choose game",
+  "mpNoGame": "No game selected",
+  "mpRoomUnavailable": "This plugin is disabled or missing.",
+  "mpJoinHint": "Enter invite code",
+  "mpEditPorts": "Configure ports",
+  "mpHistoryDisabled": "History is off",
+  "mpClearHistory": "Clear session history",
+  "mpPreset": "Room presets",
+  "mpPresetName": "Preset name",
+  "mpNoneEnabled": "Enable a plugin to get started",
+  "mpInviteNeeded": "Enter an invite code for this session.",
+  "mpStatusBar": "Show multiplayer status in the title bar",
+  "mpReturnRoom": "Return to room",
+  "mpCoreSettings": "Core settings",
+  "mpVirtualLan": "Virtual LAN",
+  "mpAdapter": "Virtual adapter",
+  "mpAdapterHint": "MTU, subnet, game discovery and firewall",
+  "mpAdapterShared": "These settings apply to all plugins that use this adapter, starting with the next session.",
+  "mpAdapterMtu": "This plugin recommends an MTU of {mtu} bytes.",
+  "@mpAdapterMtu": {
+    "placeholders": {
+      "mtu": {
+        "type": "int"
+      }
+    }
+  },
+  "mpAdapterPorts": "Separate ports or ranges from 1 to 65535 with commas. The tcp: and udp: prefixes are optional.",
+  "mpNoRelays": "No relay locations available",
+  "mpPluginSettings": "Plugin settings",
+  "mpJoinCode": "Join by code",
+  "mpRoomSettings": "Room settings",
+  "mpRememberRoom": "Remember room settings",
+  "mpRememberPorts": "Remember ports",
+  "mpRememberAll": "All",
+  "mpRememberManual": "Manual",
+  "mpRememberTracked": "Tracked",
+  "mpRememberNone": "Start empty",
+  "mpLibraryTrack": "Auto-track the selected game",
+  "mpTrackMissing": "Game executable not found yet. Select it manually in the port picker.",
+  "mpCheckingRelease": "Checking the plugin release",
+  "mpCheckingPackage": "Checking the plugin package",
+  "mpConfirmInstall": "Waiting for installation confirmation",
+  "mpSessionEnded": "Session ended",
+  "mpPortChanges": "Sharing {count} ports",
+  "@mpPortChanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpTrackSeconds": "Tracking interval (s)",
+  "mpExcludeTCP": "Exclude TCP ports",
+  "mpExcludeUDP": "Exclude UDP ports",
+  "mpTrackNote": "Global exclusions apply to tracked programs. Manual ports are still shared.",
+  "mpTrackSettings": "Port tracking",
+  "mpAvatars": "Show player avatars from plugins",
+  "mpInterface": "Interface and history",
+  "mpAppearance": "Room appearance",
+  "mpRoomBackground": "Room background",
+  "mpGameArt": "Game artwork",
+  "mpGameArtHint": "Use the selected game’s artwork or Orbit when unavailable.",
+  "mpOrbit": "Orbit",
+  "mpSunset": "Sunset",
+  "mpPeaks": "Peaks",
+  "mpNameplate": "My nameplate",
+  "mpFrame": "Avatar frame",
+  "mpRing": "Halo",
+  "mpStarlight": "Starlight",
+  "mpNameColor": "Name and frame color",
+  "mpLocalAppearance": "Only visible on this device.",
+  "mpNextRoom": "Tracking and memory settings apply to the next room.",
+  "mpHideLocked": "Hide password-protected rooms",
+  "mpHideFull": "Hide full rooms",
+  "mpNoMatches": "No matching rooms",
+  "mpNoPing": "Unmeasured",
+  "mpMeasure": "Measure relay latency",
+  "mpWaitingApproval": "Awaiting approval",
+  "mpApprove": "Approve",
+  "mpRemap": "Change local port",
+  "mpRevoke": "Revoke",
+  "mpLocalPort": "Local port",
+  "mpRangeError": "Check the numeric range.",
+  "mpRoomPluginInfo": "Connection settings apply to the next session.",
+  "mpRoomPassword": "Enter room password",
+  "mpAnonymous": "Anonymous mode",
+  "mpMemberDivider": "Resize member list",
+  "mpPortsDivider": "Resize port panel"
 }

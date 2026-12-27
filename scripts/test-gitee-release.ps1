@@ -3,6 +3,7 @@ $ErrorActionPreference = 'Stop'
 $tempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $fixture = Join-Path $tempRoot ('flsl-release-' + [Guid]::NewGuid().ToString('N'))
 $checkout = Join-Path $fixture 'checkout'
+$meridian = Join-Path $fixture 'meridian'
 $bare = Join-Path $fixture 'remote.git'
 $originalToken = $env:GITEE_ACCESS_TOKEN
 $gitExecutable = (Get-Command git -CommandType Application | Select-Object -First 1).Source
@@ -22,6 +23,14 @@ function Invoke-FixtureGit {
     $output
 }
 
+function Initialize-FixtureRepository {
+    Invoke-FixtureGit init -b master | Out-Null
+    Invoke-FixtureGit config user.name 'Release fixture'
+    Invoke-FixtureGit config user.email 'fixture@example.invalid'
+    Invoke-FixtureGit config core.autocrlf false
+    Invoke-FixtureGit config core.hooksPath (Join-Path $fixture 'no-hooks')
+}
+
 function Invoke-RestMethod {
     param($Uri, $Headers, $TimeoutSec)
     if ($Uri -ne 'https://gitee.com/api/v5/repos/fixture/FlSteamLua' -or
@@ -38,7 +47,7 @@ function Write-FixturePackages {
     if (Test-Path -LiteralPath $archivePath) { Remove-Item -LiteralPath $archivePath }
     $archive = [IO.Compression.ZipFile]::Open($archivePath, 'Create')
     try {
-        foreach ($file in (Invoke-FixtureGit ls-files --cached --others --exclude-standard)) {
+        foreach ($file in (Invoke-FixtureGit ls-files --recurse-submodules)) {
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $checkout $file), $file) | Out-Null
         }
     } finally { $archive.Dispose() }
@@ -57,7 +66,7 @@ function Assert-Failure {
 
 try {
     New-Item -ItemType Directory -Path $checkout,(Join-Path $checkout 'scripts'),(Join-Path $checkout 'lib/core'),(Join-Path $checkout 'extensions/steam-store'),(Join-Path $checkout 'third_party/editor/lib'),(Join-Path $checkout 'packages/flapp_ui/lib'),(Join-Path $checkout 'packages/prism_ui/lib'),(Join-Path $checkout 'dist') | Out-Null
-    foreach ($name in @('release-gitee.ps1', 'tag-release.ps1', 'get-release-notes.ps1', 'gitee-auth.ps1')) {
+    foreach ($name in @('release-gitee.ps1', 'tag-release.ps1', 'get-release-notes.ps1', 'get-source-files.ps1', 'gitee-auth.ps1')) {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $checkout 'scripts')
     }
     [IO.File]::WriteAllText((Join-Path $checkout 'scripts/publish-gitee-release.ps1'), @'
@@ -76,14 +85,21 @@ Add-Content -LiteralPath 'dist/published.log' -Value $Tag
     [IO.File]::WriteAllText((Join-Path $checkout 'packages/prism_ui/lib/prism_ui.dart'), "const prismVersion = 'fixture';`n")
     New-Item -ItemType Directory -Path (Join-Path $checkout '.vscode') | Out-Null
     [IO.File]::WriteAllText((Join-Path $checkout '.vscode/launch.json'), '{"configurations":[]}')
+    New-Item -ItemType Directory -Path (Join-Path $meridian 'crates/engine/src') -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $meridian 'Cargo.toml'), "[workspace]`n")
+    [IO.File]::WriteAllText((Join-Path $meridian 'crates/engine/src/main.rs'), "fn main() {}`n")
+    Push-Location -LiteralPath $meridian
+    try {
+        Initialize-FixtureRepository
+        Invoke-FixtureGit add --all
+        Invoke-FixtureGit commit -m 'Meridian fixture' | Out-Null
+    } finally { Pop-Location }
     Invoke-FixtureGit init --bare $bare | Out-Null
     Push-Location -LiteralPath $checkout
     try {
-        Invoke-FixtureGit init -b master | Out-Null
-        Invoke-FixtureGit config user.name 'Release fixture'
-        Invoke-FixtureGit config user.email 'fixture@example.invalid'
-        Invoke-FixtureGit config core.autocrlf false
-        Invoke-FixtureGit config core.hooksPath (Join-Path $fixture 'no-hooks')
+        Initialize-FixtureRepository
+        $meridianUrl = 'file:///' + $meridian.Replace('\', '/')
+        Invoke-FixtureGit -Arguments @('-c', 'protocol.file.allow=always', 'submodule', 'add', '--name', 'meridian', $meridianUrl, 'third_party/meridian') | Out-Null
         $localUrl = 'file:///' + $bare.Replace('\', '/')
         Invoke-FixtureGit config "url.$localUrl.insteadOf" 'git@gitee.com:fixture/FlSteamLua.git'
         Invoke-FixtureGit remote add gitee 'git@gitee.com:fixture/FlSteamLua.git'
@@ -119,13 +135,13 @@ Add-Content -LiteralPath 'dist/published.log' -Value $Tag
         [IO.File]::AppendAllText((Join-Path $checkout 'third_party/editor/lib/editor.dart'), '// newer bundled dependency' + "`n")
         Assert-Failure { & $entry -SkipBuild -Commit | Out-Null } 'Source archive differs at third_party/*'
         if ((Invoke-FixtureGit rev-parse HEAD) -ne $head) { throw 'Stale dependency rejection created a commit.' }
-        foreach ($file in @('packages/flapp_ui/lib/flapp_ui.dart', 'packages/prism_ui/lib/prism_ui.dart')) {
+        foreach ($file in @('packages/flapp_ui/lib/flapp_ui.dart', 'packages/prism_ui/lib/prism_ui.dart', 'third_party/meridian/crates/engine/src/main.rs')) {
             Write-FixturePackages
             [IO.File]::AppendAllText((Join-Path $checkout $file), '// newer local package' + "`n")
             Assert-Failure { & $entry -SkipBuild -Commit | Out-Null } "Source archive differs at $file*"
-            if ((Invoke-FixtureGit rev-parse HEAD) -ne $head) { throw 'Stale local package rejection created a commit.' }
+            if ((Invoke-FixtureGit rev-parse HEAD) -ne $head) { throw "Stale source rejection for $file created a commit." }
         }
-        Write-Output 'PASS: real Git commit/tag/atomic push/resume, dirty tree, package checksum and stale source boundaries including local packages; only a temporary local remote was written.'
+        Write-Output 'PASS: real Git commit/tag/atomic push/resume, dirty tree, package checksum and stale sources including local packages and the Meridian submodule.'
     } finally { Pop-Location }
 } finally {
     $env:GITEE_ACCESS_TOKEN = $originalToken

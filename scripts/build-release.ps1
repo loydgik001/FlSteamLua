@@ -70,6 +70,9 @@ try {
         } finally {
             Pop-Location
         }
+        $rustArgs = @('--locked', '--workspace', '--all-features', '--target-dir', (Join-Path $projectRoot 'build/multiplayer_engine'), '--manifest-path', 'third_party/meridian/Cargo.toml')
+        Invoke-Checked -Program $cargoCommand -Arguments (@('test') + $rustArgs)
+        Invoke-Checked -Program $cargoCommand -Arguments (@('clippy') + $rustArgs + @('--all-targets', '--', '-D', 'warnings'))
         $previousQuickJs = $env:FLUTTER_QJS_NEXT_LIBRARY
         try {
             $env:FLUTTER_QJS_NEXT_LIBRARY = Join-Path $releaseDirectory 'flutter_qjs_next_plugin.dll'
@@ -93,11 +96,7 @@ try {
         (Join-Path $projectRoot 'packaging\windows\FlSteamLua.iss')
     )
     $sourceZip = Join-Path $outputDirectory "FlSteamLua-$version-source.zip"
-    $sourceFiles = & git ls-files --cached --others --exclude-standard -- .github .gitignore .metadata .vscode AGENTS.md CHANGELOG.md LICENSE README.md README.en.md THIRD-PARTY-NOTICES.md THIRD-PARTY-NOTICES.en.md build.env.example pubspec.yaml pubspec.lock analysis_options.yaml l10n.yaml lib assets bin docs extensions native packaging packages scripts tool test third_party windows
-    $sourceFiles = @(
-        $sourceFiles | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf }
-    )
-    if ($LASTEXITCODE -ne 0 -or !$sourceFiles) { throw 'Cannot enumerate corresponding source files.' }
+    $sourceFiles = @(& (Join-Path $PSScriptRoot 'get-source-files.ps1'))
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     if (Test-Path -LiteralPath $sourceZip) { Remove-Item -LiteralPath $sourceZip }
     $archive = [System.IO.Compression.ZipFile]::Open($sourceZip, [System.IO.Compression.ZipArchiveMode]::Create)

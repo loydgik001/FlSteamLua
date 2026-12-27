@@ -1,0 +1,3 @@
+[submodule "meridian"]
+	path = third_party/meridian
+	url = https://github.com/loydgik001/Meridian.git

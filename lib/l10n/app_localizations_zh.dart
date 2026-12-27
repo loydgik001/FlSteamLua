@@ -9922,4 +9922,757 @@ class AppLocalizationsZh extends AppLocalizations {
   String steamSignaturesDeleted(int count) {
     return '已删除 $count 个 Steam 签名文件，下次启动 Steam 时由内核重新获取。';
   }
+
+  @override
+  String get mpPickPorts => '选择端口';
+
+  @override
+  String get mpPickSinglePort => '选择端口';
+
+  @override
+  String get mpPickerManual => '手动添加';
+
+  @override
+  String get mpPickerProtocol => '协议';
+
+  @override
+  String get mpPickerAddress => '本机或局域网地址';
+
+  @override
+  String get mpPickerAddressInvalid => '请输入本机地址、局域网 IPv4 或可解析到局域网的主机名。';
+
+  @override
+  String get mpPickerMap => '映射到其他端口';
+
+  @override
+  String get mpPickerExposed => '映射端口';
+
+  @override
+  String get mpPickerConflict => '同一协议的映射端口重复，请移除冲突项或更换映射端口。';
+
+  @override
+  String get mpPickerLimit => '最多可添加 128 个端口并跟踪 32 个程序。';
+
+  @override
+  String get mpPickerInvalid => '已保存的端口设置无效，请重新选择。';
+
+  @override
+  String get mpPickerProcesses => '本机进程';
+
+  @override
+  String get mpPickerSearch => '搜索进程名或端口';
+
+  @override
+  String get mpPickerHideTemporary => '隐藏临时端口';
+
+  @override
+  String mpPickerBackground(int count) {
+    return '显示后台服务（$count）';
+  }
+
+  @override
+  String get mpPickerAddAll => '添加该进程的所有可见端口';
+
+  @override
+  String get mpPickerTrack => '跟踪';
+
+  @override
+  String get mpPickerTrackHelp => '跟踪会按程序完整路径自动共享新开的端口，并在端口关闭时停止共享。列表筛选仅影响显示。';
+
+  @override
+  String get mpPickerExclude => '跟踪时排除的端口';
+
+  @override
+  String get mpPickerExcludeInvalid => '请用英文逗号分隔端口或范围，例如 80,443,9000-9010。';
+
+  @override
+  String get mpPickerNoPorts => '未找到符合条件的监听端口';
+
+  @override
+  String get mpPickerScanFailed => '读取本机监听端口失败，请刷新重试。';
+
+  @override
+  String get mpTitle => '游戏联机';
+
+  @override
+  String get mpSummary => '创建或加入房间，和好友共享游戏端口或虚拟局域网。';
+
+  @override
+  String get mpMethod => '联机方式';
+
+  @override
+  String get mpHost => '创建房间';
+
+  @override
+  String get mpJoin => '加入房间';
+
+  @override
+  String get mpLeave => '退出房间';
+
+  @override
+  String get mpEnd => '关闭房间';
+
+  @override
+  String get mpOpening => '正在连接…';
+
+  @override
+  String get mpHosting => '房间已创建';
+
+  @override
+  String get mpJoined => '已加入房间';
+
+  @override
+  String get mpStopping => '正在停止…';
+
+  @override
+  String get mpAddress => '游戏地址';
+
+  @override
+  String get mpLanLocal => '本机虚拟地址';
+
+  @override
+  String get mpLanDevices => '局域网设备';
+
+  @override
+  String get mpCode => '邀请码';
+
+  @override
+  String get mpCopy => '复制';
+
+  @override
+  String get mpCopied => '已复制';
+
+  @override
+  String mpPeers(int count) {
+    return '已连接玩家：$count';
+  }
+
+  @override
+  String get mpSettings => '联机设置';
+
+  @override
+  String get mpPorts => '游戏端口';
+
+  @override
+  String mpPortCount(int ports, int apps) {
+    return '手动添加 $ports 个端口，跟踪 $apps 个程序';
+  }
+
+  @override
+  String get mpShared => '共享中的端口';
+
+  @override
+  String get mpWaiting => '等待游戏打开端口';
+
+  @override
+  String get mpNoSharedPorts => '尚未共享端口';
+
+  @override
+  String get mpWaitingForHost => '等待房主共享端口';
+
+  @override
+  String get mpLocal => '本机端口';
+
+  @override
+  String get mpPluginFolder => '打开联机插件目录';
+
+  @override
+  String get mpMissing => '未找到联机插件';
+
+  @override
+  String get mpInvalid => '无法加载这些插件，请检查清单、可执行文件和重复的插件 ID。';
+
+  @override
+  String get mpConfigError => '请检查必填项和配置值。';
+
+  @override
+  String get mpRuntimeError => '联机核心无法启动，请检查安装文件。';
+
+  @override
+  String get mpProtocolError => '插件返回了无效数据。';
+
+  @override
+  String get mpLaunchError => '联机插件无法启动或意外退出。';
+
+  @override
+  String get mpDisconnected => '与房间的连接已断开。';
+
+  @override
+  String get mpTimeout => '连接超时，请重试。';
+
+  @override
+  String get mpBindError => '无法绑定本机游戏端口，请检查端口占用。';
+
+  @override
+  String get mpInviteError => '邀请码无效或与当前联机方式不匹配。';
+
+  @override
+  String get mpPortError => '请检查端口规则，端口范围为 1–65535。';
+
+  @override
+  String get mpClearHistoryMessage => '将移除所有联机记录，已保存的房间预设仍可使用。';
+
+  @override
+  String mpError(String code) {
+    return '联机操作失败（$code）';
+  }
+
+  @override
+  String get mpFriends => '邀请好友';
+
+  @override
+  String get mpNoFriends => '暂无好友';
+
+  @override
+  String get mpNoOnlineFriends => '暂无在线好友';
+
+  @override
+  String get mpFriendOnline => '在线';
+
+  @override
+  String get mpFriendOffline => '离线';
+
+  @override
+  String get mpHideOffline => '隐藏离线好友';
+
+  @override
+  String get mpShowOffline => '显示离线好友';
+
+  @override
+  String get mpSendInvite => '发送邀请码';
+
+  @override
+  String get mpSent => '已发送';
+
+  @override
+  String get mpSendFailed => '发送失败，请重试。';
+
+  @override
+  String get mpAccount => '联机账号';
+
+  @override
+  String get mpCheck => '检查登录状态';
+
+  @override
+  String get mpSignedOut => '尚未登录';
+
+  @override
+  String get mpLoginWait => '请在浏览器中完成授权';
+
+  @override
+  String get mpLoginOpen => '打开授权页面';
+
+  @override
+  String get mpLoginError => '无法打开授权页面。';
+
+  @override
+  String get mpSaved => '联机配置已保存';
+
+  @override
+  String get mpSaveError => '无法保存联机配置。';
+
+  @override
+  String get mpRefresh => '刷新插件';
+
+  @override
+  String get mpTrackExecutable => '选择要跟踪的游戏程序';
+
+  @override
+  String get mpPluginHint => '将插件文件夹放入联机插件目录后刷新列表。仅运行信任的插件。';
+
+  @override
+  String get mpTracking => '跟踪的程序';
+
+  @override
+  String get mpRefreshAccount => '刷新账号';
+
+  @override
+  String mpPickerSelected(int count) {
+    return '已选择（$count）';
+  }
+
+  @override
+  String mpPickerProcessInfo(int pid, String memory) {
+    return 'PID $pid · $memory';
+  }
+
+  @override
+  String mpPickerMappedTo(int port) {
+    return '映射到端口 $port';
+  }
+
+  @override
+  String mpPickerTracking(String name) {
+    return '跟踪 · $name';
+  }
+
+  @override
+  String get mpShowCode => '显示邀请码';
+
+  @override
+  String get mpHideCode => '隐藏邀请码';
+
+  @override
+  String get mpPluginManager => '联机插件管理';
+
+  @override
+  String get mpBuiltinPlugins => '内置插件';
+
+  @override
+  String get mpExternalPlugins => '外置插件';
+
+  @override
+  String get mpNoExternalPlugins => '尚未安装外置插件';
+
+  @override
+  String get mpInstallPlugin => '安装插件';
+
+  @override
+  String get mpDropPlugin => '将插件 ZIP 包或插件文件夹拖到这里安装';
+
+  @override
+  String get mpPluginId => '插件 ID';
+
+  @override
+  String get mpPluginEntry => '入口';
+
+  @override
+  String get mpReleaseTag => '发布标签';
+
+  @override
+  String get mpInstallGithub => '从 GitHub 安装';
+
+  @override
+  String get mpInstallGithubHint => '输入仓库链接，从最新正式版下载 Windows x64 插件包。';
+
+  @override
+  String get mpInstallZip => '选择 ZIP 压缩包';
+
+  @override
+  String get mpInstallDirectory => '选择插件文件夹';
+
+  @override
+  String get mpInstallDirectoryHint => '选择包含 plugin.toml 的文件夹。';
+
+  @override
+  String get mpInstallTrust => '插件可以在本机运行程序。请核对来源，仅安装信任的插件。';
+
+  @override
+  String get mpUpdatePlugin => '更新插件';
+
+  @override
+  String get mpUpdateWarning => '这将替换该插件目录中的所有文件。';
+
+  @override
+  String get mpUninstallPlugin => '卸载插件';
+
+  @override
+  String get mpUninstallWarning => '将删除下方插件目录及其中的所有文件。';
+
+  @override
+  String get mpInstalled => '联机插件已安装';
+
+  @override
+  String get mpUpdated => '联机插件已更新';
+
+  @override
+  String get mpUninstalled => '联机插件已卸载';
+
+  @override
+  String get mpPluginCurrent => '插件已是最新版本';
+
+  @override
+  String get mpInvalidRepo => '请输入有效的 GitHub 仓库链接。';
+
+  @override
+  String get mpReleaseMissing =>
+      '最新正式版中未找到唯一匹配的 Windows x64 ZIP 插件包。请手动下载后从本地安装。';
+
+  @override
+  String get mpDownloadFailed => '无法获取插件版本或下载插件包，请检查仓库链接和网络连接。';
+
+  @override
+  String get mpGithubRateLimited =>
+      'GitHub 请求次数已达上限。请稍后重试，或从仓库的 Releases 下载 Windows x64 ZIP 包，拖到插件管理页安装。';
+
+  @override
+  String get mpPackageInvalid => '插件包无效，请检查 plugin.toml、语言文件和插件入口。';
+
+  @override
+  String get mpPluginConflict => '插件 ID 或目录冲突，无法替换。请检查插件来源和安装目录。';
+
+  @override
+  String get mpPluginLocked => '联机任务进行中，结束后可管理插件。';
+
+  @override
+  String get mpEmptyRoom => '可以先开房，进入大厅后再共享端口。';
+
+  @override
+  String get mpBrowse => '浏览大厅';
+
+  @override
+  String get mpRecent => '最近联机';
+
+  @override
+  String get mpAllHistory => '联机历史';
+
+  @override
+  String get mpNoHistory => '还没有联机记录';
+
+  @override
+  String get mpNoHistoryHint => '成功创建或加入的房间会出现在这里。';
+
+  @override
+  String get mpRejoin => '再次加入';
+
+  @override
+  String get mpRehost => '再次创建';
+
+  @override
+  String get mpRemember => '记录联机历史';
+
+  @override
+  String get mpPreferences => '联机偏好';
+
+  @override
+  String get mpConnection => '连接设置';
+
+  @override
+  String get mpLobbySettings => '大厅设置';
+
+  @override
+  String get mpMembers => '房间成员';
+
+  @override
+  String get mpOwner => '房主';
+
+  @override
+  String get mpMemberDetails => '成员资料';
+
+  @override
+  String get mpGuest => '访客';
+
+  @override
+  String get mpSelf => '我';
+
+  @override
+  String get mpMemberGone => '该成员已离开房间。';
+
+  @override
+  String get mpMemberId => '成员 ID';
+
+  @override
+  String get mpOpenProfile => '查看个人资料';
+
+  @override
+  String get mpPluginVersion => '插件版本';
+
+  @override
+  String get mpKick => '移出房间';
+
+  @override
+  String get mpBan => '封禁';
+
+  @override
+  String get mpUnban => '解除封禁';
+
+  @override
+  String get mpBanList => '封禁名单';
+
+  @override
+  String get mpBanListEmpty => '本房间还没有封禁任何成员';
+
+  @override
+  String mpConfirmKick(String name) {
+    return '移出「$name」后，对方仍可重新加入房间。';
+  }
+
+  @override
+  String mpConfirmBan(String name) {
+    return '封禁「$name」将立即移出该成员。本次房间关闭或解除封禁前，该身份无法再次加入。';
+  }
+
+  @override
+  String get mpKicked => '房主已将你移出房间。';
+
+  @override
+  String get mpBanned => '房主已禁止你加入本房间。';
+
+  @override
+  String get mpLinkPing => '往返延迟';
+
+  @override
+  String get mpLinkLocal => '接收质量';
+
+  @override
+  String get mpLinkRemote => '发送质量';
+
+  @override
+  String mpLinkMs(int ms) {
+    return '$ms 毫秒';
+  }
+
+  @override
+  String mpLinkQuality(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get mpChat => '房间聊天';
+
+  @override
+  String get mpMessage => '输入消息';
+
+  @override
+  String get mpSend => '发送';
+
+  @override
+  String get mpChatStart => '和房间里的玩家打个招呼吧';
+
+  @override
+  String get mpLongMessage => '消息过长，请缩短后发送。';
+
+  @override
+  String get mpEmptyLobby => '暂无可加入的大厅';
+
+  @override
+  String get mpFriendsRooms => '好友房间';
+
+  @override
+  String get mpPublicRooms => '全部大厅';
+
+  @override
+  String get mpRoomSearch => '搜索房间或房主';
+
+  @override
+  String get mpLocked => '需要密码';
+
+  @override
+  String get mpFull => '已满';
+
+  @override
+  String get mpPickGame => '选择游戏';
+
+  @override
+  String get mpNoGame => '暂不选择游戏';
+
+  @override
+  String get mpRoomUnavailable => '插件已停用或尚未安装。';
+
+  @override
+  String get mpJoinHint => '粘贴好友发来的邀请码';
+
+  @override
+  String get mpEditPorts => '配置端口';
+
+  @override
+  String get mpHistoryDisabled => '联机历史已关闭';
+
+  @override
+  String get mpClearHistory => '清空联机历史';
+
+  @override
+  String get mpPreset => '房间预设';
+
+  @override
+  String get mpPresetName => '预设名称';
+
+  @override
+  String get mpNoneEnabled => '启用联机插件后即可开始';
+
+  @override
+  String get mpInviteNeeded => '请填写本次房间的邀请码。';
+
+  @override
+  String get mpStatusBar => '显示顶部联机状态';
+
+  @override
+  String get mpReturnRoom => '返回房间';
+
+  @override
+  String get mpCoreSettings => '核心设置';
+
+  @override
+  String get mpVirtualLan => '虚拟局域网';
+
+  @override
+  String get mpAdapter => '虚拟网卡';
+
+  @override
+  String get mpAdapterHint => 'MTU、子网、游戏发现与防火墙';
+
+  @override
+  String get mpAdapterShared => '使用此网卡的联机方式共用这些设置，下次联机时生效。';
+
+  @override
+  String mpAdapterMtu(int mtu) {
+    return '插件推荐的 MTU 为 $mtu 字节。';
+  }
+
+  @override
+  String get mpAdapterPorts => '请用英文逗号分隔 1–65535 的端口或范围，可加 tcp: 或 udp: 前缀。';
+
+  @override
+  String get mpNoRelays => '暂无可用的中转节点';
+
+  @override
+  String get mpPluginSettings => '插件设置';
+
+  @override
+  String get mpJoinCode => '邀请码加入';
+
+  @override
+  String get mpRoomSettings => '房间设置';
+
+  @override
+  String get mpRememberRoom => '记住上次房间配置';
+
+  @override
+  String get mpRememberPorts => '记住端口选择';
+
+  @override
+  String get mpRememberAll => '手动端口和跟踪程序';
+
+  @override
+  String get mpRememberManual => '仅手动端口';
+
+  @override
+  String get mpRememberTracked => '仅跟踪程序';
+
+  @override
+  String get mpRememberNone => '每次重新选择';
+
+  @override
+  String get mpLibraryTrack => '自动跟踪所选游戏';
+
+  @override
+  String get mpTrackMissing => '暂未找到游戏程序，可在端口选择器中手动指定。';
+
+  @override
+  String get mpCheckingRelease => '正在查询插件版本';
+
+  @override
+  String get mpCheckingPackage => '正在检查插件包';
+
+  @override
+  String get mpConfirmInstall => '等待安装确认';
+
+  @override
+  String get mpSessionEnded => '联机已结束';
+
+  @override
+  String mpPortChanges(int count) {
+    return '已共享 $count 个端口';
+  }
+
+  @override
+  String get mpTrackSeconds => '跟踪间隔（秒）';
+
+  @override
+  String get mpExcludeTCP => '排除 TCP 端口';
+
+  @override
+  String get mpExcludeUDP => '排除 UDP 端口';
+
+  @override
+  String get mpTrackNote => '全局排除只影响程序跟踪，手动选择的端口仍会共享。';
+
+  @override
+  String get mpTrackSettings => '端口跟踪';
+
+  @override
+  String get mpAvatars => '显示玩家头像';
+
+  @override
+  String get mpInterface => '界面与历史';
+
+  @override
+  String get mpAppearance => '房间外观';
+
+  @override
+  String get mpRoomBackground => '房间背景';
+
+  @override
+  String get mpGameArt => '游戏海报';
+
+  @override
+  String get mpGameArtHint => '自动使用所选游戏的海报，缺图时显示星轨。';
+
+  @override
+  String get mpOrbit => '星轨';
+
+  @override
+  String get mpSunset => '暮潮';
+
+  @override
+  String get mpPeaks => '青岚';
+
+  @override
+  String get mpNameplate => '我的名片';
+
+  @override
+  String get mpFrame => '头像框';
+
+  @override
+  String get mpRing => '光环';
+
+  @override
+  String get mpStarlight => '星芒';
+
+  @override
+  String get mpNameColor => '昵称与头像框颜色';
+
+  @override
+  String get mpLocalAppearance => '外观仅在本机显示。';
+
+  @override
+  String get mpNextRoom => '跟踪和记忆设置从下次建房生效。';
+
+  @override
+  String get mpHideLocked => '隐藏加密房间';
+
+  @override
+  String get mpHideFull => '隐藏已满房间';
+
+  @override
+  String get mpNoMatches => '没有匹配的房间';
+
+  @override
+  String get mpNoPing => '暂未测得';
+
+  @override
+  String get mpMeasure => '测量中转延迟';
+
+  @override
+  String get mpWaitingApproval => '等待批准';
+
+  @override
+  String get mpApprove => '批准';
+
+  @override
+  String get mpRemap => '更改本地端口';
+
+  @override
+  String get mpRevoke => '撤销';
+
+  @override
+  String get mpLocalPort => '本地端口';
+
+  @override
+  String get mpRangeError => '请检查数值范围。';
+
+  @override
+  String get mpRoomPluginInfo => '插件连接设置将在下次联机时生效。';
+
+  @override
+  String get mpRoomPassword => '输入房间密码';
+
+  @override
+  String get mpAnonymous => '匿名模式';
+
+  @override
+  String get mpMemberDivider => '调整成员列表宽度';
+
+  @override
+  String get mpPortsDivider => '调整端口区域高度';
 }

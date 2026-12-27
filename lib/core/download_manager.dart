@@ -8,8 +8,20 @@ import 'package:path/path.dart' as p;
 import 'task_center.dart';
 
 typedef DownloadVerifier = FutureOr<bool> Function(File file);
-typedef DownloadRedirectValidator =
-    FutureOr<void> Function(Uri current, Uri target);
+typedef DownloadRedirectValidator = FutureOr<void> Function(
+  Uri current,
+  Uri target,
+);
+
+class DownloadHttpException extends HttpException {
+  DownloadHttpException(Uri uri, http.BaseResponse response)
+    : statusCode = response.statusCode,
+      headers = response.headers,
+      super('Download failed: HTTP ${response.statusCode}', uri: uri);
+
+  final int statusCode;
+  final Map<String, String> headers;
+}
 
 class DownloadManager {
   DownloadManager(this.client);
@@ -183,17 +195,13 @@ class DownloadManager {
       if (response.statusCode != HttpStatus.ok &&
           response.statusCode != HttpStatus.partialContent) {
         await response.stream.drain<void>();
-        throw HttpException(
-          'Download failed: HTTP ${response.statusCode}',
-          uri: uri,
-        );
+        throw DownloadHttpException(uri, response);
       }
       var initial = offset;
       int? total = expectedBytes;
       if (response.statusCode == HttpStatus.partialContent) {
-        final range = RegExp(
-          r'^bytes (\d+)-(\d+)/(\d+)$',
-        ).firstMatch(response.headers['content-range'] ?? '');
+        final range = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$')
+            .firstMatch(response.headers['content-range'] ?? '');
         if (range == null || int.parse(range[1]!) != offset) {
           throw FormatException('Invalid partial download range', uri);
         }

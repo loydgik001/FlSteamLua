@@ -3,6 +3,46 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.46] - 2026-12-27
+
+### 中文
+
+#### 新增
+
+- 工具页新增游戏联机，内置 Steam 端口共享和虚拟局域网两种模式。
+- 支持从游戏库详情创建房间，自动跟踪游戏进程打开的端口。
+- 可先创建空房间，再选择共享端口。
+- 加入者可逐项批准共享端口，遇到冲突时更改本机端口。
+- 支持浏览 Steam 大厅、邀请好友和使用邀请码加入房间。
+- 房间支持成员管理、聊天和密码保护。
+- 可用游戏海报设置房间背景，自定义本机名片外观。
+- 标题栏显示联机状态，可随时返回房间。
+- 任务中心支持查看联机日志和取消插件下载。
+- 支持从 GitHub 仓库或本地安装 EasyTier、Tailscale 等联机插件。
+
+#### 修复
+
+- 修复横向滑动任务卡片时边缘被裁切的问题。
+
+### English
+
+#### Added
+
+- Added multiplayer to Tools with built-in Steam port sharing and virtual LAN modes.
+- Create a room from a game's library page and automatically track ports opened by the game.
+- Start an empty room and choose ports to share later.
+- Guests can approve ports individually and remap busy local ports.
+- Browse Steam lobbies, invite friends or join with an invite code.
+- Rooms support member management, chat and password protection.
+- Use game artwork as a room background and customize your local nameplate.
+- Check connection status and return to the room from the title bar.
+- View multiplayer logs and cancel plugin downloads in the task center.
+- Install multiplayer plugins such as EasyTier and Tailscale from GitHub or local packages.
+
+#### Fixed
+
+- Fixed clipped edges when swiping task cards horizontally.
+
 ## [0.1.45] - 2026-12-18
 
 ### 中文

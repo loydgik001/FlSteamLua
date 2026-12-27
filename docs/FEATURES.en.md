@@ -23,6 +23,7 @@ FlSteamLua combines Lua content, Steam libraries, achievements, cloud saves, ker
 | Extraction and files | Local session recovery, Lua/manifest/ticket extraction, Lua/VDF conversion and batch processing. |
 | Manifest monitoring | Observe Steam requests and obtain/verify selected Depot/version manifests through request codes/CDN or chosen sources. |
 | LAN transfer | Rust-engine discovery, TLS, delta reconstruction, multiple devices, resume and installation; see [transfer](LAN_TRANSFER.en.md). |
+| Multiplayer | Host or join rooms with the built-in Steam plugin or external plugins, track game ports or create a virtual LAN. See [Multiplayer and plugins](MULTIPLAYER.en.md). |
 | Settings and desktop | Data locations, themes, language, updates, tray, startup, network and licenses. Find logs and environment diagnostics under Settings → Other. |
 
 ## Steam file verification

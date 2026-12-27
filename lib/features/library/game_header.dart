@@ -41,7 +41,8 @@ class GameHeader extends SliverPersistentHeaderDelegate {
     190.0,
     math.max(190.0, math.min(380.0, viewportHeight * .49)),
   );
-  bool get _compact => width - 2 * margin < 740 * scale;
+  bool get _compact =>
+      width - 2 * margin < (game.isInstalled ? 900 : 740) * scale;
   double get _actionHeight => (_compact ? 116 : 80) * scale;
   double get collapseOffset => maxExtent - minExtent;
   double get titleOffset => _height - ui.pageToolbarHeight;

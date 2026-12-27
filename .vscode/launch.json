@@ -9,7 +9,7 @@
       "cwd": "${workspaceFolder}",
       "deviceId": "windows",
       "flutterMode": "debug",
-      "preLaunchTask": "Prepare Windows debug temp",
+      "preLaunchTask": "Prepare Windows debug runtime",
       "env": {
         "TEMP": "${workspaceFolder}/.temp/windows-debug",
         "TMP": "${workspaceFolder}/.temp/windows-debug"

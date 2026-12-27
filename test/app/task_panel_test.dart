@@ -4,6 +4,7 @@ import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
 import 'package:fl_steam_lua/l10n/localization.dart';
 
 import 'dart:async';
+import 'dart:ui' show ImageByteFormat;
 
 import 'package:fl_steam_lua/app/task_panel.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
@@ -346,6 +347,77 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('swiped task cards paint beyond their resting bounds', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 650);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final tasks = TaskCenter();
+    addTearDown(tasks.dispose);
+    final task = tasks.begin('Finished transfer');
+    tasks.complete(task);
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(
+      TestApp(
+        theme: appui.buildAppTheme(seedColor: const Color(0xff0000ff)),
+        home: RepaintBoundary(
+          key: boundaryKey,
+          child: ColoredBox(
+            color: const Color(0xff000000),
+            child: TaskPanel(tasks: tasks),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final item = find.byKey(ValueKey(task.task.id));
+    final card = find
+        .descendant(of: item, matching: find.byType(ui.Card))
+        .first;
+    final before = tester.getRect(card);
+    final gesture = await tester.startGesture(tester.getCenter(card));
+    await gesture.moveBy(const Offset(24, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(60, 0));
+    await tester.pump();
+
+    final brightPixels = await tester.runAsync(() async {
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1);
+      try {
+        final bytes = (await image.toByteData(
+          format: ImageByteFormat.rawRgba,
+        ))!;
+        var count = 0;
+        for (
+          var y = before.top.ceil() + 8;
+          y < before.bottom.floor() - 12;
+          y++
+        ) {
+          for (var x = before.right.ceil() + 4; x < 896; x++) {
+            final offset = (y * image.width + x) * 4;
+            if (bytes.getUint8(offset) > 220 &&
+                bytes.getUint8(offset + 1) > 220 &&
+                bytes.getUint8(offset + 2) > 220) {
+              count++;
+            }
+          }
+        }
+        return count;
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(brightPixels, greaterThan(50));
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'running tasks rebound after a swipe and cancel only from their card',

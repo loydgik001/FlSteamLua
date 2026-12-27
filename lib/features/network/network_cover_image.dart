@@ -21,6 +21,7 @@ class NetworkCoverImage extends StatefulWidget {
     this.fit,
     this.color,
     this.colorBlendMode,
+    this.placeholder,
     this.errorBuilder,
     this.loadingBuilder,
     this.frameBuilder,
@@ -37,6 +38,7 @@ class NetworkCoverImage extends StatefulWidget {
   final BoxFit? fit;
   final Color? color;
   final BlendMode? colorBlendMode;
+  final Widget? placeholder;
   final ImageErrorWidgetBuilder? errorBuilder;
   final ImageLoadingBuilder? loadingBuilder;
   final ImageFrameBuilder? frameBuilder;
@@ -124,6 +126,7 @@ class _NetworkCoverImageState extends State<NetworkCoverImage> {
     previewUrls: urls,
     previewIndex: index,
     placeholderGlyph: flapp.AppGlyphs.photos,
+    placeholder: widget.placeholder,
     frameBuilder: widget.frameBuilder,
     loadingBuilder: widget.loadingBuilder,
     errorBuilder: (context, error, stack) => index + 1 < urls.length
@@ -142,11 +145,12 @@ class _NetworkCoverImageState extends State<NetworkCoverImage> {
     future: _cover,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return AppImagePlaceholder(
-          glyph: flapp.AppGlyphs.photos,
-          width: widget.width,
-          height: widget.height,
-        );
+        return widget.placeholder ??
+            AppImagePlaceholder(
+              glyph: flapp.AppGlyphs.photos,
+              width: widget.width,
+              height: widget.height,
+            );
       }
       final cached = snapshot.data;
       if (cached == null) {

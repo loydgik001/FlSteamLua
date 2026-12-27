@@ -2,13 +2,14 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Prepare Windows debug temp",
+      "label": "Prepare Windows debug runtime",
       "type": "process",
-      "command": "powershell.exe",
+      "command": "pwsh",
       "args": [
         "-NoProfile",
-        "-Command",
-        "New-Item -ItemType Directory -Path '.temp/windows-debug' -Force | Out-Null"
+        "-File",
+        "scripts/debug-windows.ps1",
+        "-PrepareOnly"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

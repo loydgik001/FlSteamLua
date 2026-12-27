@@ -10331,4 +10331,789 @@ class AppLocalizationsEn extends AppLocalizations {
   String steamSignaturesDeleted(int count) {
     return 'Deleted $count Steam signature files. The kernel will fetch them when Steam next starts.';
   }
+
+  @override
+  String get mpPickPorts => 'Choose ports';
+
+  @override
+  String get mpPickSinglePort => 'Choose a port';
+
+  @override
+  String get mpPickerManual => 'Add manually';
+
+  @override
+  String get mpPickerProtocol => 'Protocol';
+
+  @override
+  String get mpPickerAddress => 'Local or LAN address';
+
+  @override
+  String get mpPickerAddressInvalid =>
+      'Enter a local or LAN IPv4 address or a hostname that resolves to one.';
+
+  @override
+  String get mpPickerMap => 'Map to a different port';
+
+  @override
+  String get mpPickerExposed => 'Mapped port';
+
+  @override
+  String get mpPickerConflict =>
+      'This protocol already uses that mapped port. Remove the conflicting entry or choose another port.';
+
+  @override
+  String get mpPickerLimit =>
+      'You can add up to 128 ports and track up to 32 applications.';
+
+  @override
+  String get mpPickerInvalid =>
+      'The saved port settings are invalid. Choose ports again.';
+
+  @override
+  String get mpPickerProcesses => 'Local processes';
+
+  @override
+  String get mpPickerSearch => 'Search by process name or port';
+
+  @override
+  String get mpPickerHideTemporary => 'Hide ephemeral ports';
+
+  @override
+  String mpPickerBackground(int count) {
+    return 'Show background services ($count)';
+  }
+
+  @override
+  String get mpPickerAddAll => 'Add all visible ports for this process';
+
+  @override
+  String get mpPickerTrack => 'Track';
+
+  @override
+  String get mpPickerTrackHelp =>
+      'Tracking uses the full executable path to share ports as they open and stop sharing them as they close. Filters only affect this list.';
+
+  @override
+  String get mpPickerExclude => 'Exclude from tracking';
+
+  @override
+  String get mpPickerExcludeInvalid =>
+      'Separate ports or ranges with commas, for example 80,443,9000-9010.';
+
+  @override
+  String get mpPickerNoPorts => 'No matching listening ports';
+
+  @override
+  String get mpPickerScanFailed =>
+      'Could not read local listening ports. Refresh to try again.';
+
+  @override
+  String get mpTitle => 'Multiplayer';
+
+  @override
+  String get mpSummary =>
+      'Host or join a room using shared game ports or a virtual LAN.';
+
+  @override
+  String get mpMethod => 'Connection method';
+
+  @override
+  String get mpHost => 'Host a room';
+
+  @override
+  String get mpJoin => 'Join a room';
+
+  @override
+  String get mpLeave => 'Leave room';
+
+  @override
+  String get mpEnd => 'Close room';
+
+  @override
+  String get mpOpening => 'Connecting…';
+
+  @override
+  String get mpHosting => 'Hosting';
+
+  @override
+  String get mpJoined => 'Connected';
+
+  @override
+  String get mpStopping => 'Stopping…';
+
+  @override
+  String get mpAddress => 'Game address';
+
+  @override
+  String get mpLanLocal => 'Your virtual IP';
+
+  @override
+  String get mpLanDevices => 'LAN devices';
+
+  @override
+  String get mpCode => 'Invite code';
+
+  @override
+  String get mpCopy => 'Copy';
+
+  @override
+  String get mpCopied => 'Copied';
+
+  @override
+  String mpPeers(int count) {
+    return 'Connected players: $count';
+  }
+
+  @override
+  String get mpSettings => 'Connection settings';
+
+  @override
+  String get mpPorts => 'Game ports';
+
+  @override
+  String mpPortCount(int ports, int apps) {
+    return '$ports manual ports, $apps tracked apps';
+  }
+
+  @override
+  String get mpShared => 'Shared ports';
+
+  @override
+  String get mpWaiting => 'Waiting for the game to open ports';
+
+  @override
+  String get mpNoSharedPorts => 'No ports shared yet';
+
+  @override
+  String get mpWaitingForHost => 'Waiting for the host to share ports';
+
+  @override
+  String get mpLocal => 'Local ports';
+
+  @override
+  String get mpPluginFolder => 'Open multiplayer plugin folder';
+
+  @override
+  String get mpMissing => 'No multiplayer plugins found';
+
+  @override
+  String get mpInvalid =>
+      'Check the manifests, executables and duplicate IDs for these plugins.';
+
+  @override
+  String get mpConfigError => 'Check the required fields and settings.';
+
+  @override
+  String get mpRuntimeError =>
+      'The multiplayer engine could not start. Check the installation.';
+
+  @override
+  String get mpProtocolError => 'The plugin returned invalid data.';
+
+  @override
+  String get mpLaunchError =>
+      'The multiplayer plugin failed to start or exited unexpectedly.';
+
+  @override
+  String get mpDisconnected => 'The room connection was lost.';
+
+  @override
+  String get mpTimeout => 'Connection timed out. Try again.';
+
+  @override
+  String get mpBindError =>
+      'Could not bind the local game port. Check if it is in use.';
+
+  @override
+  String get mpInviteError => 'Invalid invite code for this connection method.';
+
+  @override
+  String get mpPortError =>
+      'Check your port rules. Valid ports range from 1 to 65535.';
+
+  @override
+  String get mpClearHistoryMessage =>
+      'Remove all session history? Saved room presets will still be available.';
+
+  @override
+  String mpError(String code) {
+    return 'Multiplayer operation failed ($code)';
+  }
+
+  @override
+  String get mpFriends => 'Invite friends';
+
+  @override
+  String get mpNoFriends => 'No friends yet';
+
+  @override
+  String get mpNoOnlineFriends => 'No friends online';
+
+  @override
+  String get mpFriendOnline => 'Online';
+
+  @override
+  String get mpFriendOffline => 'Offline';
+
+  @override
+  String get mpHideOffline => 'Hide offline friends';
+
+  @override
+  String get mpShowOffline => 'Show offline friends';
+
+  @override
+  String get mpSendInvite => 'Send invite code';
+
+  @override
+  String get mpSent => 'Sent';
+
+  @override
+  String get mpSendFailed => 'Could not send the invitation. Try again.';
+
+  @override
+  String get mpAccount => 'Multiplayer account';
+
+  @override
+  String get mpCheck => 'Check sign-in status';
+
+  @override
+  String get mpSignedOut => 'Signed out';
+
+  @override
+  String get mpLoginWait => 'Complete authorization in your browser';
+
+  @override
+  String get mpLoginOpen => 'Open authorization page';
+
+  @override
+  String get mpLoginError => 'Could not open the authorization page.';
+
+  @override
+  String get mpSaved => 'Multiplayer settings saved';
+
+  @override
+  String get mpSaveError => 'Could not save multiplayer settings.';
+
+  @override
+  String get mpRefresh => 'Refresh plugins';
+
+  @override
+  String get mpTrackExecutable => 'Choose a game executable to track';
+
+  @override
+  String get mpPluginHint =>
+      'Put the plugin folder in the multiplayer plugin directory, then refresh. Run only trusted plugins.';
+
+  @override
+  String get mpTracking => 'Tracked apps';
+
+  @override
+  String get mpRefreshAccount => 'Refresh account';
+
+  @override
+  String mpPickerSelected(int count) {
+    return 'Selected ($count)';
+  }
+
+  @override
+  String mpPickerProcessInfo(int pid, String memory) {
+    return 'PID $pid · $memory';
+  }
+
+  @override
+  String mpPickerMappedTo(int port) {
+    return 'Mapped to port $port';
+  }
+
+  @override
+  String mpPickerTracking(String name) {
+    return 'Tracking · $name';
+  }
+
+  @override
+  String get mpShowCode => 'Show invite code';
+
+  @override
+  String get mpHideCode => 'Hide invite code';
+
+  @override
+  String get mpPluginManager => 'Manage multiplayer plugins';
+
+  @override
+  String get mpBuiltinPlugins => 'Built-in plugins';
+
+  @override
+  String get mpExternalPlugins => 'External plugins';
+
+  @override
+  String get mpNoExternalPlugins => 'No external plugins installed';
+
+  @override
+  String get mpInstallPlugin => 'Install plugin';
+
+  @override
+  String get mpDropPlugin => 'Drop a plugin ZIP or folder here to install it.';
+
+  @override
+  String get mpPluginId => 'Plugin ID';
+
+  @override
+  String get mpPluginEntry => 'Entry point';
+
+  @override
+  String get mpReleaseTag => 'Release tag';
+
+  @override
+  String get mpInstallGithub => 'Install from GitHub';
+
+  @override
+  String get mpInstallGithubHint =>
+      'Enter a repository URL to download the Windows x64 plugin package from the latest stable release.';
+
+  @override
+  String get mpInstallZip => 'Choose a ZIP archive';
+
+  @override
+  String get mpInstallDirectory => 'Choose a plugin folder';
+
+  @override
+  String get mpInstallDirectoryHint =>
+      'Select the folder containing plugin.toml.';
+
+  @override
+  String get mpInstallTrust =>
+      'Plugins can run programs on your computer. Check the source and install only plugins you trust.';
+
+  @override
+  String get mpUpdatePlugin => 'Update plugin';
+
+  @override
+  String get mpUpdateWarning =>
+      'This will replace all files in the plugin folder.';
+
+  @override
+  String get mpUninstallPlugin => 'Uninstall plugin';
+
+  @override
+  String get mpUninstallWarning =>
+      'The plugin folder below and all its files will be deleted.';
+
+  @override
+  String get mpInstalled => 'Multiplayer plugin installed';
+
+  @override
+  String get mpUpdated => 'Multiplayer plugin updated';
+
+  @override
+  String get mpUninstalled => 'Multiplayer plugin uninstalled';
+
+  @override
+  String get mpPluginCurrent => 'This plugin is up to date';
+
+  @override
+  String get mpInvalidRepo => 'Enter a valid GitHub repository URL.';
+
+  @override
+  String get mpReleaseMissing =>
+      'The latest stable release has no unique Windows x64 ZIP package. Download the package manually and install it locally.';
+
+  @override
+  String get mpDownloadFailed =>
+      'Could not fetch the release or download the plugin. Check the repository URL and your connection.';
+
+  @override
+  String get mpGithubRateLimited =>
+      'GitHub’s request limit has been reached. Try again later or download the Windows x64 ZIP from Releases and drop it onto the plugin manager.';
+
+  @override
+  String get mpPackageInvalid =>
+      'Invalid package. Check plugin.toml, the language files, and the plugin entry point.';
+
+  @override
+  String get mpPluginConflict =>
+      'The plugin ID or folder conflicts with an existing installation. Check the source and installation folder.';
+
+  @override
+  String get mpPluginLocked =>
+      'Finish the current multiplayer task to manage plugins.';
+
+  @override
+  String get mpEmptyRoom => 'Start now and share ports from the lobby.';
+
+  @override
+  String get mpBrowse => 'Browse rooms';
+
+  @override
+  String get mpRecent => 'Recent sessions';
+
+  @override
+  String get mpAllHistory => 'Session history';
+
+  @override
+  String get mpNoHistory => 'No recent sessions';
+
+  @override
+  String get mpNoHistoryHint => 'Rooms appear here after you host or join.';
+
+  @override
+  String get mpRejoin => 'Join again';
+
+  @override
+  String get mpRehost => 'Host again';
+
+  @override
+  String get mpRemember => 'Save session history';
+
+  @override
+  String get mpPreferences => 'Preferences';
+
+  @override
+  String get mpConnection => 'Connection settings';
+
+  @override
+  String get mpLobbySettings => 'Room settings';
+
+  @override
+  String get mpMembers => 'Members';
+
+  @override
+  String get mpOwner => 'Host';
+
+  @override
+  String get mpMemberDetails => 'Member details';
+
+  @override
+  String get mpGuest => 'Guest';
+
+  @override
+  String get mpSelf => 'You';
+
+  @override
+  String get mpMemberGone => 'This player has left the room.';
+
+  @override
+  String get mpMemberId => 'Member ID';
+
+  @override
+  String get mpOpenProfile => 'Open profile';
+
+  @override
+  String get mpPluginVersion => 'Plugin version';
+
+  @override
+  String get mpKick => 'Kick';
+
+  @override
+  String get mpBan => 'Ban';
+
+  @override
+  String get mpUnban => 'Unban';
+
+  @override
+  String get mpBanList => 'Banned players';
+
+  @override
+  String get mpBanListEmpty => 'No one is banned from this room';
+
+  @override
+  String mpConfirmKick(String name) {
+    return 'Remove $name from this room? They can rejoin.';
+  }
+
+  @override
+  String mpConfirmBan(String name) {
+    return 'Ban $name from this room? They will be removed and cannot rejoin with this identity until you lift the ban or close the room.';
+  }
+
+  @override
+  String get mpKicked => 'The host removed you from the room.';
+
+  @override
+  String get mpBanned => 'The host has banned you from this room.';
+
+  @override
+  String get mpLinkPing => 'Round-trip latency';
+
+  @override
+  String get mpLinkLocal => 'Incoming quality';
+
+  @override
+  String get mpLinkRemote => 'Outgoing quality';
+
+  @override
+  String mpLinkMs(int ms) {
+    return '$ms ms';
+  }
+
+  @override
+  String mpLinkQuality(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get mpChat => 'Room chat';
+
+  @override
+  String get mpMessage => 'Type a message';
+
+  @override
+  String get mpSend => 'Send';
+
+  @override
+  String get mpChatStart => 'Say hello to the room';
+
+  @override
+  String get mpLongMessage =>
+      'The message is too long. Shorten it and try again.';
+
+  @override
+  String get mpEmptyLobby => 'No rooms available';
+
+  @override
+  String get mpFriendsRooms => 'Friends';
+
+  @override
+  String get mpPublicRooms => 'All rooms';
+
+  @override
+  String get mpRoomSearch => 'Search rooms or hosts';
+
+  @override
+  String get mpLocked => 'Password required';
+
+  @override
+  String get mpFull => 'Full';
+
+  @override
+  String get mpPickGame => 'Choose game';
+
+  @override
+  String get mpNoGame => 'No game selected';
+
+  @override
+  String get mpRoomUnavailable => 'This plugin is disabled or missing.';
+
+  @override
+  String get mpJoinHint => 'Enter invite code';
+
+  @override
+  String get mpEditPorts => 'Configure ports';
+
+  @override
+  String get mpHistoryDisabled => 'History is off';
+
+  @override
+  String get mpClearHistory => 'Clear session history';
+
+  @override
+  String get mpPreset => 'Room presets';
+
+  @override
+  String get mpPresetName => 'Preset name';
+
+  @override
+  String get mpNoneEnabled => 'Enable a plugin to get started';
+
+  @override
+  String get mpInviteNeeded => 'Enter an invite code for this session.';
+
+  @override
+  String get mpStatusBar => 'Show multiplayer status in the title bar';
+
+  @override
+  String get mpReturnRoom => 'Return to room';
+
+  @override
+  String get mpCoreSettings => 'Core settings';
+
+  @override
+  String get mpVirtualLan => 'Virtual LAN';
+
+  @override
+  String get mpAdapter => 'Virtual adapter';
+
+  @override
+  String get mpAdapterHint => 'MTU, subnet, game discovery and firewall';
+
+  @override
+  String get mpAdapterShared =>
+      'These settings apply to all plugins that use this adapter, starting with the next session.';
+
+  @override
+  String mpAdapterMtu(int mtu) {
+    return 'This plugin recommends an MTU of $mtu bytes.';
+  }
+
+  @override
+  String get mpAdapterPorts =>
+      'Separate ports or ranges from 1 to 65535 with commas. The tcp: and udp: prefixes are optional.';
+
+  @override
+  String get mpNoRelays => 'No relay locations available';
+
+  @override
+  String get mpPluginSettings => 'Plugin settings';
+
+  @override
+  String get mpJoinCode => 'Join by code';
+
+  @override
+  String get mpRoomSettings => 'Room settings';
+
+  @override
+  String get mpRememberRoom => 'Remember room settings';
+
+  @override
+  String get mpRememberPorts => 'Remember ports';
+
+  @override
+  String get mpRememberAll => 'All';
+
+  @override
+  String get mpRememberManual => 'Manual';
+
+  @override
+  String get mpRememberTracked => 'Tracked';
+
+  @override
+  String get mpRememberNone => 'Start empty';
+
+  @override
+  String get mpLibraryTrack => 'Auto-track the selected game';
+
+  @override
+  String get mpTrackMissing =>
+      'Game executable not found yet. Select it manually in the port picker.';
+
+  @override
+  String get mpCheckingRelease => 'Checking the plugin release';
+
+  @override
+  String get mpCheckingPackage => 'Checking the plugin package';
+
+  @override
+  String get mpConfirmInstall => 'Waiting for installation confirmation';
+
+  @override
+  String get mpSessionEnded => 'Session ended';
+
+  @override
+  String mpPortChanges(int count) {
+    return 'Sharing $count ports';
+  }
+
+  @override
+  String get mpTrackSeconds => 'Tracking interval (s)';
+
+  @override
+  String get mpExcludeTCP => 'Exclude TCP ports';
+
+  @override
+  String get mpExcludeUDP => 'Exclude UDP ports';
+
+  @override
+  String get mpTrackNote =>
+      'Global exclusions apply to tracked programs. Manual ports are still shared.';
+
+  @override
+  String get mpTrackSettings => 'Port tracking';
+
+  @override
+  String get mpAvatars => 'Show player avatars from plugins';
+
+  @override
+  String get mpInterface => 'Interface and history';
+
+  @override
+  String get mpAppearance => 'Room appearance';
+
+  @override
+  String get mpRoomBackground => 'Room background';
+
+  @override
+  String get mpGameArt => 'Game artwork';
+
+  @override
+  String get mpGameArtHint =>
+      'Use the selected game’s artwork or Orbit when unavailable.';
+
+  @override
+  String get mpOrbit => 'Orbit';
+
+  @override
+  String get mpSunset => 'Sunset';
+
+  @override
+  String get mpPeaks => 'Peaks';
+
+  @override
+  String get mpNameplate => 'My nameplate';
+
+  @override
+  String get mpFrame => 'Avatar frame';
+
+  @override
+  String get mpRing => 'Halo';
+
+  @override
+  String get mpStarlight => 'Starlight';
+
+  @override
+  String get mpNameColor => 'Name and frame color';
+
+  @override
+  String get mpLocalAppearance => 'Only visible on this device.';
+
+  @override
+  String get mpNextRoom =>
+      'Tracking and memory settings apply to the next room.';
+
+  @override
+  String get mpHideLocked => 'Hide password-protected rooms';
+
+  @override
+  String get mpHideFull => 'Hide full rooms';
+
+  @override
+  String get mpNoMatches => 'No matching rooms';
+
+  @override
+  String get mpNoPing => 'Unmeasured';
+
+  @override
+  String get mpMeasure => 'Measure relay latency';
+
+  @override
+  String get mpWaitingApproval => 'Awaiting approval';
+
+  @override
+  String get mpApprove => 'Approve';
+
+  @override
+  String get mpRemap => 'Change local port';
+
+  @override
+  String get mpRevoke => 'Revoke';
+
+  @override
+  String get mpLocalPort => 'Local port';
+
+  @override
+  String get mpRangeError => 'Check the numeric range.';
+
+  @override
+  String get mpRoomPluginInfo =>
+      'Connection settings apply to the next session.';
+
+  @override
+  String get mpRoomPassword => 'Enter room password';
+
+  @override
+  String get mpAnonymous => 'Anonymous mode';
+
+  @override
+  String get mpMemberDivider => 'Resize member list';
+
+  @override
+  String get mpPortsDivider => 'Resize port panel';
 }

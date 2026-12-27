@@ -32,7 +32,7 @@ function Assert-Restored {
 
 try {
     New-Item -ItemType Directory -Path $fixture -Force | Out-Null
-    foreach ($name in @('build-windows.ps1', 'build-release.ps1', 'build-environment.ps1')) {
+    foreach ($name in @('build-windows.ps1', 'build-multiplayer.ps1', 'build-release.ps1', 'build-environment.ps1', 'get-source-files.ps1')) {
         New-Item -ItemType Directory -Path (Join-Path $fixture 'scripts') -Force | Out-Null
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $fixture 'scripts')
     }
@@ -44,6 +44,12 @@ try {
     }
     Write-FixtureText 'native/lan_transfer_engine/Cargo.toml' "[package]`nname = `"lan_transfer_engine`"`nversion = `"0.1.0`"`nedition = `"2024`"`n"
     Write-FixtureText 'native/lan_transfer_engine/Cargo.lock' "version = 4`n"
+    $meridian = Join-Path $fixture '.temp/meridian'
+    Write-FixtureText '.temp/meridian/Cargo.toml' '[workspace]'
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot '../third_party/meridian/build.ps1') -Destination $meridian
+    foreach ($path in @('plugins/steam/plugin.toml', 'plugins/steam/icon.png', 'plugins/steam/lang/en.toml', 'plugins/steam/lang/zh.toml', 'crates/sdk/wintun/wintun.dll', 'crates/sdk/wintun/LICENSE.txt')) {
+        Write-FixtureText ".temp/meridian/$path" 'fixture'
+    }
     Write-FixtureText '.temp/record.py' @'
 import json
 import os
@@ -82,7 +88,13 @@ elif tool == 'dart' and 'build' in args:
     put(Path(destination) / 'bundle/bin/steam_worker.exe')
 elif tool == 'cargo' and 'build' in args:
     profile = 'release' if '--release' in args else 'debug'
-    put(Path(args[args.index('--target-dir') + 1]) / profile / 'lan_transfer_engine.exe')
+    target = Path(args[args.index('--target-dir') + 1]) / profile
+    if '--workspace' in args and '--manifest-path' in args and Path(args[args.index('--manifest-path')+1]).parent.name == 'meridian':
+        assert '--all-features' in args and '--exclude' in args and 'meridian-cli' in args
+        for name in ('meridian_steam.exe', 'multiplayer_engine.exe', 'lan_adapter.exe', 'build/steamworks-sys/test/out/steam_api64.dll'):
+            put(target / name)
+    else:
+        put(target / (target.parent.name + '.exe'))
 elif tool == 'cmake' and '--build' in args:
     put(Path(args[args.index('--build') + 1]) / args[args.index('--config') + 1] / 'steam_bridge.dll')
 elif tool == 'inno':
@@ -124,6 +136,17 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
     foreach ($name in @('TEMP', 'TMP', 'PATH', 'FLUTTER_ROOT', 'CARGO_COMMAND', 'CARGO_HOME', 'RUSTUP_HOME', 'FLSL_BUILD_TEST_VALUE')) { $script:expectedEnvironment[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
     & git -C $fixture init -q
     Assert ($LASTEXITCODE -eq 0) 'Cannot initialize the source fixture.'
+    & git -C $meridian init -q
+    Assert ($LASTEXITCODE -eq 0) 'Cannot initialize Meridian fixture.'
+    & git -C $meridian -c core.autocrlf=false add --all
+    Assert ($LASTEXITCODE -eq 0) 'Cannot prepare Meridian fixture.'
+    & git -C $meridian -c core.hooksPath=empty -c user.name=Fixture -c user.email=fixture@example.invalid commit --no-gpg-sign -qm 'Test runtime'
+    Assert ($LASTEXITCODE -eq 0) 'Cannot create the fixture revision.'
+    $revision = & git -C $meridian rev-parse HEAD
+    $url = ([uri]$meridian).AbsoluteUri
+    Write-FixtureText '.gitmodules' "[submodule `"meridian`"]`n    path = third_party/meridian`n    url = $url`n"
+    & git -C $fixture update-index --add --cacheinfo "160000,$revision,third_party/meridian"
+    Assert ($LASTEXITCODE -eq 0) 'Cannot pin the fixture submodule.'
     $cmake = Join-Path $fixture '.temp/tools/cmake.bat'
     $inno = Join-Path $fixture '.temp/tools/inno.bat'
     $builder = Join-Path $fixture 'scripts/build-windows.ps1'
@@ -131,7 +154,13 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
 
     foreach ($mode in @('Debug', 'Release')) {
         [IO.File]::WriteAllText((Join-Path $fixture '.temp/calls.jsonl'), '')
-        & $builder -Configuration $mode
+        $previousProtocol = $env:GIT_ALLOW_PROTOCOL
+        try {
+            $env:GIT_ALLOW_PROTOCOL = 'file'
+            & $builder -Configuration $mode
+        } finally { $env:GIT_ALLOW_PROTOCOL = $previousProtocol }
+        $checkedOut = & git -C (Join-Path $fixture 'third_party/meridian') rev-parse HEAD
+        Assert ($checkedOut -eq $revision) 'Build did not retrieve the pinned Meridian revision.'
         Assert-Restored
         $calls = Read-Calls
         $build = @($calls | Where-Object { $_.tool -eq 'flutter' -and $_.args -contains 'build' })
@@ -139,16 +168,16 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
         Assert ($build[0].args -contains '--dart-define=APP_VERSION=1.2.3') 'The pubspec version was not forwarded.'
         Assert ($build[0].localValue -eq '$(literal value; not executed)') 'Project environment values were evaluated or omitted.'
         $engine = @($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'build' })
-        Assert ($engine.Count -eq 1 -and $engine[0].args -contains '--locked') 'The Rust engine did not use the locked dependencies.'
-        Assert (($engine[0].args -contains '--release') -eq ($mode -eq 'Release')) 'The Rust engine used the wrong build profile.'
-        Assert ($engine[0].args -contains (Join-Path $fixture 'build/lan_transfer_engine')) 'The Rust engine used the wrong target directory.'
-        Assert ($engine[0].cwd -eq (Join-Path $fixture 'native/lan_transfer_engine')) 'The Rust engine used the wrong manifest directory.'
-        Assert ($engine[0].cargoHome -eq (Join-Path $fixture '.temp/cargo home')) 'The relative Cargo home was not resolved from the checkout.'
-        Assert ($engine[0].rustupHome -eq (Join-Path $fixture '.temp/rustup home')) 'The relative Rustup home was not resolved from the checkout.'
+        Assert ($engine.Count -eq 2 -and @($engine | Where-Object { $_.args -notcontains '--locked' }).Count -eq 0) 'The Rust engine did not use the locked dependencies.'
+        Assert (($engine[1].args -contains '--release') -eq ($mode -eq 'Release')) 'The Rust engine used the wrong build profile.'
+        Assert ($engine[1].args -contains (Join-Path $fixture 'build/lan_transfer_engine')) 'The Rust engine used the wrong target directory.'
+        Assert ($engine[1].cwd -eq (Join-Path $fixture 'native/lan_transfer_engine')) 'The Rust engine used the wrong manifest directory.'
+        Assert ($engine[1].cargoHome -eq (Join-Path $fixture '.temp/cargo home')) 'The relative Cargo home was not resolved from the checkout.'
+        Assert ($engine[1].rustupHome -eq (Join-Path $fixture '.temp/rustup home')) 'The relative Rustup home was not resolved from the checkout.'
         Assert (@($calls | Where-Object { $_.tool -eq 'cmake' -and $_.args -contains $mode }).Count -eq 1) 'The bridge used the wrong build configuration.'
         Assert (@($calls | Where-Object { $_.tool -eq 'inno' }).Count -eq 0) 'Executable-only builds invoked Inno Setup.'
         Assert (!(Test-Path -LiteralPath (Join-Path $fixture 'dist'))) 'Executable-only builds created release packages.'
-        foreach ($name in @('fl_steam_lua.exe', 'steam_worker.exe', 'lan_transfer_engine.exe', 'steam_bridge.dll')) {
+        foreach ($name in @('fl_steam_lua.exe', 'steam_worker.exe', 'lan_transfer_engine.exe', 'multiplayer_engine.exe', 'data/multiplayer/steam/meridian_steam.exe', 'data/multiplayer/steam/icon.png', 'data/multiplayer/steam/steam_api64.dll', 'data/multiplayer/steam/plugin.toml', 'data/multiplayer/steam/lang/zh.toml', 'data/multiplayer/steam/lan_adapter.exe', 'data/multiplayer/steam/wintun.dll', 'steam_bridge.dll')) {
             Assert (Test-Path -LiteralPath (Join-Path $fixture "build/windows/x64/runner/$mode/$name")) "Runtime file missing: $name"
         }
     }
@@ -179,8 +208,15 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
         Assert (($checks.Count -eq 0) -eq $skip) 'Release check selection was not respected.'
         if (!$skip) {
             Assert (@($calls | Where-Object { $_.tool -eq 'flutter-check' -and $_.args -contains 'True' }).Count -eq 1) 'FullTests was not forwarded.'
-            Assert (@($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'test' -and $_.args -contains '--locked' }).Count -eq 1) 'Rust tests did not use the locked dependencies.'
-            Assert (@($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'clippy' -and $_.args -contains '--locked' -and $_.args -contains '-D' -and $_.args -contains 'warnings' }).Count -eq 1) 'Rust warning checks were not run.'
+            Assert (@($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'test' -and $_.args -contains '--locked' }).Count -eq 2) 'Rust tests did not use the locked dependencies.'
+            Assert (@($calls | Where-Object { $_.tool -eq 'cargo' -and $_.args -contains 'clippy' -and $_.args -contains '--locked' -and $_.args -contains '-D' -and $_.args -contains 'warnings' }).Count -eq 2) 'Rust warning checks were not run.'
+            foreach ($check in @('test', 'clippy')) {
+                $sdkCheck = @($calls | Where-Object {
+                    $_.tool -eq 'cargo' -and $_.args -contains $check -and
+                    $_.args -contains 'third_party/meridian/Cargo.toml' -and $_.args -contains '--all-features'
+                })
+                Assert ($sdkCheck.Count -eq 1) "Missing SDK $check with optional room and forwarding features."
+            }
         }
         $artifacts = @(Get-ChildItem -LiteralPath (Join-Path $fixture 'dist') -File)
         Assert ($artifacts.Count -eq 6) 'The packager did not create six release artifacts.'
@@ -190,7 +226,8 @@ if (!(Test-Path -LiteralPath $env:FLUTTER_QJS_NEXT_LIBRARY)) { throw 'QuickJS ru
         }
         $archive = [IO.Compression.ZipFile]::OpenRead((Join-Path $fixture 'dist/FlSteamLua-1.2.3-source.zip'))
         try {
-            foreach ($name in @('scripts/build-windows.ps1', 'scripts/build-environment.ps1', 'build.env.example', 'README.en.md', 'THIRD-PARTY-NOTICES.en.md', 'native/lan_transfer_engine/Cargo.toml', 'native/lan_transfer_engine/Cargo.lock')) { Assert ($null -ne $archive.GetEntry($name)) "Source archive missing $name" }
+            foreach ($name in @('scripts/build-windows.ps1', 'scripts/build-environment.ps1', 'build.env.example', 'README.en.md', 'THIRD-PARTY-NOTICES.en.md', 'native/lan_transfer_engine/Cargo.toml', 'native/lan_transfer_engine/Cargo.lock', 'third_party/meridian/Cargo.toml', 'third_party/meridian/plugins/steam/icon.png')) { Assert ($null -ne $archive.GetEntry($name)) "Source archive missing $name" }
+            Assert (@($archive.Entries | Where-Object FullName -eq 'third_party/meridian/Cargo.toml').Count -eq 1) 'Expected one copy of the Meridian workspace.'
             Assert ($null -eq $archive.GetEntry('build.env')) 'The local environment file leaked into the source archive.'
         } finally { $archive.Dispose() }
     }

@@ -14,6 +14,8 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import '../lan_transfer/lan_transfer_page.dart';
 import '../lan_transfer/lan_transfer_service.dart';
+import '../multiplayer/multiplayer_page.dart';
+import '../multiplayer/multiplayer_service.dart';
 import '../patching/ticket_page.dart';
 import '../steam_protocol/steam_protocol_service.dart';
 import 'manifest_monitor.dart';
@@ -32,6 +34,7 @@ import 'tools_service.dart';
 import 'shortcut_icon_service.dart';
 import 'shortcut_icon_page.dart';
 import 'custom_status_sheet.dart';
+import '../library/game_versions.dart';
 import '../library/library_service.dart';
 import '../preferences/settings_controller.dart';
 import '../steam_versions/steam_version_service.dart';
@@ -53,6 +56,22 @@ class ToolsController {
        ),
        _manifestClient = NetworkHttpClient(settings: settings),
        trainers = TrainerService(paths: appPaths, settings: settings),
+       multiplayer = MultiplayerService(
+         appPaths,
+         tasks: tasks,
+         settings: settings,
+         library: library,
+         loadPoster: (appId) async {
+           final info = await contentSources.keyCache.loadPublicAppMetadata(
+             appId,
+           );
+           final art = SteamGameVersion.fromInfo(
+             info,
+             language: steamLanguageFor(settings.language),
+           );
+           return art.heroUrl.isNotEmpty ? art.heroUrl : art.headerUrl;
+         },
+       ),
        onlineFix = OnlineFixService(paths: appPaths),
        extractions = LuaExtractionService(
          paths: appPaths,
@@ -97,6 +116,7 @@ class ToolsController {
   late final ManifestCdnDownloader downloader;
   late final ManifestMonitorDownloads manifestDownloads;
   final TrainerService trainers;
+  final MultiplayerService multiplayer;
   final OnlineFixService onlineFix;
   final LuaExtractionService extractions;
   late final ManifestMonitor monitor;
@@ -105,6 +125,7 @@ class ToolsController {
 
   Future<void> shutdown() async {
     monitor.stop();
+    await multiplayer.shutdown();
     await trainers.shutdown();
   }
 
@@ -118,6 +139,7 @@ class ToolsController {
     _manifestClient.close();
     service.dispose();
     trainers.dispose();
+    multiplayer.dispose();
     onlineFix.dispose();
   }
 }
@@ -156,6 +178,7 @@ class ToolsPage extends StatelessWidget {
     this.denuvoExtractions,
     this.destinations = const [],
     this.onOpenPatches,
+    this.onOpenMultiplayer,
   });
 
   final AppPaths appPaths;
@@ -168,6 +191,7 @@ class ToolsPage extends StatelessWidget {
   final DenuvoExtractionService? denuvoExtractions;
   final List<ToolDestination> destinations;
   final VoidCallback? onOpenPatches;
+  final VoidCallback? onOpenMultiplayer;
 
   List<_ToolGroup> _groups(BuildContext context) {
     final texts = context.l10n;
@@ -278,6 +302,14 @@ class ToolsPage extends StatelessWidget {
                 service: controller.trainers,
               ),
             ),
+          ),
+          ToolDestination(
+            glyph: flapp.AppGlyphs.connections,
+            label: texts.mpTitle,
+            description: texts.mpSummary,
+            onPressed:
+                onOpenMultiplayer ??
+                () => push(MultiplayerPage(service: controller.multiplayer)),
           ),
           if (lanTransfer case final transfer?)
             ToolDestination(

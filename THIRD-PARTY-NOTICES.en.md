@@ -100,6 +100,12 @@ official release of either upstream project.
 - Licenses: BSD 3-Clause. Package license texts are included in Flutter's generated license registry and the in-app license browser.
 - Usage: GitHub-flavored Markdown rendering for application and kernel release notes.
 
+## Multiplayer
+
+Rust dependency notices for the Meridian engine and bundled plugin are in `third_party/meridian/THIRD-PARTY.txt`. The Steam plugin uses Valve's Steamworks API through steamworks-rs and includes the Steamworks SDK runtime steam_api64.dll. Steam and Steamworks are trademarks of Valve Corporation.
+
+The virtual LAN module in the multiplayer SDK uses the original AMD64 library from [Wintun 0.14.1](https://www.wintun.net/builds/wintun-0.14.1.zip). The archive SHA-256 is `07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51`. WireGuard LLC's binary license is bundled with the plugin. See [LICENSE.txt](third_party/meridian/crates/sdk/wintun/LICENSE.txt).
+
 ## LocalSend and the Rust LAN engine
 
 [LocalSend](https://github.com/localsend/localsend/tree/c9c3e3fc01fbf96a835838b067a30f51787344bc) is pinned to `c9c3e3fc01fbf96a835838b067a30f51787344bc`, Copyright 2022–2026 Tien Nam Do, under Apache-2.0. Its original license remains in `assets/licenses/LocalSend-Apache-2.0.txt`. It supplies discovery, HTTPS identity, receive confirmation, file-token and cancellation lifecycle references. See [upstream records](docs/UPSTREAMS.en.md) for the protocol revision, game extensions and implementation boundaries.

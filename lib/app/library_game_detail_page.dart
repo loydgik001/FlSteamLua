@@ -18,6 +18,7 @@ import '../features/library/game_header.dart';
 import '../features/library/game_versions.dart';
 import '../features/library/manifest_pins.dart';
 import '../features/library/online_launch_button.dart';
+import '../features/multiplayer/multiplayer_service.dart';
 import '../features/steam_protocol/steam_dlc_catalog.dart';
 import '../l10n/localization.dart';
 import 'app_services.dart';
@@ -42,6 +43,7 @@ class LibraryGameDetailPage extends StatefulWidget {
 
 class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
   final _scroll = ScrollController();
+  final _inRoom = ValueNotifier(false);
   LibraryGameTab _tab = LibraryGameTab.overview;
   String? _selectedBranch;
   GameEntry? _entry;
@@ -78,7 +80,18 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
   void _attach() {
     _entry = _libraryGame;
     _services.library.addListener(_libraryChanged);
+    _services.tools.multiplayer.addListener(_roomChanged);
+    _roomChanged();
     _refresh();
+  }
+
+  void _detach(AppServices services) {
+    services.library.removeListener(_libraryChanged);
+    services.tools.multiplayer.removeListener(_roomChanged);
+  }
+
+  void _roomChanged() {
+    _inRoom.value = _services.tools.multiplayer.phase != RoomPhase.idle;
   }
 
   @override
@@ -86,7 +99,7 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.game.appId != widget.game.appId ||
         oldWidget.services != widget.services) {
-      oldWidget.services.library.removeListener(_libraryChanged);
+      _detach(oldWidget.services);
       _tab = LibraryGameTab.overview;
       _selectedBranch = null;
       _local = null;
@@ -197,7 +210,8 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
 
   @override
   void dispose() {
-    _services.library.removeListener(_libraryChanged);
+    _detach(_services);
+    _inRoom.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -313,18 +327,22 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
                 ),
                 style: ui.ButtonStyle.from(minimumSize: const Size(154, 46)),
               );
-              if (!current.isInstalled) return play;
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 spacing: 12,
                 children: [
                   Flexible(child: play),
-                  OnlineLaunchButton(
-                    game: current,
-                    library: _services.library,
-                    showLabel: true,
-                    busy: busy,
-                  ),
+                  if (current.isInstalled)
+                    Flexible(
+                      child: OnlineLaunchButton(
+                        game: current,
+                        library: _services.library,
+                        showLabel: true,
+                        busy: busy,
+                      ),
+                    ),
+                  if (_entry case final game?)
+                    Flexible(child: _roomButton(game)),
                 ],
               );
             },
@@ -383,6 +401,24 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
       },
     );
   }
+
+  Widget _roomButton(GameEntry game) => ValueListenableBuilder(
+    valueListenable: _inRoom,
+    builder: (context, inRoom, _) => ui.OutlinedButton.icon(
+      key: ValueKey('multiplayer-${game.appId}'),
+      onPressed: () => widget.onDestination('multiplayer', game),
+      icon: ui.GlyphIcon(
+        inRoom ? flapp.AppGlyphs.link : flapp.AppGlyphs.add,
+        size: 19,
+      ),
+      label: Text(
+        inRoom ? context.l10n.mpReturnRoom : context.l10n.mpHost,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      style: ui.ButtonStyle.from(minimumSize: const Size(134, 46)),
+    ),
+  );
 
   List<Widget> _actions(GameEntry current) {
     final labels = context.l10n;

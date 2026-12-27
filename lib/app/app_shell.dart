@@ -29,6 +29,8 @@ import '../features/lan_transfer/lan_transfer_models.dart';
 import '../features/lan_transfer/lan_transfer_page.dart';
 import '../features/library/game_file_validation.dart';
 import '../features/library/library_preferences.dart';
+import '../features/multiplayer/multiplayer_page.dart';
+import '../features/multiplayer/multiplayer_service.dart';
 import '../features/patching/patching_page.dart';
 import '../features/patching/offline_patch_page.dart';
 import '../features/patching/game_patch_navigation_page.dart';
@@ -88,6 +90,8 @@ class _AppShellState extends State<AppShell> {
   late final PageController _pages;
   late final ValueNotifier<int> _activePage;
   final _libraryRequests = ValueNotifier<int>(0);
+  final _multiplayer = MultiplayerNavigation();
+  late int _multiplayerTab;
   late final _pageNavigators = List.generate(
     _navigators.length,
     (index) => Navigator(
@@ -469,6 +473,8 @@ class _AppShellState extends State<AppShell> {
       _openTrainers(game);
     } else if (destination == 'onlinefix') {
       _openOnlineFix(game);
+    } else if (destination == 'multiplayer') {
+      _openMultiplayer(game);
     } else if (destination == 'manifest_sources') {
       _openManifestSources();
     }
@@ -785,6 +791,31 @@ class _AppShellState extends State<AppShell> {
 
   void _openTools() => _select(_ShellTab.tools.index);
 
+  void _openMultiplayer([GameEntry? game]) {
+    final multiplayer = services.tools.multiplayer;
+    final hostGame = multiplayer.phase == RoomPhase.idle ? game : null;
+    final existing = _multiplayer.route;
+    if (existing != null && existing.isActive) {
+      if (multiplayer.phase != RoomPhase.idle) {
+        _select(_multiplayerTab);
+        if (existing.isCurrent) {
+          _multiplayer.revealRoom();
+          return;
+        }
+      } else if (hostGame == null ||
+          _multiplayerTab == _index ||
+          !existing.isCurrent) {
+        _select(_multiplayerTab);
+        return;
+      }
+      existing.navigator!.removeRoute(existing);
+    }
+    _multiplayerTab = _index;
+    _navigators[_index].currentState!.push(
+      _multiplayer.buildRoute(context, multiplayer, hostGame: hostGame),
+    );
+  }
+
   Future<void> _addStoreGame(
     GameEntry game, {
     String? initialLuaSourceId,
@@ -907,6 +938,7 @@ class _AppShellState extends State<AppShell> {
       tasks: services.tasks,
       games: services.library.games,
       controller: services.tools,
+      onOpenMultiplayer: _openMultiplayer,
       onOpenPatches: _openPatches,
       lanTransfer: services.lanTransfer,
       steam: services.steam,
@@ -1157,6 +1189,7 @@ class _AppShellState extends State<AppShell> {
                 AppWindowHeader(
                   services: services,
                   onOpenPage: _push,
+                  onOpenMultiplayer: _openMultiplayer,
                   onCancelTask: _cancelTask,
                 ),
                 Expanded(

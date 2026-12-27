@@ -17524,6 +17524,1452 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Deleted {count} Steam signature files. The kernel will fetch them when Steam next starts.'**
   String steamSignaturesDeleted(int count);
+
+  /// No description provided for @mpPickPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose ports'**
+  String get mpPickPorts;
+
+  /// No description provided for @mpPickSinglePort.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a port'**
+  String get mpPickSinglePort;
+
+  /// No description provided for @mpPickerManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Add manually'**
+  String get mpPickerManual;
+
+  /// No description provided for @mpPickerProtocol.
+  ///
+  /// In en, this message translates to:
+  /// **'Protocol'**
+  String get mpPickerProtocol;
+
+  /// No description provided for @mpPickerAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Local or LAN address'**
+  String get mpPickerAddress;
+
+  /// No description provided for @mpPickerAddressInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a local or LAN IPv4 address or a hostname that resolves to one.'**
+  String get mpPickerAddressInvalid;
+
+  /// No description provided for @mpPickerMap.
+  ///
+  /// In en, this message translates to:
+  /// **'Map to a different port'**
+  String get mpPickerMap;
+
+  /// No description provided for @mpPickerExposed.
+  ///
+  /// In en, this message translates to:
+  /// **'Mapped port'**
+  String get mpPickerExposed;
+
+  /// No description provided for @mpPickerConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'This protocol already uses that mapped port. Remove the conflicting entry or choose another port.'**
+  String get mpPickerConflict;
+
+  /// No description provided for @mpPickerLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You can add up to 128 ports and track up to 32 applications.'**
+  String get mpPickerLimit;
+
+  /// No description provided for @mpPickerInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved port settings are invalid. Choose ports again.'**
+  String get mpPickerInvalid;
+
+  /// No description provided for @mpPickerProcesses.
+  ///
+  /// In en, this message translates to:
+  /// **'Local processes'**
+  String get mpPickerProcesses;
+
+  /// No description provided for @mpPickerSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search by process name or port'**
+  String get mpPickerSearch;
+
+  /// No description provided for @mpPickerHideTemporary.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide ephemeral ports'**
+  String get mpPickerHideTemporary;
+
+  /// No description provided for @mpPickerBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Show background services ({count})'**
+  String mpPickerBackground(int count);
+
+  /// No description provided for @mpPickerAddAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Add all visible ports for this process'**
+  String get mpPickerAddAll;
+
+  /// No description provided for @mpPickerTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get mpPickerTrack;
+
+  /// No description provided for @mpPickerTrackHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking uses the full executable path to share ports as they open and stop sharing them as they close. Filters only affect this list.'**
+  String get mpPickerTrackHelp;
+
+  /// No description provided for @mpPickerExclude.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude from tracking'**
+  String get mpPickerExclude;
+
+  /// No description provided for @mpPickerExcludeInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate ports or ranges with commas, for example 80,443,9000-9010.'**
+  String get mpPickerExcludeInvalid;
+
+  /// No description provided for @mpPickerNoPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching listening ports'**
+  String get mpPickerNoPorts;
+
+  /// No description provided for @mpPickerScanFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read local listening ports. Refresh to try again.'**
+  String get mpPickerScanFailed;
+
+  /// No description provided for @mpTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer'**
+  String get mpTitle;
+
+  /// No description provided for @mpSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Host or join a room using shared game ports or a virtual LAN.'**
+  String get mpSummary;
+
+  /// No description provided for @mpMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection method'**
+  String get mpMethod;
+
+  /// No description provided for @mpHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host a room'**
+  String get mpHost;
+
+  /// No description provided for @mpJoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join a room'**
+  String get mpJoin;
+
+  /// No description provided for @mpLeave.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave room'**
+  String get mpLeave;
+
+  /// No description provided for @mpEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'Close room'**
+  String get mpEnd;
+
+  /// No description provided for @mpOpening.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting…'**
+  String get mpOpening;
+
+  /// No description provided for @mpHosting.
+  ///
+  /// In en, this message translates to:
+  /// **'Hosting'**
+  String get mpHosting;
+
+  /// No description provided for @mpJoined.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected'**
+  String get mpJoined;
+
+  /// No description provided for @mpStopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping…'**
+  String get mpStopping;
+
+  /// No description provided for @mpAddress.
+  ///
+  /// In en, this message translates to:
+  /// **'Game address'**
+  String get mpAddress;
+
+  /// No description provided for @mpLanLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Your virtual IP'**
+  String get mpLanLocal;
+
+  /// No description provided for @mpLanDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN devices'**
+  String get mpLanDevices;
+
+  /// No description provided for @mpCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite code'**
+  String get mpCode;
+
+  /// No description provided for @mpCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get mpCopy;
+
+  /// No description provided for @mpCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied'**
+  String get mpCopied;
+
+  /// No description provided for @mpPeers.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected players: {count}'**
+  String mpPeers(int count);
+
+  /// No description provided for @mpSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection settings'**
+  String get mpSettings;
+
+  /// No description provided for @mpPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Game ports'**
+  String get mpPorts;
+
+  /// No description provided for @mpPortCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{ports} manual ports, {apps} tracked apps'**
+  String mpPortCount(int ports, int apps);
+
+  /// No description provided for @mpShared.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared ports'**
+  String get mpShared;
+
+  /// No description provided for @mpWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the game to open ports'**
+  String get mpWaiting;
+
+  /// No description provided for @mpNoSharedPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'No ports shared yet'**
+  String get mpNoSharedPorts;
+
+  /// No description provided for @mpWaitingForHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for the host to share ports'**
+  String get mpWaitingForHost;
+
+  /// No description provided for @mpLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Local ports'**
+  String get mpLocal;
+
+  /// No description provided for @mpPluginFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open multiplayer plugin folder'**
+  String get mpPluginFolder;
+
+  /// No description provided for @mpMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'No multiplayer plugins found'**
+  String get mpMissing;
+
+  /// No description provided for @mpInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the manifests, executables and duplicate IDs for these plugins.'**
+  String get mpInvalid;
+
+  /// No description provided for @mpConfigError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the required fields and settings.'**
+  String get mpConfigError;
+
+  /// No description provided for @mpRuntimeError.
+  ///
+  /// In en, this message translates to:
+  /// **'The multiplayer engine could not start. Check the installation.'**
+  String get mpRuntimeError;
+
+  /// No description provided for @mpProtocolError.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin returned invalid data.'**
+  String get mpProtocolError;
+
+  /// No description provided for @mpLaunchError.
+  ///
+  /// In en, this message translates to:
+  /// **'The multiplayer plugin failed to start or exited unexpectedly.'**
+  String get mpLaunchError;
+
+  /// No description provided for @mpDisconnected.
+  ///
+  /// In en, this message translates to:
+  /// **'The room connection was lost.'**
+  String get mpDisconnected;
+
+  /// No description provided for @mpTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection timed out. Try again.'**
+  String get mpTimeout;
+
+  /// No description provided for @mpBindError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not bind the local game port. Check if it is in use.'**
+  String get mpBindError;
+
+  /// No description provided for @mpInviteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid invite code for this connection method.'**
+  String get mpInviteError;
+
+  /// No description provided for @mpPortError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check your port rules. Valid ports range from 1 to 65535.'**
+  String get mpPortError;
+
+  /// No description provided for @mpClearHistoryMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove all session history? Saved room presets will still be available.'**
+  String get mpClearHistoryMessage;
+
+  /// No description provided for @mpError.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer operation failed ({code})'**
+  String mpError(String code);
+
+  /// No description provided for @mpFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'Invite friends'**
+  String get mpFriends;
+
+  /// No description provided for @mpNoFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'No friends yet'**
+  String get mpNoFriends;
+
+  /// No description provided for @mpNoOnlineFriends.
+  ///
+  /// In en, this message translates to:
+  /// **'No friends online'**
+  String get mpNoOnlineFriends;
+
+  /// No description provided for @mpFriendOnline.
+  ///
+  /// In en, this message translates to:
+  /// **'Online'**
+  String get mpFriendOnline;
+
+  /// No description provided for @mpFriendOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Offline'**
+  String get mpFriendOffline;
+
+  /// No description provided for @mpHideOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide offline friends'**
+  String get mpHideOffline;
+
+  /// No description provided for @mpShowOffline.
+  ///
+  /// In en, this message translates to:
+  /// **'Show offline friends'**
+  String get mpShowOffline;
+
+  /// No description provided for @mpSendInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Send invite code'**
+  String get mpSendInvite;
+
+  /// No description provided for @mpSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Sent'**
+  String get mpSent;
+
+  /// No description provided for @mpSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not send the invitation. Try again.'**
+  String get mpSendFailed;
+
+  /// No description provided for @mpAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer account'**
+  String get mpAccount;
+
+  /// No description provided for @mpCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check sign-in status'**
+  String get mpCheck;
+
+  /// No description provided for @mpSignedOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed out'**
+  String get mpSignedOut;
+
+  /// No description provided for @mpLoginWait.
+  ///
+  /// In en, this message translates to:
+  /// **'Complete authorization in your browser'**
+  String get mpLoginWait;
+
+  /// No description provided for @mpLoginOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open authorization page'**
+  String get mpLoginOpen;
+
+  /// No description provided for @mpLoginError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the authorization page.'**
+  String get mpLoginError;
+
+  /// No description provided for @mpSaved.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer settings saved'**
+  String get mpSaved;
+
+  /// No description provided for @mpSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save multiplayer settings.'**
+  String get mpSaveError;
+
+  /// No description provided for @mpRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh plugins'**
+  String get mpRefresh;
+
+  /// No description provided for @mpTrackExecutable.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a game executable to track'**
+  String get mpTrackExecutable;
+
+  /// No description provided for @mpPluginHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Put the plugin folder in the multiplayer plugin directory, then refresh. Run only trusted plugins.'**
+  String get mpPluginHint;
+
+  /// No description provided for @mpTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracked apps'**
+  String get mpTracking;
+
+  /// No description provided for @mpRefreshAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh account'**
+  String get mpRefreshAccount;
+
+  /// No description provided for @mpPickerSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected ({count})'**
+  String mpPickerSelected(int count);
+
+  /// No description provided for @mpPickerProcessInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'PID {pid} · {memory}'**
+  String mpPickerProcessInfo(int pid, String memory);
+
+  /// No description provided for @mpPickerMappedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Mapped to port {port}'**
+  String mpPickerMappedTo(int port);
+
+  /// No description provided for @mpPickerTracking.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking · {name}'**
+  String mpPickerTracking(String name);
+
+  /// No description provided for @mpShowCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Show invite code'**
+  String get mpShowCode;
+
+  /// No description provided for @mpHideCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide invite code'**
+  String get mpHideCode;
+
+  /// No description provided for @mpPluginManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Manage multiplayer plugins'**
+  String get mpPluginManager;
+
+  /// No description provided for @mpBuiltinPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in plugins'**
+  String get mpBuiltinPlugins;
+
+  /// No description provided for @mpExternalPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'External plugins'**
+  String get mpExternalPlugins;
+
+  /// No description provided for @mpNoExternalPlugins.
+  ///
+  /// In en, this message translates to:
+  /// **'No external plugins installed'**
+  String get mpNoExternalPlugins;
+
+  /// No description provided for @mpInstallPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Install plugin'**
+  String get mpInstallPlugin;
+
+  /// No description provided for @mpDropPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a plugin ZIP or folder here to install it.'**
+  String get mpDropPlugin;
+
+  /// No description provided for @mpPluginId.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin ID'**
+  String get mpPluginId;
+
+  /// No description provided for @mpPluginEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry point'**
+  String get mpPluginEntry;
+
+  /// No description provided for @mpReleaseTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Release tag'**
+  String get mpReleaseTag;
+
+  /// No description provided for @mpInstallGithub.
+  ///
+  /// In en, this message translates to:
+  /// **'Install from GitHub'**
+  String get mpInstallGithub;
+
+  /// No description provided for @mpInstallGithubHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a repository URL to download the Windows x64 plugin package from the latest stable release.'**
+  String get mpInstallGithubHint;
+
+  /// No description provided for @mpInstallZip.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a ZIP archive'**
+  String get mpInstallZip;
+
+  /// No description provided for @mpInstallDirectory.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a plugin folder'**
+  String get mpInstallDirectory;
+
+  /// No description provided for @mpInstallDirectoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Select the folder containing plugin.toml.'**
+  String get mpInstallDirectoryHint;
+
+  /// No description provided for @mpInstallTrust.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugins can run programs on your computer. Check the source and install only plugins you trust.'**
+  String get mpInstallTrust;
+
+  /// No description provided for @mpUpdatePlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Update plugin'**
+  String get mpUpdatePlugin;
+
+  /// No description provided for @mpUpdateWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This will replace all files in the plugin folder.'**
+  String get mpUpdateWarning;
+
+  /// No description provided for @mpUninstallPlugin.
+  ///
+  /// In en, this message translates to:
+  /// **'Uninstall plugin'**
+  String get mpUninstallPlugin;
+
+  /// No description provided for @mpUninstallWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin folder below and all its files will be deleted.'**
+  String get mpUninstallWarning;
+
+  /// No description provided for @mpInstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer plugin installed'**
+  String get mpInstalled;
+
+  /// No description provided for @mpUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer plugin updated'**
+  String get mpUpdated;
+
+  /// No description provided for @mpUninstalled.
+  ///
+  /// In en, this message translates to:
+  /// **'Multiplayer plugin uninstalled'**
+  String get mpUninstalled;
+
+  /// No description provided for @mpPluginCurrent.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin is up to date'**
+  String get mpPluginCurrent;
+
+  /// No description provided for @mpInvalidRepo.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid GitHub repository URL.'**
+  String get mpInvalidRepo;
+
+  /// No description provided for @mpReleaseMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The latest stable release has no unique Windows x64 ZIP package. Download the package manually and install it locally.'**
+  String get mpReleaseMissing;
+
+  /// No description provided for @mpDownloadFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not fetch the release or download the plugin. Check the repository URL and your connection.'**
+  String get mpDownloadFailed;
+
+  /// No description provided for @mpGithubRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub’s request limit has been reached. Try again later or download the Windows x64 ZIP from Releases and drop it onto the plugin manager.'**
+  String get mpGithubRateLimited;
+
+  /// No description provided for @mpPackageInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid package. Check plugin.toml, the language files, and the plugin entry point.'**
+  String get mpPackageInvalid;
+
+  /// No description provided for @mpPluginConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The plugin ID or folder conflicts with an existing installation. Check the source and installation folder.'**
+  String get mpPluginConflict;
+
+  /// No description provided for @mpPluginLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish the current multiplayer task to manage plugins.'**
+  String get mpPluginLocked;
+
+  /// No description provided for @mpEmptyRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Start now and share ports from the lobby.'**
+  String get mpEmptyRoom;
+
+  /// No description provided for @mpBrowse.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse rooms'**
+  String get mpBrowse;
+
+  /// No description provided for @mpRecent.
+  ///
+  /// In en, this message translates to:
+  /// **'Recent sessions'**
+  String get mpRecent;
+
+  /// No description provided for @mpAllHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Session history'**
+  String get mpAllHistory;
+
+  /// No description provided for @mpNoHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'No recent sessions'**
+  String get mpNoHistory;
+
+  /// No description provided for @mpNoHistoryHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Rooms appear here after you host or join.'**
+  String get mpNoHistoryHint;
+
+  /// No description provided for @mpRejoin.
+  ///
+  /// In en, this message translates to:
+  /// **'Join again'**
+  String get mpRejoin;
+
+  /// No description provided for @mpRehost.
+  ///
+  /// In en, this message translates to:
+  /// **'Host again'**
+  String get mpRehost;
+
+  /// No description provided for @mpRemember.
+  ///
+  /// In en, this message translates to:
+  /// **'Save session history'**
+  String get mpRemember;
+
+  /// No description provided for @mpPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get mpPreferences;
+
+  /// No description provided for @mpConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection settings'**
+  String get mpConnection;
+
+  /// No description provided for @mpLobbySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Room settings'**
+  String get mpLobbySettings;
+
+  /// No description provided for @mpMembers.
+  ///
+  /// In en, this message translates to:
+  /// **'Members'**
+  String get mpMembers;
+
+  /// No description provided for @mpOwner.
+  ///
+  /// In en, this message translates to:
+  /// **'Host'**
+  String get mpOwner;
+
+  /// No description provided for @mpMemberDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Member details'**
+  String get mpMemberDetails;
+
+  /// No description provided for @mpGuest.
+  ///
+  /// In en, this message translates to:
+  /// **'Guest'**
+  String get mpGuest;
+
+  /// No description provided for @mpSelf.
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get mpSelf;
+
+  /// No description provided for @mpMemberGone.
+  ///
+  /// In en, this message translates to:
+  /// **'This player has left the room.'**
+  String get mpMemberGone;
+
+  /// No description provided for @mpMemberId.
+  ///
+  /// In en, this message translates to:
+  /// **'Member ID'**
+  String get mpMemberId;
+
+  /// No description provided for @mpOpenProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Open profile'**
+  String get mpOpenProfile;
+
+  /// No description provided for @mpPluginVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin version'**
+  String get mpPluginVersion;
+
+  /// No description provided for @mpKick.
+  ///
+  /// In en, this message translates to:
+  /// **'Kick'**
+  String get mpKick;
+
+  /// No description provided for @mpBan.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban'**
+  String get mpBan;
+
+  /// No description provided for @mpUnban.
+  ///
+  /// In en, this message translates to:
+  /// **'Unban'**
+  String get mpUnban;
+
+  /// No description provided for @mpBanList.
+  ///
+  /// In en, this message translates to:
+  /// **'Banned players'**
+  String get mpBanList;
+
+  /// No description provided for @mpBanListEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No one is banned from this room'**
+  String get mpBanListEmpty;
+
+  /// No description provided for @mpConfirmKick.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove {name} from this room? They can rejoin.'**
+  String mpConfirmKick(String name);
+
+  /// No description provided for @mpConfirmBan.
+  ///
+  /// In en, this message translates to:
+  /// **'Ban {name} from this room? They will be removed and cannot rejoin with this identity until you lift the ban or close the room.'**
+  String mpConfirmBan(String name);
+
+  /// No description provided for @mpKicked.
+  ///
+  /// In en, this message translates to:
+  /// **'The host removed you from the room.'**
+  String get mpKicked;
+
+  /// No description provided for @mpBanned.
+  ///
+  /// In en, this message translates to:
+  /// **'The host has banned you from this room.'**
+  String get mpBanned;
+
+  /// No description provided for @mpLinkPing.
+  ///
+  /// In en, this message translates to:
+  /// **'Round-trip latency'**
+  String get mpLinkPing;
+
+  /// No description provided for @mpLinkLocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Incoming quality'**
+  String get mpLinkLocal;
+
+  /// No description provided for @mpLinkRemote.
+  ///
+  /// In en, this message translates to:
+  /// **'Outgoing quality'**
+  String get mpLinkRemote;
+
+  /// No description provided for @mpLinkMs.
+  ///
+  /// In en, this message translates to:
+  /// **'{ms} ms'**
+  String mpLinkMs(int ms);
+
+  /// No description provided for @mpLinkQuality.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String mpLinkQuality(int value);
+
+  /// No description provided for @mpChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Room chat'**
+  String get mpChat;
+
+  /// No description provided for @mpMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message'**
+  String get mpMessage;
+
+  /// No description provided for @mpSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get mpSend;
+
+  /// No description provided for @mpChatStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Say hello to the room'**
+  String get mpChatStart;
+
+  /// No description provided for @mpLongMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'The message is too long. Shorten it and try again.'**
+  String get mpLongMessage;
+
+  /// No description provided for @mpEmptyLobby.
+  ///
+  /// In en, this message translates to:
+  /// **'No rooms available'**
+  String get mpEmptyLobby;
+
+  /// No description provided for @mpFriendsRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'Friends'**
+  String get mpFriendsRooms;
+
+  /// No description provided for @mpPublicRooms.
+  ///
+  /// In en, this message translates to:
+  /// **'All rooms'**
+  String get mpPublicRooms;
+
+  /// No description provided for @mpRoomSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search rooms or hosts'**
+  String get mpRoomSearch;
+
+  /// No description provided for @mpLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Password required'**
+  String get mpLocked;
+
+  /// No description provided for @mpFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Full'**
+  String get mpFull;
+
+  /// No description provided for @mpPickGame.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose game'**
+  String get mpPickGame;
+
+  /// No description provided for @mpNoGame.
+  ///
+  /// In en, this message translates to:
+  /// **'No game selected'**
+  String get mpNoGame;
+
+  /// No description provided for @mpRoomUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin is disabled or missing.'**
+  String get mpRoomUnavailable;
+
+  /// No description provided for @mpJoinHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter invite code'**
+  String get mpJoinHint;
+
+  /// No description provided for @mpEditPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure ports'**
+  String get mpEditPorts;
+
+  /// No description provided for @mpHistoryDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'History is off'**
+  String get mpHistoryDisabled;
+
+  /// No description provided for @mpClearHistory.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear session history'**
+  String get mpClearHistory;
+
+  /// No description provided for @mpPreset.
+  ///
+  /// In en, this message translates to:
+  /// **'Room presets'**
+  String get mpPreset;
+
+  /// No description provided for @mpPresetName.
+  ///
+  /// In en, this message translates to:
+  /// **'Preset name'**
+  String get mpPresetName;
+
+  /// No description provided for @mpNoneEnabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Enable a plugin to get started'**
+  String get mpNoneEnabled;
+
+  /// No description provided for @mpInviteNeeded.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter an invite code for this session.'**
+  String get mpInviteNeeded;
+
+  /// No description provided for @mpStatusBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show multiplayer status in the title bar'**
+  String get mpStatusBar;
+
+  /// No description provided for @mpReturnRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to room'**
+  String get mpReturnRoom;
+
+  /// No description provided for @mpCoreSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Core settings'**
+  String get mpCoreSettings;
+
+  /// No description provided for @mpVirtualLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual LAN'**
+  String get mpVirtualLan;
+
+  /// No description provided for @mpAdapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Virtual adapter'**
+  String get mpAdapter;
+
+  /// No description provided for @mpAdapterHint.
+  ///
+  /// In en, this message translates to:
+  /// **'MTU, subnet, game discovery and firewall'**
+  String get mpAdapterHint;
+
+  /// No description provided for @mpAdapterShared.
+  ///
+  /// In en, this message translates to:
+  /// **'These settings apply to all plugins that use this adapter, starting with the next session.'**
+  String get mpAdapterShared;
+
+  /// No description provided for @mpAdapterMtu.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin recommends an MTU of {mtu} bytes.'**
+  String mpAdapterMtu(int mtu);
+
+  /// No description provided for @mpAdapterPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Separate ports or ranges from 1 to 65535 with commas. The tcp: and udp: prefixes are optional.'**
+  String get mpAdapterPorts;
+
+  /// No description provided for @mpNoRelays.
+  ///
+  /// In en, this message translates to:
+  /// **'No relay locations available'**
+  String get mpNoRelays;
+
+  /// No description provided for @mpPluginSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Plugin settings'**
+  String get mpPluginSettings;
+
+  /// No description provided for @mpJoinCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Join by code'**
+  String get mpJoinCode;
+
+  /// No description provided for @mpRoomSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Room settings'**
+  String get mpRoomSettings;
+
+  /// No description provided for @mpRememberRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember room settings'**
+  String get mpRememberRoom;
+
+  /// No description provided for @mpRememberPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Remember ports'**
+  String get mpRememberPorts;
+
+  /// No description provided for @mpRememberAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All'**
+  String get mpRememberAll;
+
+  /// No description provided for @mpRememberManual.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual'**
+  String get mpRememberManual;
+
+  /// No description provided for @mpRememberTracked.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracked'**
+  String get mpRememberTracked;
+
+  /// No description provided for @mpRememberNone.
+  ///
+  /// In en, this message translates to:
+  /// **'Start empty'**
+  String get mpRememberNone;
+
+  /// No description provided for @mpLibraryTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-track the selected game'**
+  String get mpLibraryTrack;
+
+  /// No description provided for @mpTrackMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'Game executable not found yet. Select it manually in the port picker.'**
+  String get mpTrackMissing;
+
+  /// No description provided for @mpCheckingRelease.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the plugin release'**
+  String get mpCheckingRelease;
+
+  /// No description provided for @mpCheckingPackage.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the plugin package'**
+  String get mpCheckingPackage;
+
+  /// No description provided for @mpConfirmInstall.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for installation confirmation'**
+  String get mpConfirmInstall;
+
+  /// No description provided for @mpSessionEnded.
+  ///
+  /// In en, this message translates to:
+  /// **'Session ended'**
+  String get mpSessionEnded;
+
+  /// No description provided for @mpPortChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing {count} ports'**
+  String mpPortChanges(int count);
+
+  /// No description provided for @mpTrackSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking interval (s)'**
+  String get mpTrackSeconds;
+
+  /// No description provided for @mpExcludeTCP.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude TCP ports'**
+  String get mpExcludeTCP;
+
+  /// No description provided for @mpExcludeUDP.
+  ///
+  /// In en, this message translates to:
+  /// **'Exclude UDP ports'**
+  String get mpExcludeUDP;
+
+  /// No description provided for @mpTrackNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Global exclusions apply to tracked programs. Manual ports are still shared.'**
+  String get mpTrackNote;
+
+  /// No description provided for @mpTrackSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Port tracking'**
+  String get mpTrackSettings;
+
+  /// No description provided for @mpAvatars.
+  ///
+  /// In en, this message translates to:
+  /// **'Show player avatars from plugins'**
+  String get mpAvatars;
+
+  /// No description provided for @mpInterface.
+  ///
+  /// In en, this message translates to:
+  /// **'Interface and history'**
+  String get mpInterface;
+
+  /// No description provided for @mpAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Room appearance'**
+  String get mpAppearance;
+
+  /// No description provided for @mpRoomBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Room background'**
+  String get mpRoomBackground;
+
+  /// No description provided for @mpGameArt.
+  ///
+  /// In en, this message translates to:
+  /// **'Game artwork'**
+  String get mpGameArt;
+
+  /// No description provided for @mpGameArtHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Use the selected game’s artwork or Orbit when unavailable.'**
+  String get mpGameArtHint;
+
+  /// No description provided for @mpOrbit.
+  ///
+  /// In en, this message translates to:
+  /// **'Orbit'**
+  String get mpOrbit;
+
+  /// No description provided for @mpSunset.
+  ///
+  /// In en, this message translates to:
+  /// **'Sunset'**
+  String get mpSunset;
+
+  /// No description provided for @mpPeaks.
+  ///
+  /// In en, this message translates to:
+  /// **'Peaks'**
+  String get mpPeaks;
+
+  /// No description provided for @mpNameplate.
+  ///
+  /// In en, this message translates to:
+  /// **'My nameplate'**
+  String get mpNameplate;
+
+  /// No description provided for @mpFrame.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar frame'**
+  String get mpFrame;
+
+  /// No description provided for @mpRing.
+  ///
+  /// In en, this message translates to:
+  /// **'Halo'**
+  String get mpRing;
+
+  /// No description provided for @mpStarlight.
+  ///
+  /// In en, this message translates to:
+  /// **'Starlight'**
+  String get mpStarlight;
+
+  /// No description provided for @mpNameColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Name and frame color'**
+  String get mpNameColor;
+
+  /// No description provided for @mpLocalAppearance.
+  ///
+  /// In en, this message translates to:
+  /// **'Only visible on this device.'**
+  String get mpLocalAppearance;
+
+  /// No description provided for @mpNextRoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking and memory settings apply to the next room.'**
+  String get mpNextRoom;
+
+  /// No description provided for @mpHideLocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide password-protected rooms'**
+  String get mpHideLocked;
+
+  /// No description provided for @mpHideFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide full rooms'**
+  String get mpHideFull;
+
+  /// No description provided for @mpNoMatches.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching rooms'**
+  String get mpNoMatches;
+
+  /// No description provided for @mpNoPing.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmeasured'**
+  String get mpNoPing;
+
+  /// No description provided for @mpMeasure.
+  ///
+  /// In en, this message translates to:
+  /// **'Measure relay latency'**
+  String get mpMeasure;
+
+  /// No description provided for @mpWaitingApproval.
+  ///
+  /// In en, this message translates to:
+  /// **'Awaiting approval'**
+  String get mpWaitingApproval;
+
+  /// No description provided for @mpApprove.
+  ///
+  /// In en, this message translates to:
+  /// **'Approve'**
+  String get mpApprove;
+
+  /// No description provided for @mpRemap.
+  ///
+  /// In en, this message translates to:
+  /// **'Change local port'**
+  String get mpRemap;
+
+  /// No description provided for @mpRevoke.
+  ///
+  /// In en, this message translates to:
+  /// **'Revoke'**
+  String get mpRevoke;
+
+  /// No description provided for @mpLocalPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Local port'**
+  String get mpLocalPort;
+
+  /// No description provided for @mpRangeError.
+  ///
+  /// In en, this message translates to:
+  /// **'Check the numeric range.'**
+  String get mpRangeError;
+
+  /// No description provided for @mpRoomPluginInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection settings apply to the next session.'**
+  String get mpRoomPluginInfo;
+
+  /// No description provided for @mpRoomPassword.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter room password'**
+  String get mpRoomPassword;
+
+  /// No description provided for @mpAnonymous.
+  ///
+  /// In en, this message translates to:
+  /// **'Anonymous mode'**
+  String get mpAnonymous;
+
+  /// No description provided for @mpMemberDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize member list'**
+  String get mpMemberDivider;
+
+  /// No description provided for @mpPortsDivider.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize port panel'**
+  String get mpPortsDivider;
 }
 
 class _AppLocalizationsDelegate

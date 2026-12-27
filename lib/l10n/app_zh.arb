@@ -4477,5 +4477,350 @@
   "steamSignaturesDeleted": "已删除 {count} 个 Steam 签名文件，下次启动 Steam 时由内核重新获取。",
   "@steamSignaturesDeleted": {
     "placeholders": { "count": { "type": "int" } }
-  }
+  },
+  "mpPickPorts": "选择端口",
+  "mpPickSinglePort": "选择端口",
+  "mpPickerManual": "手动添加",
+  "mpPickerProtocol": "协议",
+  "mpPickerAddress": "本机或局域网地址",
+  "mpPickerAddressInvalid": "请输入本机地址、局域网 IPv4 或可解析到局域网的主机名。",
+  "mpPickerMap": "映射到其他端口",
+  "mpPickerExposed": "映射端口",
+  "mpPickerConflict": "同一协议的映射端口重复，请移除冲突项或更换映射端口。",
+  "mpPickerLimit": "最多可添加 128 个端口并跟踪 32 个程序。",
+  "mpPickerInvalid": "已保存的端口设置无效，请重新选择。",
+  "mpPickerProcesses": "本机进程",
+  "mpPickerSearch": "搜索进程名或端口",
+  "mpPickerHideTemporary": "隐藏临时端口",
+  "mpPickerBackground": "显示后台服务（{count}）",
+  "@mpPickerBackground": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPickerAddAll": "添加该进程的所有可见端口",
+  "mpPickerTrack": "跟踪",
+  "mpPickerTrackHelp": "跟踪会按程序完整路径自动共享新开的端口，并在端口关闭时停止共享。列表筛选仅影响显示。",
+  "mpPickerExclude": "跟踪时排除的端口",
+  "mpPickerExcludeInvalid": "请用英文逗号分隔端口或范围，例如 80,443,9000-9010。",
+  "mpPickerNoPorts": "未找到符合条件的监听端口",
+  "mpPickerScanFailed": "读取本机监听端口失败，请刷新重试。",
+  "mpTitle": "游戏联机",
+  "mpSummary": "创建或加入房间，和好友共享游戏端口或虚拟局域网。",
+  "mpMethod": "联机方式",
+  "mpHost": "创建房间",
+  "mpJoin": "加入房间",
+  "mpLeave": "退出房间",
+  "mpEnd": "关闭房间",
+  "mpOpening": "正在连接…",
+  "mpHosting": "房间已创建",
+  "mpJoined": "已加入房间",
+  "mpStopping": "正在停止…",
+  "mpAddress": "游戏地址",
+  "mpLanLocal": "本机虚拟地址",
+  "mpLanDevices": "局域网设备",
+  "mpCode": "邀请码",
+  "mpCopy": "复制",
+  "mpCopied": "已复制",
+  "mpPeers": "已连接玩家：{count}",
+  "@mpPeers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpSettings": "联机设置",
+  "mpPorts": "游戏端口",
+  "mpPortCount": "手动添加 {ports} 个端口，跟踪 {apps} 个程序",
+  "@mpPortCount": {
+    "placeholders": {
+      "ports": {
+        "type": "int"
+      },
+      "apps": {
+        "type": "int"
+      }
+    }
+  },
+  "mpShared": "共享中的端口",
+  "mpWaiting": "等待游戏打开端口",
+  "mpNoSharedPorts": "尚未共享端口",
+  "mpWaitingForHost": "等待房主共享端口",
+  "mpLocal": "本机端口",
+  "mpPluginFolder": "打开联机插件目录",
+  "mpMissing": "未找到联机插件",
+  "mpInvalid": "无法加载这些插件，请检查清单、可执行文件和重复的插件 ID。",
+  "mpConfigError": "请检查必填项和配置值。",
+  "mpRuntimeError": "联机核心无法启动，请检查安装文件。",
+  "mpProtocolError": "插件返回了无效数据。",
+  "mpLaunchError": "联机插件无法启动或意外退出。",
+  "mpDisconnected": "与房间的连接已断开。",
+  "mpTimeout": "连接超时，请重试。",
+  "mpBindError": "无法绑定本机游戏端口，请检查端口占用。",
+  "mpInviteError": "邀请码无效或与当前联机方式不匹配。",
+  "mpPortError": "请检查端口规则，端口范围为 1–65535。",
+  "mpClearHistoryMessage": "将移除所有联机记录，已保存的房间预设仍可使用。",
+  "mpError": "联机操作失败（{code}）",
+  "@mpError": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "mpFriends": "邀请好友",
+  "mpNoFriends": "暂无好友",
+  "mpNoOnlineFriends": "暂无在线好友",
+  "mpFriendOnline": "在线",
+  "mpFriendOffline": "离线",
+  "mpHideOffline": "隐藏离线好友",
+  "mpShowOffline": "显示离线好友",
+  "mpSendInvite": "发送邀请码",
+  "mpSent": "已发送",
+  "mpSendFailed": "发送失败，请重试。",
+  "mpAccount": "联机账号",
+  "mpCheck": "检查登录状态",
+  "mpSignedOut": "尚未登录",
+  "mpLoginWait": "请在浏览器中完成授权",
+  "mpLoginOpen": "打开授权页面",
+  "mpLoginError": "无法打开授权页面。",
+  "mpSaved": "联机配置已保存",
+  "mpSaveError": "无法保存联机配置。",
+  "mpRefresh": "刷新插件",
+  "mpTrackExecutable": "选择要跟踪的游戏程序",
+  "mpPluginHint": "将插件文件夹放入联机插件目录后刷新列表。仅运行信任的插件。",
+  "mpTracking": "跟踪的程序",
+  "mpRefreshAccount": "刷新账号",
+  "mpPickerSelected": "已选择（{count}）",
+  "@mpPickerSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPickerProcessInfo": "PID {pid} · {memory}",
+  "@mpPickerProcessInfo": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      },
+      "memory": {
+        "type": "String"
+      }
+    }
+  },
+  "mpPickerMappedTo": "映射到端口 {port}",
+  "@mpPickerMappedTo": {
+    "placeholders": {
+      "port": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPickerTracking": "跟踪 · {name}",
+  "@mpPickerTracking": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mpShowCode": "显示邀请码",
+  "mpHideCode": "隐藏邀请码",
+  "mpPluginManager": "联机插件管理",
+  "mpBuiltinPlugins": "内置插件",
+  "mpExternalPlugins": "外置插件",
+  "mpNoExternalPlugins": "尚未安装外置插件",
+  "mpInstallPlugin": "安装插件",
+  "mpDropPlugin": "将插件 ZIP 包或插件文件夹拖到这里安装",
+  "mpPluginId": "插件 ID",
+  "mpPluginEntry": "入口",
+  "mpReleaseTag": "发布标签",
+  "mpInstallGithub": "从 GitHub 安装",
+  "mpInstallGithubHint": "输入仓库链接，从最新正式版下载 Windows x64 插件包。",
+  "mpInstallZip": "选择 ZIP 压缩包",
+  "mpInstallDirectory": "选择插件文件夹",
+  "mpInstallDirectoryHint": "选择包含 plugin.toml 的文件夹。",
+  "mpInstallTrust": "插件可以在本机运行程序。请核对来源，仅安装信任的插件。",
+  "mpUpdatePlugin": "更新插件",
+  "mpUpdateWarning": "这将替换该插件目录中的所有文件。",
+  "mpUninstallPlugin": "卸载插件",
+  "mpUninstallWarning": "将删除下方插件目录及其中的所有文件。",
+  "mpInstalled": "联机插件已安装",
+  "mpUpdated": "联机插件已更新",
+  "mpUninstalled": "联机插件已卸载",
+  "mpPluginCurrent": "插件已是最新版本",
+  "mpInvalidRepo": "请输入有效的 GitHub 仓库链接。",
+  "mpReleaseMissing": "最新正式版中未找到唯一匹配的 Windows x64 ZIP 插件包。请手动下载后从本地安装。",
+  "mpDownloadFailed": "无法获取插件版本或下载插件包，请检查仓库链接和网络连接。",
+  "mpGithubRateLimited": "GitHub 请求次数已达上限。请稍后重试，或从仓库的 Releases 下载 Windows x64 ZIP 包，拖到插件管理页安装。",
+  "mpPackageInvalid": "插件包无效，请检查 plugin.toml、语言文件和插件入口。",
+  "mpPluginConflict": "插件 ID 或目录冲突，无法替换。请检查插件来源和安装目录。",
+  "mpPluginLocked": "联机任务进行中，结束后可管理插件。",
+  "mpEmptyRoom": "可以先开房，进入大厅后再共享端口。",
+  "mpBrowse": "浏览大厅",
+  "mpRecent": "最近联机",
+  "mpAllHistory": "联机历史",
+  "mpNoHistory": "还没有联机记录",
+  "mpNoHistoryHint": "成功创建或加入的房间会出现在这里。",
+  "mpRejoin": "再次加入",
+  "mpRehost": "再次创建",
+  "mpRemember": "记录联机历史",
+  "mpPreferences": "联机偏好",
+  "mpConnection": "连接设置",
+  "mpLobbySettings": "大厅设置",
+  "mpMembers": "房间成员",
+  "mpOwner": "房主",
+  "mpMemberDetails": "成员资料",
+  "mpGuest": "访客",
+  "mpSelf": "我",
+  "mpMemberGone": "该成员已离开房间。",
+  "mpMemberId": "成员 ID",
+  "mpOpenProfile": "查看个人资料",
+  "mpPluginVersion": "插件版本",
+  "mpKick": "移出房间",
+  "mpBan": "封禁",
+  "mpUnban": "解除封禁",
+  "mpBanList": "封禁名单",
+  "mpBanListEmpty": "本房间还没有封禁任何成员",
+  "mpConfirmKick": "移出「{name}」后，对方仍可重新加入房间。",
+  "@mpConfirmKick": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mpConfirmBan": "封禁「{name}」将立即移出该成员。本次房间关闭或解除封禁前，该身份无法再次加入。",
+  "@mpConfirmBan": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "mpKicked": "房主已将你移出房间。",
+  "mpBanned": "房主已禁止你加入本房间。",
+  "mpLinkPing": "往返延迟",
+  "mpLinkLocal": "接收质量",
+  "mpLinkRemote": "发送质量",
+  "mpLinkMs": "{ms} 毫秒",
+  "@mpLinkMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "mpLinkQuality": "{value}%",
+  "@mpLinkQuality": {
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "mpChat": "房间聊天",
+  "mpMessage": "输入消息",
+  "mpSend": "发送",
+  "mpChatStart": "和房间里的玩家打个招呼吧",
+  "mpLongMessage": "消息过长，请缩短后发送。",
+  "mpEmptyLobby": "暂无可加入的大厅",
+  "mpFriendsRooms": "好友房间",
+  "mpPublicRooms": "全部大厅",
+  "mpRoomSearch": "搜索房间或房主",
+  "mpLocked": "需要密码",
+  "mpFull": "已满",
+  "mpPickGame": "选择游戏",
+  "mpNoGame": "暂不选择游戏",
+  "mpRoomUnavailable": "插件已停用或尚未安装。",
+  "mpJoinHint": "粘贴好友发来的邀请码",
+  "mpEditPorts": "配置端口",
+  "mpHistoryDisabled": "联机历史已关闭",
+  "mpClearHistory": "清空联机历史",
+  "mpPreset": "房间预设",
+  "mpPresetName": "预设名称",
+  "mpNoneEnabled": "启用联机插件后即可开始",
+  "mpInviteNeeded": "请填写本次房间的邀请码。",
+  "mpStatusBar": "显示顶部联机状态",
+  "mpReturnRoom": "返回房间",
+  "mpCoreSettings": "核心设置",
+  "mpVirtualLan": "虚拟局域网",
+  "mpAdapter": "虚拟网卡",
+  "mpAdapterHint": "MTU、子网、游戏发现与防火墙",
+  "mpAdapterShared": "使用此网卡的联机方式共用这些设置，下次联机时生效。",
+  "mpAdapterMtu": "插件推荐的 MTU 为 {mtu} 字节。",
+  "@mpAdapterMtu": {
+    "placeholders": {
+      "mtu": {
+        "type": "int"
+      }
+    }
+  },
+  "mpAdapterPorts": "请用英文逗号分隔 1–65535 的端口或范围，可加 tcp: 或 udp: 前缀。",
+  "mpNoRelays": "暂无可用的中转节点",
+  "mpPluginSettings": "插件设置",
+  "mpJoinCode": "邀请码加入",
+  "mpRoomSettings": "房间设置",
+  "mpRememberRoom": "记住上次房间配置",
+  "mpRememberPorts": "记住端口选择",
+  "mpRememberAll": "手动端口和跟踪程序",
+  "mpRememberManual": "仅手动端口",
+  "mpRememberTracked": "仅跟踪程序",
+  "mpRememberNone": "每次重新选择",
+  "mpLibraryTrack": "自动跟踪所选游戏",
+  "mpTrackMissing": "暂未找到游戏程序，可在端口选择器中手动指定。",
+  "mpCheckingRelease": "正在查询插件版本",
+  "mpCheckingPackage": "正在检查插件包",
+  "mpConfirmInstall": "等待安装确认",
+  "mpSessionEnded": "联机已结束",
+  "mpPortChanges": "已共享 {count} 个端口",
+  "@mpPortChanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpTrackSeconds": "跟踪间隔（秒）",
+  "mpExcludeTCP": "排除 TCP 端口",
+  "mpExcludeUDP": "排除 UDP 端口",
+  "mpTrackNote": "全局排除只影响程序跟踪，手动选择的端口仍会共享。",
+  "mpTrackSettings": "端口跟踪",
+  "mpAvatars": "显示玩家头像",
+  "mpInterface": "界面与历史",
+  "mpAppearance": "房间外观",
+  "mpRoomBackground": "房间背景",
+  "mpGameArt": "游戏海报",
+  "mpGameArtHint": "自动使用所选游戏的海报，缺图时显示星轨。",
+  "mpOrbit": "星轨",
+  "mpSunset": "暮潮",
+  "mpPeaks": "青岚",
+  "mpNameplate": "我的名片",
+  "mpFrame": "头像框",
+  "mpRing": "光环",
+  "mpStarlight": "星芒",
+  "mpNameColor": "昵称与头像框颜色",
+  "mpLocalAppearance": "外观仅在本机显示。",
+  "mpNextRoom": "跟踪和记忆设置从下次建房生效。",
+  "mpHideLocked": "隐藏加密房间",
+  "mpHideFull": "隐藏已满房间",
+  "mpNoMatches": "没有匹配的房间",
+  "mpNoPing": "暂未测得",
+  "mpMeasure": "测量中转延迟",
+  "mpWaitingApproval": "等待批准",
+  "mpApprove": "批准",
+  "mpRemap": "更改本地端口",
+  "mpRevoke": "撤销",
+  "mpLocalPort": "本地端口",
+  "mpRangeError": "请检查数值范围。",
+  "mpRoomPluginInfo": "插件连接设置将在下次联机时生效。",
+  "mpRoomPassword": "输入房间密码",
+  "mpAnonymous": "匿名模式",
+  "mpMemberDivider": "调整成员列表宽度",
+  "mpPortsDivider": "调整端口区域高度"
 }

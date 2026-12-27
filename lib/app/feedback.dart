@@ -10,6 +10,8 @@ import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../core/task_center.dart';
 import '../features/cloud/remote/remote_store.dart';
+import '../features/multiplayer/multiplayer_service.dart';
+import '../features/multiplayer/plugin_installer.dart';
 import '../features/patching/cw_authorization.dart';
 import '../features/patching/goldberg_capabilities.dart';
 import '../features/patching/offline_patch_backup.dart';
@@ -38,6 +40,8 @@ void showAppSuccess(BuildContext context, String text) =>
 String appErrorText(BuildContext context, Object error) {
   final texts = context.l10n;
   if (error is TaskCancelled) return texts.operationCancelled;
+  if (error is PluginInstallError) return error.message(texts);
+  if (error case MultiplayerFailure(message: final message?)) return message;
   if (error is TaskExclusiveException) return texts.storageChangeBlockedByTasks;
   if (error is SocketException || error is TimeoutException) {
     return texts.connectionFailedRetry;

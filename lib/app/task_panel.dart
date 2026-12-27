@@ -158,23 +158,26 @@ class _TaskPanelState extends State<TaskPanel> with TickerProviderStateMixin {
       (context, index) {
         final task = items[index];
         final card = _card(context, task);
-        return _TaskEntryTransition(
-          key: ValueKey(task.id),
+        final entry = _TaskEntryTransition(
           animation: _transitions.animationOf(task.id),
           leaving:
               _transitions.isLeaving(task.id) ||
               _pendingLeaves.containsKey(task.id),
           child: Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: sidebar
-                ? card
-                : flapp.SwipeDismissibleCard(
-                    key: ValueKey((task.id, task.status == TaskStatus.running)),
-                    canDismiss: task.status != TaskStatus.running,
-                    onDismissed: () => tasks.removeCompleted(task),
-                    child: card,
-                  ),
+            child: card,
           ),
+        );
+        return KeyedSubtree(
+          key: ValueKey(task.id),
+          child: sidebar
+              ? entry
+              : flapp.SwipeDismissibleCard(
+                  key: ValueKey((task.id, task.status == TaskStatus.running)),
+                  canDismiss: task.status != TaskStatus.running,
+                  onDismissed: () => tasks.removeCompleted(task),
+                  child: entry,
+                ),
         );
       },
       childCount: items.length,
@@ -348,7 +351,6 @@ class _TaskPanelState extends State<TaskPanel> with TickerProviderStateMixin {
 
 class _TaskEntryTransition extends StatelessWidget {
   const _TaskEntryTransition({
-    super.key,
     required this.animation,
     required this.leaving,
     required this.child,
@@ -370,10 +372,13 @@ class _TaskEntryTransition extends StatelessWidget {
     );
     return IgnorePointer(
       ignoring: leaving,
-      child: SizeTransition(
-        sizeFactor: size,
-        alignment: Alignment.topCenter,
-        child: SlideTransition(position: position, child: child),
+      child: SlideTransition(
+        position: position,
+        child: SizeTransition(
+          sizeFactor: size,
+          alignment: Alignment.topCenter,
+          child: child,
+        ),
       ),
     );
   }

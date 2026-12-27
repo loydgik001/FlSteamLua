@@ -1,18 +1,14 @@
-# v0.1.45 preparation compared with published v0.1.44.
-# Library/store details, public game versions, media and KeySteam authenticated decryption.
+# v0.1.46 compared with published v0.1.45.
+test/multiplayer/game_tracking_test.dart
+test/multiplayer/plugin_installer_test.dart
+test/tools/tools_page_test.dart
 test/app/detail_test.dart
-test/app/library_page_test.dart
 test/app/shell_test.dart
-test/library/game_versions_test.dart
-test/steam_protocol/steam_dlc_catalog_test.dart
-test/store/store_service_test.dart
-test/store/store_page_test.dart
-test/manifests/keysteam_script_test.dart
-test/manifests/manifest_crypto_host_test.dart
-test/manifests/quickjs_runtime_test.dart
-test/tools/ks_lua_converter_test.dart
+test/app/live_activities_test.dart
+test/app/task_panel_test.dart
+test/core/download_manager_test.dart
+test/logs/app_log_service_test.dart
+test/network/network_cover_image_test.dart
 test/l10n/localization_test.dart
 test/app/release_notes_test.dart
 test/core/app_changelog_test.dart
-packages/flapp_ui/test/widgets/image_test.dart
-packages/flapp_ui/test/widgets/paged_form_sheet_test.dart

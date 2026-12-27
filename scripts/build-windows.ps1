@@ -44,6 +44,7 @@ try {
     $cargoCommand = Get-BuildCommand -ProjectRoot $projectRoot -Variable 'CARGO_COMMAND' -Names @('cargo.exe', 'cargo')
 
     Invoke-Checked -Program $flutterCommand -Arguments @('--suppress-analytics', 'pub', 'get', '--enforce-lockfile')
+    & (Join-Path $PSScriptRoot 'build-multiplayer.ps1') -Configuration $Configuration -CargoCommand $cargoCommand
     Invoke-Checked -Program $flutterCommand -Arguments @(
         '--suppress-analytics', 'build', 'windows', "--$($Configuration.ToLowerInvariant())",
         '--no-pub', '--target=lib/main.dart', "--dart-define=APP_VERSION=$buildVersion"
@@ -99,7 +100,7 @@ try {
     $requiredFiles = @(
         'fl_steam_lua.exe', 'flutter_windows.dll', 'flutter_qjs_next_plugin.dll', 'data\icudtl.dat',
         'cloud_sync_worker.exe', 'cloud760_tool.exe', 'store_native_host.exe',
-        'dedicated_steam_launcher.exe', 'lan_transfer_engine.exe', 'steam_worker.exe', 'steam_bridge.dll',
+        'dedicated_steam_launcher.exe', 'lan_transfer_engine.exe', 'multiplayer_engine.exe', 'steam_worker.exe', 'steam_bridge.dll',
         'extensions\steam-store.crx', 'extensions\steam-store.json',
         'data\licenses\cloud760_tool\LICENSE', 'data\licenses\cloud760_tool\miniz\LICENSE'
     )
