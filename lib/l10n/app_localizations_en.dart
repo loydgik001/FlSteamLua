@@ -819,6 +819,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineFixWithRealAppId => 'Online launch (-onlinefix -realappid)';
 
   @override
+  String get otherLaunchMethods => 'Other launch methods';
+
+  @override
+  String get gameLaunchModes => 'Launch methods';
+
+  @override
+  String get defaultGameLaunchMethod => 'Default game launch method';
+
+  @override
+  String get gameLaunchModeSteam => 'Steam launch';
+
+  @override
+  String get gameLaunchModeSteamReady => 'Steam ready, then launch program';
+
+  @override
+  String get gameLaunchModeExecutableOnly => 'Program only';
+
+  @override
+  String get gameLaunchModeGoldbergLan => 'Goldberg LAN play';
+
+  @override
+  String get gameLaunchModeGoldbergLanDescription =>
+      'Restores files on game exit';
+
+  @override
+  String get gameLaunchLanRestoreFailed =>
+      'Could not restore the temporary Goldberg patch. Close the game and check the files before launching again.';
+
+  @override
+  String get gameLaunchModeSteamDescription =>
+      'Let Steam queue the launch and pass its configured arguments.';
+
+  @override
+  String get gameLaunchModeSteamReadyDescription =>
+      'Start Steam, wait for the client to become ready, then run the game program directly.';
+
+  @override
+  String get gameLaunchModeExecutableOnlyDescription =>
+      'Run the game program directly without starting or checking Steam.';
+
+  @override
+  String get steamNotReady =>
+      'Steam did not finish starting or signing in within the time limit.';
+
+  @override
+  String get gameExecutableMissing =>
+      'The game executable could not be found for direct launch.';
+
+  @override
+  String get gameLaunchInvalidExecutable =>
+      'The launch option contains an invalid executable path.';
+
+  @override
+  String get gameLaunchInvalidArguments =>
+      'The launch option contains invalid command-line arguments.';
+
+  @override
   String get installWithSteam => 'Install with Steam';
 
   @override
@@ -4074,10 +4131,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get patchDownloadAndInstall => 'Download and install';
-
-  @override
-  String get patchAutomaticPlacementFailed =>
-      'The patch could not be matched to a unique folder in this game. The download is saved in Local patches; check the package and game version before installing.';
 
   @override
   String get spacewar480Multiplayer => 'Spacewar (480) multiplayer';
@@ -10062,6 +10115,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offlinePatchBuildLan => 'LAN multiplayer · Steam API';
 
   @override
+  String get offlinePatchBuildOnlineFix =>
+      'LAN multiplayer · OnlineFix compatible';
+
+  @override
+  String get offlinePatchBuildOnlineFixHelp =>
+      'Allows multiplayer patches to reach external sign-in services and enables GBE LAN networking and the overlay for friend invitations in games supporting Steam invitation APIs.';
+
+  @override
   String get offlinePatchBuildClient =>
       'LAN multiplayer · SteamClient injection';
 
@@ -10362,8 +10423,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'This protocol already uses that mapped port. Remove the conflicting entry or choose another port.';
 
   @override
-  String get mpPickerLimit =>
-      'You can add up to 128 ports and track up to 32 applications.';
+  String get mpPickerLimit => 'You can track up to 32 applications.';
+
+  @override
+  String get mpPickerOnePort =>
+      'Only one port can be shared. Choosing a port or tracking an app replaces your current selection.';
+
+  @override
+  String get mpPickerUnsupported =>
+      'Open Selected and remove ports that use unsupported protocols.';
 
   @override
   String get mpPickerInvalid =>
@@ -10391,7 +10459,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mpPickerTrackHelp =>
-      'Tracking uses the full executable path to share ports as they open and stop sharing them as they close. Filters only affect this list.';
+      'Tracking uses the full executable path to find listening ports. Filters only affect this list.';
 
   @override
   String get mpPickerExclude => 'Exclude from tracking';
@@ -10468,7 +10536,55 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mpSettings => 'Connection settings';
 
   @override
+  String get mpPickPng => 'Choose a PNG image';
+
+  @override
+  String get mpImagePathInvalid =>
+      'Choose a PNG image with a file path of at most 4,096 bytes.';
+
+  @override
   String get mpPorts => 'Game ports';
+
+  @override
+  String get mpPortsRequired => 'Choose at least one port to share.';
+
+  @override
+  String mpPortsLimit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ports',
+      one: '1 port',
+    );
+    return 'This plugin can share up to $_temp0. Choose ports manually or adjust tracking.';
+  }
+
+  @override
+  String get mpPortsFixed =>
+      'Shared ports are locked when you create the room.';
+
+  @override
+  String get mpPrimaryConflict =>
+      'The primary port already uses this service or mapped port. Choose another port.';
+
+  @override
+  String get mpPrimaryFixed =>
+      'The primary port locks when you create the room. You can add extra ports from the lobby.';
+
+  @override
+  String get mpWaitingForPort =>
+      'Wait for the game to open a port or choose one manually.';
+
+  @override
+  String mpResolvedPorts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count matching ports',
+      one: '1 matching port',
+    );
+    return '$_temp0';
+  }
 
   @override
   String mpPortCount(int ports, int apps) {
@@ -10477,6 +10593,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mpShared => 'Shared ports';
+
+  @override
+  String get mpSharedFixed => 'Locked shared ports';
 
   @override
   String get mpWaiting => 'Waiting for the game to open ports';
@@ -10572,6 +10691,22 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mpAccount => 'Multiplayer account';
+
+  @override
+  String get mpPlayerProfile => 'Player profile';
+
+  @override
+  String get mpSignedIn => 'Signed in';
+
+  @override
+  String get mpCheckingAccount => 'Checking sign-in status';
+
+  @override
+  String get mpAccountUnknown => 'Sign-in status unknown';
+
+  @override
+  String get mpPlayerNameInvalid =>
+      'Enter a valid nickname of up to 256 bytes.';
 
   @override
   String get mpCheck => 'Check sign-in status';
@@ -10783,6 +10918,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mpMemberDetails => 'Member details';
 
   @override
+  String get mpMemberCanChat => 'Supports room chat';
+
+  @override
+  String get mpMemberNoChat => 'Room chat unavailable';
+
+  @override
   String get mpGuest => 'Guest';
 
   @override
@@ -10832,7 +10973,47 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mpBanned => 'The host has banned you from this room.';
 
   @override
-  String get mpLinkPing => 'Round-trip latency';
+  String get mpLinkRoute => 'Connection type';
+
+  @override
+  String get mpLinkDirect => 'Direct P2P';
+
+  @override
+  String get mpLinkRelay => 'Relay';
+
+  @override
+  String get mpLinkViaHost => 'Via host';
+
+  @override
+  String get mpLinkUnknown => 'Unknown route';
+
+  @override
+  String get mpLinkPing => 'Transport ping';
+
+  @override
+  String get mpEndToEnd => 'End-to-end RTT';
+
+  @override
+  String get mpProbeAll => 'Test latency to all members';
+
+  @override
+  String get mpProbe => 'Test latency';
+
+  @override
+  String get mpProbing => 'Testing…';
+
+  @override
+  String get mpProbeTimeout => 'Test timed out';
+
+  @override
+  String mpPingMs(int ms) {
+    return 'Ping $ms ms';
+  }
+
+  @override
+  String mpProbeMs(int ms) {
+    return 'End-to-end $ms ms';
+  }
 
   @override
   String get mpLinkLocal => 'Incoming quality';
@@ -10898,6 +11079,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mpEditPorts => 'Configure ports';
+
+  @override
+  String get mpExtraPorts => 'Extra ports';
+
+  @override
+  String get mpEditExtraPorts => 'Configure extra ports';
 
   @override
   String get mpHistoryDisabled => 'History is off';
@@ -10996,6 +11183,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get mpSessionEnded => 'Session ended';
+
+  @override
+  String get mpEndBeforeMaintenance =>
+      'Leave the multiplayer room before continuing.';
+
+  @override
+  String get mpCopyInvite => 'Copy invite code';
 
   @override
   String mpPortChanges(int count) {

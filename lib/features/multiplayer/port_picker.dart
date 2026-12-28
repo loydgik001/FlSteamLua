@@ -18,8 +18,12 @@ typedef ScanListeningPorts = Future<List<Map<String, dynamic>>> Function();
 Future<Map<String, dynamic>?> showPortPicker(
   BuildContext context, {
   required Map<String, dynamic> initial,
+  List<Map<String, dynamic>> primary = const [],
   required ScanListeningPorts scan,
-  Set<String> protocols = const {'tcp', 'udp'},
+  required Set<String> protocols,
+  required int maxPorts,
+  required bool allowEmpty,
+  String? title,
   bool hideTemporary = false,
 }) {
   PortPlan plan;
@@ -32,9 +36,13 @@ Future<Map<String, dynamic>?> showPortPicker(
   return ui.showModalSideSheet<Map<String, dynamic>>(
     context: context,
     builder: (_) => _PortPicker(
+      title: title,
       plan: plan,
+      primary: primary,
       scan: scan,
       protocols: protocols,
+      maxPorts: maxPorts,
+      allowEmpty: allowEmpty,
       hideTemporary: hideTemporary,
     ),
   );
@@ -45,22 +53,30 @@ Future<int?> showSinglePortPicker(
   required ScanListeningPorts scan,
 }) => ui.showModalSideSheet<int>(
   context: context,
-  builder: (_) => _PortPicker(single: true, plan: PortPlan(), scan: scan),
+  builder: (_) => _PortPicker(numberOnly: true, plan: PortPlan(), scan: scan),
 );
 
 class _PortPicker extends StatefulWidget {
   const _PortPicker({
     required this.plan,
     required this.scan,
+    this.primary = const [],
+    this.title,
     this.protocols = const {'tcp', 'udp'},
-    this.single = false,
+    this.maxPorts = PortPlan.maxPorts,
+    this.allowEmpty = true,
+    this.numberOnly = false,
     this.hideTemporary = false,
   });
 
   final PortPlan plan;
+  final List<Map<String, dynamic>> primary;
   final ScanListeningPorts scan;
+  final String? title;
   final Set<String> protocols;
-  final bool single;
+  final int maxPorts;
+  final bool allowEmpty;
+  final bool numberOnly;
   final bool hideTemporary;
 
   @override
@@ -71,9 +87,9 @@ class _PortPickerState extends State<_PortPicker> {
   final _address = TextEditingController(text: '127.0.0.1');
   final _port = TextEditingController();
   final _exposed = TextEditingController();
-  late String _protocol = widget.protocols.length == 1
-      ? widget.protocols.single
-      : 'both';
+  bool get _onePort => widget.maxPorts == 1;
+  bool get _bothProtocols => !_onePort && widget.protocols.length == 2;
+  late String _protocol = _bothProtocols ? 'both' : widget.protocols.first;
   bool _mapPort = false;
   bool _review = false;
   late bool _hideTemporary = widget.hideTemporary;
@@ -123,12 +139,31 @@ class _PortPickerState extends State<_PortPicker> {
     }
   }
 
-  bool _add(Iterable<PortRule> rules) {
-    final error = _plan.add(rules);
+  void _clearSelection() {
+    _plan.manual.clear();
+    _plan.tracked.clear();
+  }
+
+  bool _isPrimary(PortRule rule) => widget.primary.any(
+    (port) =>
+        port['protocol'] == rule.protocol &&
+        (port['exposed'] == rule.exposed ||
+            port['port'] == rule.port && port['address'] == rule.address),
+  );
+
+  bool _add(List<PortRule> rules) {
+    if (rules.any(_isPrimary)) {
+      showAppError(context, context.l10n.mpPrimaryConflict);
+      return false;
+    }
+    if (_onePort && rules.length == 1) _clearSelection();
+    final error = {..._plan.manual, ...rules}.length > widget.maxPorts
+        ? PortPlanError.limit
+        : _plan.add(rules);
     if (error != null) {
       showAppError(context, switch (error) {
         PortPlanError.conflict => context.l10n.mpPickerConflict,
-        PortPlanError.limit => context.l10n.mpPickerLimit,
+        PortPlanError.limit => context.l10n.mpPortsLimit(widget.maxPorts),
       });
       return false;
     }
@@ -178,7 +213,7 @@ class _PortPickerState extends State<_PortPicker> {
   }
 
   void _togglePort(PortRule rule) {
-    if (widget.single) {
+    if (widget.numberOnly) {
       Navigator.of(context).pop(rule.port);
     } else if (_plan.manual.contains(rule)) {
       setState(() {
@@ -197,10 +232,13 @@ class _PortPickerState extends State<_PortPicker> {
         _plan.tracked.remove(key);
         if (_plan.count == 0) _review = false;
       });
-    } else if (_plan.tracked.length >= PortPlan.maxPrograms) {
+    } else if (!_onePort && _plan.tracked.length >= PortPlan.maxPrograms) {
       showAppError(context, context.l10n.mpPickerLimit);
     } else {
-      setState(() => _plan.tracked[key] = path);
+      setState(() {
+        if (_onePort) _clearSelection();
+        _plan.tracked[key] = path;
+      });
     }
   }
 
@@ -217,8 +255,19 @@ class _PortPickerState extends State<_PortPicker> {
     }
   }
 
+  String? _selectionIssue(AppLocalizations text) {
+    if (_plan.manual.length > widget.maxPorts) {
+      return text.mpPortsLimit(widget.maxPorts);
+    }
+    if (_plan.manual.any((rule) => !widget.protocols.contains(rule.protocol))) {
+      return text.mpPickerUnsupported;
+    }
+    if (!widget.allowEmpty && _plan.count == 0) return text.mpPortsRequired;
+    return null;
+  }
+
   void _finish() {
-    if (widget.single) {
+    if (widget.numberOnly) {
       final port = parsePortNumber(_port.text);
       if (port == null) {
         showAppError(context, context.l10n.lanPortInvalid);
@@ -241,7 +290,7 @@ class _PortPickerState extends State<_PortPicker> {
         ui.ListHeader(
           title: text.mpPickerManual,
           atTop: true,
-          trailing: widget.single
+          trailing: widget.numberOnly
               ? null
               : ui.TextButton.icon(
                   onPressed: _addManual,
@@ -250,12 +299,13 @@ class _PortPickerState extends State<_PortPicker> {
                 ),
         ),
         ui.generateGroup([
-          if (!widget.single) ...[
+          if (!widget.numberOnly) ...[
             flapp.FormRowSelect<String>(
               title: text.mpPickerProtocol,
               value: _protocol,
+              enabled: widget.protocols.length > 1,
               options: [
-                if (widget.protocols.length == 2) ('both', 'TCP + UDP'),
+                if (_bothProtocols) ('both', 'TCP + UDP'),
                 for (final protocol in widget.protocols)
                   (protocol, protocol.toUpperCase()),
               ],
@@ -272,10 +322,11 @@ class _PortPickerState extends State<_PortPicker> {
               controller: _port,
               keyboardType: TextInputType.number,
               hintText: '1–65535',
-              onFieldSubmitted: (_) => widget.single ? _finish() : _addManual(),
+              onFieldSubmitted: (_) =>
+                  widget.numberOnly ? _finish() : _addManual(),
             ),
           ),
-          if (!widget.single)
+          if (!widget.numberOnly)
             flapp.FormRowSwitch(
               title: text.mpPickerMap,
               value: _mapPort,
@@ -303,7 +354,7 @@ class _PortPickerState extends State<_PortPicker> {
       title: text.mpPickerProcesses,
       atTop: _query.isNotEmpty,
       items: [
-        if (!widget.single)
+        if (!widget.numberOnly)
           ui.DecorationListItem(
             title: Text(text.mpTrackExecutable),
             onPressed: _trackExecutable,
@@ -319,7 +370,7 @@ class _PortPickerState extends State<_PortPicker> {
           value: _showBackground,
           onChanged: (value) => setState(() => _showBackground = value),
         ),
-        if (!widget.single)
+        if (!widget.numberOnly)
           flapp.FormRow(
             title: text.mpPickerExclude,
             help: text.mpPickerTrackHelp,
@@ -339,7 +390,9 @@ class _PortPickerState extends State<_PortPicker> {
   Widget _processRow(ListeningProcess process, List<PortRule> ports) {
     final text = context.l10n;
     final tracked = _plan.tracked.containsKey(process.path.toLowerCase());
-    final canAdd = !widget.single && !ports.every(_plan.manual.contains);
+    final bulk =
+        !widget.numberOnly && !_onePort && ports.length <= widget.maxPorts;
+    final canAdd = bulk && !ports.every(_plan.manual.contains);
     return Padding(
       key: ValueKey(process.pid),
       padding: const EdgeInsets.only(top: 12),
@@ -360,7 +413,7 @@ class _PortPickerState extends State<_PortPicker> {
             ),
           ),
           onPressed: canAdd ? () => _add(ports) : null,
-          trailing: widget.single
+          trailing: widget.numberOnly || !bulk && !process.canTrack
               ? null
               : Row(
                   mainAxisSize: MainAxisSize.min,
@@ -376,13 +429,14 @@ class _PortPickerState extends State<_PortPicker> {
                           ),
                         ),
                       ),
-                    ui.IconButton(
-                      tooltip: text.mpPickerAddAll,
-                      onPressed: canAdd ? () => _add(ports) : null,
-                      icon: ui.GlyphIcon(
-                        canAdd ? flapp.AppGlyphs.add : flapp.AppGlyphs.check,
+                    if (bulk)
+                      ui.IconButton(
+                        tooltip: text.mpPickerAddAll,
+                        onPressed: canAdd ? () => _add(ports) : null,
+                        icon: ui.GlyphIcon(
+                          canAdd ? flapp.AppGlyphs.add : flapp.AppGlyphs.check,
+                        ),
                       ),
-                    ),
                   ],
                 ),
         ),
@@ -410,7 +464,10 @@ class _PortPickerState extends State<_PortPicker> {
     for (final process in _processes) {
       if (process.background && !_showBackground) continue;
       final ports = process.matchingPorts(_query, _hideTemporary)
-        ..removeWhere((port) => !widget.protocols.contains(port.protocol));
+        ..removeWhere(
+          (port) =>
+              !widget.protocols.contains(port.protocol) || _isPrimary(port),
+        );
       if (ports.isNotEmpty) rows.add((process, ports));
     }
     return ListView.builder(
@@ -459,6 +516,7 @@ class _PortPickerState extends State<_PortPicker> {
             for (final rule in _plan.manual)
               ui.DecorationListItem(
                 key: ValueKey(rule),
+                invalid: !widget.protocols.contains(rule.protocol),
                 title: Text(_label(rule)),
                 subtitle: rule.exposed == rule.port
                     ? null
@@ -496,12 +554,14 @@ class _PortPickerState extends State<_PortPicker> {
   @override
   Widget build(BuildContext context) {
     final text = context.l10n;
+    final issue = _selectionIssue(text);
     return flapp.SideSheetScaffold(
       title: _review
           ? text.selectedPatch
-          : widget.single
-          ? text.mpPickSinglePort
-          : text.mpPickPorts,
+          : widget.title ??
+                (widget.numberOnly || _onePort
+                    ? text.mpPickSinglePort
+                    : text.mpPickPorts),
       isLoading: _loading,
       fadeBottom: false,
       searchHint: text.mpPickerSearch,
@@ -525,6 +585,10 @@ class _PortPickerState extends State<_PortPicker> {
               ),
             ),
           ),
+          if (issue != null)
+            ui.ListFooter(text: issue, last: true)
+          else if (_onePort && !_review)
+            ui.ListFooter(text: text.mpPickerOnePort, last: true),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: Row(
@@ -532,7 +596,7 @@ class _PortPickerState extends State<_PortPicker> {
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: widget.single
+                    child: widget.numberOnly
                         ? null
                         : ui.TextButton(
                             onPressed: _plan.count == 0
@@ -555,7 +619,10 @@ class _PortPickerState extends State<_PortPicker> {
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(text.cancel),
                 ),
-                ui.FilledButton(onPressed: _finish, child: Text(text.done)),
+                ui.FilledButton(
+                  onPressed: issue == null ? _finish : null,
+                  child: Text(text.done),
+                ),
               ],
             ),
           ),

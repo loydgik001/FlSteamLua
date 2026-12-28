@@ -168,6 +168,11 @@ try {
             [pscustomobject]@{ id = 2; name = 'old.zip.sha256' }
         )
     }
+    & $publisher @arguments -KeepPreviousAttachments | Out-Null
+    if (($global:giteePublisherFixture.calls -join ',') -ne 'lookup,create,releases:1,releases:2,attachments,upload:setup.zip,upload:setup.zip.sha256') {
+        throw 'KeepPreviousAttachments must upload only to the current release without visiting older attachments.'
+    }
+    $global:giteePublisherFixture.calls.Clear()
     foreach ($entry in $global:giteePublisherFixture.attachmentPages.GetEnumerator()) {
         foreach ($attachment in $entry.Value) {
             $null = $global:giteePublisherFixture.pendingAttachments.Add("$($entry.Key.Split(':')[0])/$($attachment.id)")

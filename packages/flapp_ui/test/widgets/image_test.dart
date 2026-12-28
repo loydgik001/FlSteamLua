@@ -154,12 +154,7 @@ void main() {
       expect(decodedSize(tester).width, lessThan(1200));
 
       await tester.pumpWidget(
-        frame(
-          AppImagePreview(
-            urls: const ['https://fixture.invalid/cover.png'],
-            initialFile: wideImage,
-          ),
-        ),
+        frame(AppImagePreview(urls: const [''], initialFile: wideImage)),
       );
       for (var attempt = 0; attempt < 100; attempt++) {
         await tester.runAsync(
@@ -175,4 +170,42 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('preview keeps each file provider while switching images', (
+    tester,
+  ) async {
+    final first = (await tester.runAsync(() => fixture('first', 64, 32)))!;
+    final second = (await tester.runAsync(() => fixture('second', 32, 64)))!;
+    final providers = <ImageProvider<Object>>[
+      FileImage(first),
+      FileImage(second),
+      const NetworkImage('https://fixture.invalid/remote.png'),
+    ];
+    await tester.pumpWidget(
+      frame(
+        AppImagePreview(
+          urls: const ['', '', 'https://fixture.invalid/remote.png'],
+          providers: providers,
+        ),
+      ),
+    );
+    final image = find.descendant(
+      of: find.byType(InteractiveViewer),
+      matching: find.byType(Image),
+    );
+    expect(tester.widget<Image>(image).image, providers.first);
+    for (final provider in providers.skip(1)) {
+      final thumbnail = find.byWidgetPredicate(
+        (widget) =>
+            widget is AppImage &&
+            widget.onTap != null &&
+            identical(widget.provider, provider),
+      );
+      await tester.tap(thumbnail);
+      await tester.pump();
+      expect(tester.widget<Image>(image).image, provider);
+    }
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }

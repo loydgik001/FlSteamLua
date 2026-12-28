@@ -6,7 +6,8 @@ param(
     [Parameter(Mandatory)][string[]]$Files,
     [string]$Repository = 'LoyDgIk/FlSteamLua',
     [string]$Name,
-    [switch]$Prerelease
+    [switch]$Prerelease,
+    [switch]$KeepPreviousAttachments
 )
 
 $ErrorActionPreference = 'Stop'
@@ -72,13 +73,15 @@ do {
 } while ($batch.Count -eq 100)
 $retained = @($releases | Select-Object -First 5)
 if ($release.id -notin $retained.id) { throw 'Current release is not among the latest five Gitee releases. Publish a new version.' }
-foreach ($oldRelease in ($releases | Select-Object -Skip 5)) {
-    # Collect every page before deleting so attachment pagination does not shift.
-    $attachments = @(Get-GiteeReleaseAttachments -ReleaseId $oldRelease.id)
-    foreach ($attachment in $attachments) {
-        if ("$($attachment.id)" -notmatch '^[1-9][0-9]*$') { throw 'Gitee returned an attachment without a valid ID.' }
-        $null = Invoke-RestMethod -Method Delete -Uri "$base/releases/$($oldRelease.id)/attach_files/$($attachment.id)" -Headers $headers -TimeoutSec 30
-        Write-Output "Removed old release attachment: $($oldRelease.tag_name)/$($attachment.name)"
+if (!$KeepPreviousAttachments) {
+    foreach ($oldRelease in ($releases | Select-Object -Skip 5)) {
+        # Collect every page before deleting so attachment pagination does not shift.
+        $attachments = @(Get-GiteeReleaseAttachments -ReleaseId $oldRelease.id)
+        foreach ($attachment in $attachments) {
+            if ("$($attachment.id)" -notmatch '^[1-9][0-9]*$') { throw 'Gitee returned an attachment without a valid ID.' }
+            $null = Invoke-RestMethod -Method Delete -Uri "$base/releases/$($oldRelease.id)/attach_files/$($attachment.id)" -Headers $headers -TimeoutSec 30
+            Write-Output "Removed old release attachment: $($oldRelease.tag_name)/$($attachment.name)"
+        }
     }
 }
 $existing = @(Get-GiteeReleaseAttachments -ReleaseId $release.id)

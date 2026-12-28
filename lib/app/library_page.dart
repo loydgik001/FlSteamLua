@@ -19,6 +19,7 @@ import '../core/game_entry.dart';
 import '../core/settings_store.dart';
 import '../features/library/library_service.dart';
 import '../features/library/library_preferences.dart';
+import '../features/library/game_play_action.dart';
 import '../features/library/game_file_validation.dart';
 import '../features/content_sources/content_import_dialog.dart';
 import '../features/library/lua_editor_page.dart';
@@ -1000,11 +1001,11 @@ class _LibraryPageState extends State<LibraryPage>
               flapp.AppGlyphs.playPause(game.isRunning ? 1 : 0),
               size: 20,
             ),
-            onPressed: () => showAction(
+            onPressed: () => playLibraryGame(
               context,
-              () => game.isRunning
-                  ? _library.stop(game.appId)
-                  : _library.launch(game.appId),
+              game: game,
+              library: _library,
+              tasks: widget.services.tasks,
             ),
           ),
         ] else ...[

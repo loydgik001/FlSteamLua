@@ -70,6 +70,7 @@ class _KeyCache extends KeyCacheService {
     int appId, {
     TaskContext? task,
     bool forceRefresh = false,
+    String? localAppInfoStamp,
   }) async {
     final cached = loaded[appId];
     if (cached != null && !forceRefresh) return cached;

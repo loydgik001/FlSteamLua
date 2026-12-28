@@ -14,6 +14,7 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import '../lan_transfer/lan_transfer_page.dart';
 import '../lan_transfer/lan_transfer_service.dart';
+import '../logs/app_log_service.dart';
 import '../multiplayer/multiplayer_page.dart';
 import '../multiplayer/multiplayer_service.dart';
 import '../patching/ticket_page.dart';
@@ -48,6 +49,7 @@ class ToolsController {
     required KernelService kernel,
     required LibraryService library,
     required ContentSourceRegistry contentSources,
+    AppLogService? applicationLog,
     SteamProtocolService? steam,
   }) : service = ToolsService(
          paths: appPaths,
@@ -58,18 +60,15 @@ class ToolsController {
        trainers = TrainerService(paths: appPaths, settings: settings),
        multiplayer = MultiplayerService(
          appPaths,
+         applicationLog: applicationLog,
          tasks: tasks,
          settings: settings,
          library: library,
-         loadPoster: (appId) async {
+         loadGameVersion: (appId, language) async {
            final info = await contentSources.keyCache.loadPublicAppMetadata(
              appId,
            );
-           final art = SteamGameVersion.fromInfo(
-             info,
-             language: steamLanguageFor(settings.language),
-           );
-           return art.heroUrl.isNotEmpty ? art.heroUrl : art.headerUrl;
+           return SteamGameVersion.fromInfo(info, language: language);
          },
        ),
        onlineFix = OnlineFixService(paths: appPaths),

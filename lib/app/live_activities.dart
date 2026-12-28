@@ -24,6 +24,8 @@ class ComponentActivity {
     required this.actionLabel,
     required this.onAction,
     this.onOpen,
+    this.cover,
+    this.openLabel,
     this.glyph,
   });
 
@@ -32,6 +34,8 @@ class ComponentActivity {
   final Glyph? glyph;
   final VoidCallback? onAction;
   final VoidCallback? onOpen;
+  final Widget? cover;
+  final String? openLabel;
 
   Widget icon(double size, {Key? key}) => glyph == null
       ? SteamLogo(key: key, color: color, size: size)
@@ -58,12 +62,12 @@ class ComponentActivity {
     title: title,
     body: description,
     tint: color.withValues(alpha: .1),
-    hero: onOpen == null
-        ? icon(64)
-        : IconButton(
-            icon: icon(64),
-            iconSize: 64,
-            tooltip: title,
+    fillHero: cover != null,
+    hero: cover ?? icon(64),
+    primaryAction: onOpen == null
+        ? null
+        : (
+            label: openLabel ?? title,
             onPressed: () {
               Navigator.of(context).pop();
               onOpen!();
@@ -222,6 +226,12 @@ class _LiveActivityBarState extends State<LiveActivityBar> {
           final hidden = components.length - permanentCount;
           final initial =
               latest?.id ??
+              (running.isEmpty
+                  ? components
+                        .where((item) => item.onOpen != null)
+                        .firstOrNull
+                        ?.id
+                  : null) ??
               (hidden > 0
                   ? components[permanentCount].id
                   : running.lastOrNull?.id ?? components.first.id);

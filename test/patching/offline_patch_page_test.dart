@@ -452,8 +452,12 @@ void main() {
       final modes = tester
           .widget<ui.PopupMenu>(find.byType(ui.PopupMenu))
           .items;
-      expect(modes, hasLength(3));
+      expect(modes, hasLength(4));
       expect(modes[0].checked, isTrue);
+      expect(
+        find.text('LAN multiplayer · OnlineFix compatible'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('LAN multiplayer · Steam API'));
       await tester.pumpAndSettle();
       await tester.enterText(_input('offline-account-name'), 'Edited player');

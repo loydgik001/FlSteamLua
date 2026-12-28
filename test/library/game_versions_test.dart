@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:fl_steam_lua/core/game_entry.dart';
+import 'package:fl_steam_lua/core/game_launch_mode.dart';
+import 'package:fl_steam_lua/features/library/game_launch_command.dart';
 import 'package:fl_steam_lua/features/library/game_versions.dart';
 import 'package:fl_steam_lua/features/library/kv1.dart';
+import 'package:fl_steam_lua/features/library/local_steam_data.dart';
 import 'package:fl_steam_lua/features/steam_protocol/app_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -104,11 +107,168 @@ void main() {
         },
       }),
       language: 'schinese',
+      localAssets: const LocalSteamLibraryAssets(
+        heroFile: 'fixture-hero.jpg',
+        logoFile: 'fixture-logo.png',
+        portraitFile: 'fixture-portrait.jpg',
+        headerFile: 'fixture-header.jpg',
+      ),
     );
     expect(version.logoUrl, endsWith('/440/$hash/logo_schinese_2x.png'));
     expect(version.heroUrl, endsWith('/440/$hash/library_hero_schinese.jpg'));
     expect(version.logoWidth, .425);
     expect(version.logoHeight, 1);
     expect(version.portraitUrl, isEmpty);
+    expect(version.heroFile, 'fixture-hero.jpg');
+    expect(version.logoFile, 'fixture-logo.png');
+    expect(version.portraitFile, 'fixture-portrait.jpg');
+    expect(version.headerFile, 'fixture-header.jpg');
+    final localOnly = SteamGameVersion.fromInfo(
+      SteamAppInfo.fromData(440, const {}),
+      language: 'english',
+      localAssets: const LocalSteamLibraryAssets(heroFile: 'fixture-hero.jpg'),
+    );
+    expect(localOnly.heroUrl, isEmpty);
+    expect(localOnly.hasArtwork, isTrue);
   });
+
+  test('filters, ranks and maps Steam launch options', () {
+    final version = SteamGameVersion.fromInfo(
+      SteamAppInfo.fromData(440, {
+        'config': {
+          'launch': {
+            '0': {
+              'executable': 'Game32.exe',
+              'description': '32-bit',
+              'type': 'default',
+              'workingdir': 'bin32',
+              'config': {'oslist': 'windows', 'osarch': '32'},
+            },
+            '3': {
+              'executable': 'Game64.exe',
+              'arguments': '-safe',
+              'description': '64-bit',
+              'type': 'default',
+              'workingdir': 'bin64',
+              'config': {'oslist': 'windows', 'osarch': '64'},
+            },
+            '4': {
+              'executable': 'Game64.exe',
+              'description': 'Experimental',
+              'type': 'option1',
+              'config': {
+                'oslist': 'windows',
+                'osarch': '64',
+                'betakey': 'test',
+              },
+            },
+            '5': {
+              'executable': 'Legacy.bat',
+              'arguments': '-legacy',
+              'description': 'Legacy',
+              'config': {'oslist': 'windows', 'osarch': '64'},
+            },
+            '6': {
+              'executable': 'Game.sh',
+              'description': 'Linux',
+              'type': 'option2',
+              'config': {'oslist': 'linux', 'osarch': '64'},
+            },
+          },
+        },
+      }),
+      language: 'english',
+    );
+    expect(version.launches, hasLength(5));
+    expect(version.launches[1].steamOption, 0);
+    expect(version.launches[1].workingDirectory, 'bin64');
+    expect(version.launches[2].steamOption, 1);
+    expect(version.launches[2].betaKey, 'test');
+    expect(version.launches[3].steamOption, isNull);
+
+    final stable = availableGameLaunchOptions(version, branch: 'public');
+    expect(stable.map((launch) => launch.description), ['64-bit', 'Legacy']);
+    final beta = availableGameLaunchOptions(version, branch: 'test');
+    expect(beta.map((launch) => launch.description), [
+      '64-bit',
+      'Experimental',
+      'Legacy',
+    ]);
+  });
+
+  test(
+    'parses Windows command-line arguments without breaking quoted values',
+    () {
+      expect(parseWindowsCommandLineArguments(''), isEmpty);
+      expect(
+        parseWindowsCommandLineArguments(
+          r'-logfile "output log.txt" -ExecCmds="sg.TextureQuality 1; r.X 2"',
+        ),
+        ['-logfile', 'output log.txt', '-ExecCmds=sg.TextureQuality 1; r.X 2'],
+      );
+      expect(parseWindowsCommandLineArguments(r'"a\"b" "trailing slash\\"'), [
+        'a"b',
+        'trailing slash\\',
+      ]);
+      expect(
+        () => parseWindowsCommandLineArguments('"unterminated'),
+        throwsA(
+          isA<GameLaunchException>().having(
+            (error) => error.failure,
+            'failure',
+            GameLaunchFailure.invalidArguments,
+          ),
+        ),
+      );
+    },
+  );
+
+  test(
+    'resolves game launch executables inside the installation directory',
+    () {
+      final root = Directory.systemTemp.createTempSync('game-launch-command-');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final mods = Directory(p.join(root.path, 'mods'))..createSync();
+      File(p.join(root.path, 'Game.exe')).writeAsStringSync('fixture');
+      File(p.join(root.path, 'Legacy.bat')).writeAsStringSync('fixture');
+      final game = GameEntry(
+        appId: 440,
+        name: 'Fixture',
+        installPath: root.path,
+        isInstalled: true,
+      );
+
+      final exe = resolveGameLaunchCommand(
+        game,
+        const GameLaunch(
+          executable: 'Game.exe',
+          arguments: '-safe "mod path"',
+          workingDirectory: 'mods',
+        ),
+      );
+      expect(exe.executable, p.join(root.path, 'Game.exe'));
+      expect(exe.arguments, ['-safe', 'mod path']);
+      expect(exe.workingDirectory, mods.path);
+      expect(exe.runInShell, isFalse);
+
+      final batch = resolveGameLaunchCommand(
+        game,
+        const GameLaunch(executable: 'Legacy.bat'),
+      );
+      expect(batch.runInShell, isTrue);
+      expect(
+        () => resolveGameLaunchCommand(
+          game,
+          const GameLaunch(executable: '../outside.exe'),
+        ),
+        throwsA(
+          isA<GameLaunchException>().having(
+            (error) => error.failure,
+            'failure',
+            GameLaunchFailure.invalidExecutable,
+          ),
+        ),
+      );
+    },
+  );
 }

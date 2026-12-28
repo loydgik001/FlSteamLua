@@ -70,10 +70,10 @@ try {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $name) -Destination (Join-Path $checkout 'scripts')
     }
     [IO.File]::WriteAllText((Join-Path $checkout 'scripts/publish-gitee-release.ps1'), @'
-param($Repository, $Tag, $NotesPath, $Files)
+param($Repository, $Tag, $NotesPath, $Files, [switch]$KeepPreviousAttachments)
 if ($Repository -ne 'fixture/FlSteamLua' -or $Tag -ne 'v1.2.3' -or $Files.Count -ne 6) { throw 'Invalid publish arguments.' }
 if ((Get-Content -LiteralPath $NotesPath -Raw -Encoding utf8).Trim() -ne '- 测试发布') { throw 'Invalid release notes.' }
-Add-Content -LiteralPath 'dist/published.log' -Value $Tag
+Add-Content -LiteralPath 'dist/published.log' -Value $KeepPreviousAttachments.IsPresent
 '@)
     [IO.File]::WriteAllText((Join-Path $checkout '.gitignore'), "/dist/`n")
     [IO.File]::WriteAllText((Join-Path $checkout 'pubspec.yaml'), "version: 1.2.3+4`n")
@@ -113,13 +113,15 @@ Add-Content -LiteralPath 'dist/published.log' -Value $Tag
         $entry = Join-Path $checkout 'scripts/release-gitee.ps1'
         Assert-Failure { & $entry -SkipBuild | Out-Null } 'Commit your changes first*'
         if (Invoke-FixtureGit tag --list) { throw 'Dirty rejection created a tag.' }
-        & $entry -SkipBuild -Commit | Out-Null
+        & $entry -SkipBuild -Commit -KeepPreviousAttachments | Out-Null
         $head = Invoke-FixtureGit rev-parse HEAD
         if ((Invoke-FixtureGit rev-parse 'v1.2.3^{commit}') -ne $head) { throw 'Local tag differs from release commit.' }
         if ((Invoke-FixtureGit --git-dir $bare rev-parse master) -ne $head -or
             (Invoke-FixtureGit --git-dir $bare rev-parse 'v1.2.3^{commit}') -ne $head) { throw 'Remote branch/tag did not arrive together.' }
         & $entry -SkipBuild | Out-Null
-        if (@(Get-Content -LiteralPath 'dist/published.log').Count -ne 2) { throw 'Resume did not reach the publisher.' }
+        if (((Get-Content -LiteralPath 'dist/published.log') -join ',') -ne 'True,False') {
+            throw 'Publication and resume must each pass the selected attachment policy.'
+        }
         if ((Invoke-FixtureGit rev-parse HEAD) -ne $head) { throw 'Resume created an extra commit.' }
         [IO.File]::AppendAllText((Join-Path $checkout 'dist/FlSteamLua-1.2.3-windows-x64.zip'), 'changed')
         Assert-Failure { & $entry -SkipBuild | Out-Null } 'Checksum mismatch*'

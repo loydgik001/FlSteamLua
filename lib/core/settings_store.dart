@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'app_release.dart';
 import 'app_paths.dart';
 import 'collection_groups.dart';
+import 'game_launch_mode.dart';
 import 'release_repository.dart';
 import 'resource_coordinator.dart';
 
@@ -44,6 +45,8 @@ class SettingsStore extends ChangeNotifier {
   bool get modalBackdropBlur => get<bool>('modalBackdropBlur', true);
   String get taskPanelStyle =>
       _values['taskPanelStyle'] == 'sidebar' ? 'sidebar' : 'stacked';
+  GameLaunchMode get gameLaunchMode =>
+      gameLaunchModeFromName(_values['gameLaunchMode']);
   static const maxExpandedActivities = 8;
   int get expandedActivityCount =>
       get<int>('expandedActivityCount', 3).clamp(0, maxExpandedActivities);

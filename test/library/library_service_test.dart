@@ -6,11 +6,13 @@ import 'package:archive/archive.dart';
 import 'package:ffi/ffi.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
+import 'package:fl_steam_lua/core/game_launch_mode.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/steam_process_actions.dart';
 import 'package:fl_steam_lua/features/kernel/kernel_service.dart';
 import 'package:fl_steam_lua/features/library/kv1.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
+import 'package:fl_steam_lua/features/library/game_versions.dart';
 import 'package:fl_steam_lua/platform/windows/dedicated_steam_launcher.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -707,6 +709,207 @@ void main() {
     expect(library.games.single.isRunning, isFalse);
   });
 
+  test(
+    'Steam launch mode uses Steam even when the executable exists',
+    () async {
+      await manifest(steam.path, 10, 'Installed Game');
+      await write(
+        p.join(steam.path, 'steamapps', 'common', 'game-10', 'game.exe'),
+        'fixture',
+      );
+      await library.scan();
+
+      await library.launch(10, mode: GameLaunchMode.steam);
+
+      expect(opened.map((uri) => uri.toString()), ['steam://rungameid/10']);
+    },
+    skip: !Platform.isWindows,
+  );
+
+  test('Steam-ready mode waits for registry readiness before launching the executable', () async {
+    await manifest(steam.path, 10, 'Installed Game');
+    final executable = await write(
+      p.join(steam.path, 'steamapps', 'common', 'game-10', 'game.exe'),
+      'fixture',
+    );
+    await write(p.join(steam.path, 'steam.exe'), 'fixture');
+    final events = <String>[];
+    var readyReads = 0;
+    library.dispose();
+    library = LibraryService(
+      paths: paths,
+      settings: settings,
+      processRunner: (command, args) async => ProcessResult(1, 0, '', ''),
+      processStarter: (executable, arguments, {workingDirectory}) async {
+        events.add('steam');
+      },
+      steamRegistryReadyReader: () {
+        readyReads++;
+        return readyReads >= 3;
+      },
+      steamReadyDelay: (duration) async {
+        events.add('wait');
+      },
+      gameStarter:
+          (
+            target,
+            arguments, {
+            workingDirectory,
+            environment,
+            bool runInShell = false,
+          }) async {
+            events.add('game');
+            expect(p.equals(target, executable.path), isTrue);
+            expect(arguments, isEmpty);
+            expect(workingDirectory, p.dirname(executable.path));
+            expect(environment, {'SteamAppId': '10', 'SteamGameId': '10'});
+            expect(runInShell, isFalse);
+            return Process.start(
+              Platform.environment['ComSpec'] ?? 'cmd.exe',
+              const ['/c', 'exit', '0'],
+            );
+          },
+    );
+    await library.scan();
+    expect(library.games.single.executablePath, executable.path);
+
+    await library.launch(10, mode: GameLaunchMode.steamReadyExecutable);
+
+    expect(events, ['steam', 'wait', 'wait', 'game']);
+    expect(readyReads, 3);
+  }, skip: !Platform.isWindows);
+
+  test(
+    'program-only mode starts the executable without touching Steam',
+    () async {
+      await manifest(steam.path, 10, 'Installed Game');
+      await write(
+        p.join(steam.path, 'steamapps', 'common', 'game-10', 'game.exe'),
+        'fixture',
+      );
+      final events = <String>[];
+      library.dispose();
+      library = LibraryService(
+        paths: paths,
+        settings: settings,
+        steamRegistryReadyReader: () {
+          fail('Steam readiness must not be read');
+        },
+        gameStarter:
+            (
+              executable,
+              arguments, {
+              workingDirectory,
+              environment,
+              bool runInShell = false,
+            }) async {
+              events.add('game');
+              return Process.start(
+                Platform.environment['ComSpec'] ?? 'cmd.exe',
+                const ['/c', 'exit', '0'],
+              );
+            },
+        processStarter: (executable, arguments, {workingDirectory}) async {
+          fail('Steam must not be started');
+        },
+      );
+      await library.scan();
+
+      await library.launch(10, mode: GameLaunchMode.executableOnly);
+
+      expect(events, ['game']);
+    },
+    skip: !Platform.isWindows,
+  );
+
+  test(
+    'Steam-ready mode times out when the registry never becomes ready',
+    () async {
+      await manifest(steam.path, 10, 'Installed Game');
+      await write(
+        p.join(steam.path, 'steamapps', 'common', 'game-10', 'game.exe'),
+        'fixture',
+      );
+      await write(p.join(steam.path, 'steam.exe'), 'fixture');
+      library.dispose();
+      library = LibraryService(
+        paths: paths,
+        settings: settings,
+        processRunner: (command, args) async => ProcessResult(1, 0, '', ''),
+        processStarter: (executable, arguments, {workingDirectory}) async {},
+        steamRegistryReadyReader: () => false,
+        steamReadyTimeout: Duration.zero,
+      );
+      await library.scan();
+
+      await expectLater(
+        library.launch(10, mode: GameLaunchMode.steamReadyExecutable),
+        throwsA(
+          isA<GameLaunchException>().having(
+            (error) => error.failure,
+            'failure',
+            GameLaunchFailure.steamNotReady,
+          ),
+        ),
+      );
+    },
+    skip: !Platform.isWindows,
+  );
+
+  test('Steam launch option uses the option URI', () async {
+    await manifest(steam.path, 10, 'Installed Game');
+    await library.scan();
+
+    await library.launch(10, steamLaunchOption: 1);
+
+    expect(opened.map((uri) => uri.toString()), ['steam://launch/10/option1']);
+  });
+
+  test('unmapped game launch option runs its configured command', () async {
+    await manifest(steam.path, 10, 'Installed Game');
+    final gameRoot = p.join(steam.path, 'steamapps', 'common', 'game-10');
+    await write(p.join(gameRoot, 'Legacy.exe'), 'fixture');
+    await Directory(p.join(gameRoot, 'work')).create(recursive: true);
+    String? launched;
+    List<String>? launchedArguments;
+    String? launchedDirectory;
+    library.dispose();
+    library = LibraryService(
+      paths: paths,
+      settings: settings,
+      gameStarter:
+          (
+            executable,
+            arguments, {
+            workingDirectory,
+            environment,
+            bool runInShell = false,
+          }) async {
+            launched = executable;
+            launchedArguments = arguments;
+            launchedDirectory = workingDirectory;
+            return Process.start(
+              Platform.environment['ComSpec'] ?? 'cmd.exe',
+              const ['/c', 'exit', '0'],
+            );
+          },
+    );
+    await library.scan();
+
+    await library.launch(
+      10,
+      gameLaunchOption: const GameLaunch(
+        executable: 'Legacy.exe',
+        arguments: '-safe "mod path"',
+        workingDirectory: 'work',
+      ),
+    );
+
+    expect(launched, p.join(gameRoot, 'Legacy.exe'));
+    expect(launchedArguments, ['-safe', 'mod path']);
+    expect(launchedDirectory, p.join(gameRoot, 'work'));
+  }, skip: !Platform.isWindows);
+
   for (final arguments in const [
     ['-onlinefix'],
     ['-onlinefix', '-realappid'],
@@ -1283,6 +1486,70 @@ void main() {
       expect(config, contains('SteamRoot=${steam.path}'));
       expect(config, contains('KernelRoot=${dedicatedRoot.path}'));
     },
+  );
+
+  test(
+    'dedicated mode injects Steam before waiting and launching the game',
+    () async {
+      final dedicatedRoot = Directory(
+        p.join(fixture.path, 'profile', 'FlSteamLua'),
+      );
+      await File(p.join(steam.path, 'steam.exe')).writeAsString('fixture');
+      await File(p.join(dedicatedRoot.path, 'OpenSteamTool.dll'))
+          .create(recursive: true);
+      final app = Directory(p.join(fixture.path, 'app-runtime'));
+      await app.create();
+      await File(p.join(app.path, 'dedicated_steam_launcher.exe'))
+          .writeAsString('fixture');
+      await manifest(steam.path, 10, 'Installed Game');
+      await write(
+        p.join(steam.path, 'steamapps', 'common', 'game-10', 'game.exe'),
+        'fixture',
+      );
+      final events = <String>[];
+      library.dispose();
+      library = LibraryService(
+        paths: paths,
+        settings: settings,
+        dedicatedRoot: dedicatedRoot.path,
+        dedicatedLauncher: DedicatedSteamLauncher(
+          executable: p.join(app.path, 'fl_steam_lua.exe'),
+          runner: (executable, arguments) async {
+            events.add('inject');
+            return ProcessResult(1, 0, '', '');
+          },
+        ),
+        processRunner: (command, args) async => ProcessResult(1, 0, '', ''),
+        steamRegistryReadyReader: () {
+          events.add('ready');
+          return events.contains('inject');
+        },
+        gameStarter:
+            (
+              executable,
+              arguments, {
+              workingDirectory,
+              environment,
+              bool runInShell = false,
+            }) async {
+              events.add('game');
+              return Process.start(
+                Platform.environment['ComSpec'] ?? 'cmd.exe',
+                const ['/c', 'exit', '0'],
+              );
+            },
+      );
+      await settings.set(
+        'kernelInstallMode',
+        KernelInstallMode.dedicatedDirectory.name,
+      );
+      await library.scan();
+
+      await library.launch(10, mode: GameLaunchMode.steamReadyExecutable);
+
+      expect(events, ['inject', 'ready', 'game']);
+    },
+    skip: !Platform.isWindows,
   );
 
   for (final state in ['not installed', 'disabled', 'uninstalled']) {

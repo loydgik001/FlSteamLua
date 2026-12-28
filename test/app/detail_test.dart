@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as painting;
 
 import 'package:fl_steam_lua/app/app_services.dart';
 import 'package:fl_steam_lua/app/dashboard_page.dart';
@@ -7,10 +8,13 @@ import 'package:fl_steam_lua/app/game_detail_page.dart';
 import 'package:fl_steam_lua/app/library_game_detail_page.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
+import 'package:fl_steam_lua/core/game_launch_mode.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/key_cache/key_cache_service.dart';
+import 'package:fl_steam_lua/features/library/game_versions.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
+import 'package:fl_steam_lua/features/library/local_steam_data.dart';
 import 'package:fl_steam_lua/features/steam_protocol/app_info.dart';
 import 'package:fl_steam_lua/features/store/store_service.dart';
 import 'package:fl_steam_lua/l10n/localization.dart';
@@ -21,20 +25,62 @@ import 'package:prism_ui/prism_ui.dart' as ui;
 
 import '../helpers/prism_test_app.dart';
 
+class _LocalData extends LocalSteamDataReader {
+  LocalSteamGameData data = const LocalSteamGameData(
+    assets: LocalSteamLibraryAssets(),
+  );
+
+  @override
+  Future<LocalSteamGameData> read(
+    String steamPath,
+    int appId, {
+    required String language,
+  }) async => data;
+}
+
 class _Library extends LibraryService {
   _Library(AppPaths paths, SettingsStore settings)
     : super(paths: paths, settings: settings);
 
   List<GameEntry> entries = [];
   bool connected = true;
-  final launches = <(int, List<String>)>[];
+  final _localData = _LocalData();
+  @override
+  _LocalData get localSteamData => _localData;
+  int? lanAppId;
+
+  @override
+  Future<void> launchGoldbergLan(int appId, {TaskContext? task}) async {
+    lanAppId = appId;
+  }
+
+  final launches =
+      <
+        ({
+          int appId,
+          List<String> launchArguments,
+          GameLaunchMode? mode,
+          int? steamLaunchOption,
+          GameLaunch? gameLaunchOption,
+        })
+      >[];
 
   @override
   Future<void> launch(
     int appId, {
     List<String> launchArguments = const [],
+    GameLaunchMode? mode,
+    int? steamLaunchOption,
+    GameLaunch? gameLaunchOption,
+    TaskContext? task,
   }) async {
-    launches.add((appId, launchArguments));
+    launches.add((
+      appId: appId,
+      launchArguments: launchArguments,
+      mode: mode,
+      steamLaunchOption: steamLaunchOption,
+      gameLaunchOption: gameLaunchOption,
+    ));
   }
 
   @override
@@ -53,25 +99,44 @@ class _Library extends LibraryService {
 class _Metadata extends KeyCacheService {
   _Metadata({required super.paths, required super.settings});
 
-  late final current = Completer<SteamAppInfo>();
+  late Completer<SteamAppInfo> current = Completer<SteamAppInfo>();
+  SteamAppInfo? cached;
+  DateTime? updatedAt;
+  bool hasCache = true;
+  final refreshes = <bool>[];
 
   @override
-  Future<SteamAppInfo?> cachedPublicAppMetadata(int appId) async =>
-      SteamAppInfo.fromData(appId, {
-        'depots': {
-          'branches': {
-            'public': {'buildid': '390'},
+  Future<SteamAppInfoCacheRecord?> cachedPublicAppMetadataRecord(
+    int appId,
+  ) async {
+    if (!hasCache) return null;
+    final info =
+        cached ??
+        SteamAppInfo.fromData(appId, {
+          'depots': {
+            'branches': {
+              'public': {'buildid': '390'},
+            },
           },
-        },
-      });
+        });
+    return SteamAppInfoCacheRecord(
+      appId: appId,
+      info: info,
+      source: SteamAppInfoSource.pics,
+      updatedAt:
+          updatedAt ?? DateTime.now().toUtc().subtract(const Duration(days: 2)),
+    );
+  }
 
   @override
   Future<SteamAppInfo> loadPublicAppMetadata(
     int appId, {
     TaskContext? task,
     bool forceRefresh = false,
+    String? localAppInfoStamp,
   }) {
     expect(forceRefresh, isTrue);
+    refreshes.add(forceRefresh);
     return current.future;
   }
 }
@@ -216,6 +281,7 @@ void main() {
         ),
       );
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('Install with Steam'), findsOneWidget);
       expect(find.byKey(const ValueKey('online-launch-440')), findsNothing);
       expect(find.text('Installed'), findsNothing);
@@ -262,18 +328,86 @@ void main() {
   );
 
   testWidgets(
-    'online launch next to Play forwards the selected Steam arguments',
+    'fresh metadata avoids a remote load until refresh and survives an offline refresh',
     (tester) async {
       largeView(tester);
-      final installed = game.copyWith(
-        isInstalled: true,
-        installPath: 'Games/Fixture',
+      final metadata = services._metadata!;
+      metadata.updatedAt = DateTime.now().toUtc();
+      await tester.pumpWidget(
+        app(
+          LibraryGameDetailPage(
+            services: services,
+            game: game,
+            onDestination: (_, _) {},
+          ),
+        ),
       );
-      services.fakeLibrary.entries = [installed];
-      services._metadata!.current.complete(
+      await tester.pumpAndSettle();
+      expect(find.text('390'), findsOneWidget);
+      expect(metadata.refreshes, isEmpty);
+
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pump();
+      expect(metadata.refreshes, [true]);
+      expect(find.text('390'), findsOneWidget);
+      metadata.current.completeError(const FormatException('Fixture: offline'));
+      await tester.pumpAndSettle();
+      expect(find.text('390'), findsOneWidget);
+      expect(
+        find.text(localizationsFor('en').gameLocalMetadataError),
+        findsNothing,
+      );
+
+      metadata.current = Completer<SteamAppInfo>();
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pump();
+      metadata.current.complete(
         SteamAppInfo.fromData(game.appId, {
-          'common': {'name': game.name},
+          'depots': {
+            'branches': {
+              'public': {'buildid': '412'},
+            },
+          },
         }),
+      );
+      await tester.pumpAndSettle();
+      expect(metadata.refreshes, [true, true]);
+      expect(find.text('412'), findsOneWidget);
+      expect(find.text('390'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'local app info supplies launch options before the network and stays visible offline',
+    (tester) async {
+      largeView(tester);
+      final installed = game.copyWith(isInstalled: true);
+      services.fakeLibrary.entries = [installed];
+      services._metadata!.hasCache = false;
+      services.fakeLibrary.localSteamData.data = LocalSteamGameData(
+        appInfo: LocalSteamAppInfoSnapshot(
+          info: SteamAppInfo.fromData(game.appId, {
+            'depots': {
+              'branches': {
+                'public': {'buildid': '401'},
+              },
+            },
+            'config': {
+              'launch': {
+                '0': {
+                  'executable': 'Game.exe',
+                  'description': 'Local safe mode',
+                  'type': 'option1',
+                  'config': {'oslist': 'windows', 'osarch': '64'},
+                },
+              },
+            },
+          }),
+          stamp: 'fixture-local-stamp',
+          readAt: DateTime.now().toUtc(),
+        ),
+        assets: const LocalSteamLibraryAssets(),
       );
       await tester.pumpWidget(
         app(
@@ -284,24 +418,229 @@ void main() {
           ),
         ),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('401'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('game-launch-options-440')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.text('Local safe mode'), findsOneWidget);
+      services._metadata!.current.completeError(
+        const FormatException('Fixture: offline'),
+      );
       await tester.pumpAndSettle();
-      final launch = find.byKey(const ValueKey('online-launch-440'));
+      expect(find.text('401'), findsOneWidget);
+      expect(find.text('Local safe mode'), findsOneWidget);
+      expect(
+        find.text(localizationsFor('en').gameLocalMetadataError),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'local artwork is shown without app info and retained across metadata refresh',
+    (tester) async {
+      largeView(tester);
+      final hero = await tester.runAsync(() async {
+        final recorder = painting.PictureRecorder();
+        painting.Canvas(recorder)
+            .drawColor(const Color(0xff244b75), painting.BlendMode.src);
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(4, 4);
+        picture.dispose();
+        final bytes = await image.toByteData(
+          format: painting.ImageByteFormat.png,
+        );
+        image.dispose();
+        return File('${temp.path}/hero.png').writeAsBytes(
+          bytes!.buffer.asUint8List(bytes.offsetInBytes, bytes.lengthInBytes),
+        );
+      });
+      final metadata = services._metadata!..hasCache = false;
+      services.fakeLibrary.localSteamData.data = LocalSteamGameData(
+        assets: LocalSteamLibraryAssets(heroFile: hero!.path),
+      );
+      await tester.pumpWidget(
+        app(
+          LibraryGameDetailPage(
+            services: services,
+            game: game,
+            onDestination: (_, _) {},
+          ),
+        ),
+      );
+      await tester.pump();
+      final background = find.byKey(const ValueKey('library-game-background'));
+      expect(tester.widget<flapp.AppImage>(background).file?.path, hero.path);
+      metadata.current.completeError(const FormatException('Fixture: offline'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(localizationsFor('en').gameLocalMetadataError),
+        findsNothing,
+      );
+
+      services.fakeLibrary.localSteamData.data = const LocalSteamGameData(
+        assets: LocalSteamLibraryAssets(),
+      );
+      metadata.current = Completer<SteamAppInfo>();
+      await tester.tap(find.byTooltip('Refresh'));
+      await tester.pump();
+      metadata.current.complete(
+        SteamAppInfo.fromData(game.appId, {
+          'depots': {
+            'branches': {
+              'public': {'buildid': '412'},
+            },
+          },
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('412'), findsOneWidget);
+      expect(tester.widget<flapp.AppImage>(background).file?.path, hero.path);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'launch methods combine built-in modes, online options and game metadata',
+    (tester) async {
+      largeView(tester);
+      final installed = game.copyWith(
+        isInstalled: true,
+        installPath: 'Games/Fixture',
+      );
+      services.fakeLibrary.entries = [installed];
+      await tester.pumpWidget(
+        app(
+          LibraryGameDetailPage(
+            services: services,
+            game: installed,
+            onDestination: (_, _) {},
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final launch = find.byKey(const ValueKey('game-launch-options-440'));
       final play = tester.getRect(find.text('Play'));
       final online = tester.getRect(launch);
       expect(online.left, greaterThan(play.right));
       expect(online.center.dy, closeTo(play.center.dy, 1));
+
+      for (final mode in GameLaunchMode.values) {
+        await tester.tap(launch);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        await tester.tap(
+          find.text(switch (mode) {
+            GameLaunchMode.steam => 'Steam launch',
+            GameLaunchMode.steamReadyExecutable =>
+              'Steam ready, then launch program',
+            GameLaunchMode.executableOnly => 'Program only',
+          }),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(services.fakeLibrary.launches.last.appId, game.appId);
+        expect(services.fakeLibrary.launches.last.mode, mode);
+      }
+
+      await tester.tap(launch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.tap(find.text('Goldberg LAN play'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(services.fakeLibrary.lanAppId, game.appId);
+
       for (final args in [
         const ['-onlinefix'],
         const ['-onlinefix', '-realappid'],
       ]) {
         await tester.tap(launch);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Online launch (${args.join(' ')})'));
-        await tester.pumpAndSettle();
-        expect(services.fakeLibrary.launches.last.$1, game.appId);
-        expect(services.fakeLibrary.launches.last.$2, args);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        final item = find.text('Online launch (${args.join(' ')})');
+        await tester.ensureVisible(item);
+        await tester.pump();
+        await tester.tap(item);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(services.fakeLibrary.launches.last.appId, game.appId);
+        expect(services.fakeLibrary.launches.last.launchArguments, args);
       }
-      expect(services.fakeLibrary.launches, hasLength(2));
+
+      await tester.tap(launch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      services._metadata!.current.complete(
+        SteamAppInfo.fromData(game.appId, {
+          'common': {'name': game.name},
+          'config': {
+            'launch': {
+              '0': {
+                'executable': 'Game.exe',
+                'description': 'Launch',
+                'type': 'default',
+                'config': {'oslist': 'windows', 'osarch': '64'},
+              },
+              '3': {
+                'executable': 'Game.exe',
+                'arguments': '-safemode',
+                'description': 'Safe mode',
+                'type': 'option1',
+                'config': {'oslist': 'windows', 'osarch': '64'},
+              },
+              '4': {
+                'executable': 'Legacy.exe',
+                'arguments': '-legacy',
+                'description': 'Legacy mode',
+                'config': {'oslist': 'windows', 'osarch': '32'},
+              },
+              '5': {
+                'executable': 'GameLinux',
+                'description': 'Linux mode',
+                'type': 'option2',
+                'config': {'oslist': 'linux'},
+              },
+            },
+          },
+        }),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Safe mode'), findsOneWidget);
+      expect(find.text('Legacy mode'), findsOneWidget);
+      expect(find.text('Linux mode'), findsNothing);
+
+      await tester.ensureVisible(find.text('Safe mode'));
+      await tester.pump();
+      await tester.tap(find.text('Safe mode'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(services.fakeLibrary.launches.last.steamLaunchOption, 1);
+      expect(services.fakeLibrary.launches.last.gameLaunchOption, isNull);
+
+      await tester.tap(launch);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.ensureVisible(find.text('Legacy mode'));
+      await tester.pump();
+      await tester.tap(find.text('Legacy mode'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(services.fakeLibrary.launches.last.steamLaunchOption, isNull);
+      expect(
+        services.fakeLibrary.launches.last.gameLaunchOption?.executable,
+        'Legacy.exe',
+      );
+      expect(
+        services.fakeLibrary.launches.last.gameLaunchOption?.arguments,
+        '-legacy',
+      );
+      expect(services.fakeLibrary.launches, hasLength(7));
       expect(services.fakeStore.detailRequests, isEmpty);
     },
   );

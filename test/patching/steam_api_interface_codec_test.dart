@@ -53,4 +53,36 @@ void main() {
       isEmpty,
     );
   });
+
+  test('modern interface families match the Goldberg generator', () {
+    expect(
+      SteamApiInterfaceCodec.extract(
+        ascii.encode(
+          'SteamClient020\x00SteamClient017\x00SteamInput006\x00'
+          'SteamMatchGameSearch001\x00SteamParties002\x00'
+          'STEAMREMOTEPLAY_INTERFACE_VERSION001\x00SteamApps001\x00'
+          'STEAMAPPTICKET_INTERFACE_VERSION001\x00'
+          'SteamGameCoordinator001\x00STEAMTIMELINE_INTERFACE_V001\x00'
+          'STEAMINPUT_INTERFACE_VERSION001\x00',
+        ),
+      ),
+      [
+        'STEAMAPPTICKET_INTERFACE_VERSION001',
+        'STEAMREMOTEPLAY_INTERFACE_VERSION001',
+        'STEAMTIMELINE_INTERFACE_V001',
+        'SteamApps001',
+        'SteamClient017',
+        'SteamGameCoordinator001',
+        'SteamInput006',
+        'SteamMatchGameSearch001',
+        'SteamParties002',
+      ],
+    );
+  });
+
+  test('SteamClient020 is retained when SteamClient017 is absent', () {
+    expect(SteamApiInterfaceCodec.extract(ascii.encode('SteamClient020\x00')), [
+      'SteamClient020',
+    ]);
+  });
 }

@@ -11,11 +11,13 @@ import 'package:fl_steam_lua/app/app_services.dart';
 import 'package:fl_steam_lua/app/dashboard_page.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/game_entry.dart';
+import 'package:fl_steam_lua/core/game_launch_mode.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_service.dart';
 import 'package:fl_steam_lua/features/kernel/kernel_service.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
+import 'package:fl_steam_lua/features/library/game_versions.dart';
 import 'package:fl_steam_lua/features/network/cover_cache.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,6 +45,10 @@ class _Library extends LibraryService {
   Future<void> launch(
     int appId, {
     List<String> launchArguments = const [],
+    GameLaunchMode? mode,
+    int? steamLaunchOption,
+    GameLaunch? gameLaunchOption,
+    TaskContext? task,
   }) async => launched.add(appId);
   @override
   Future<void> stop(int appId) async => stopped.add(appId);

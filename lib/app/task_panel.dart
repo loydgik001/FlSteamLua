@@ -238,18 +238,20 @@ class _TaskPanelState extends State<TaskPanel> with TickerProviderStateMixin {
           else
             Positioned.fill(
               top: 20,
-              child: flapp.FadeEdge(
-                extent: fade,
-                child: Align(
-                  alignment: AlignmentDirectional.topEnd,
-                  child: SizedBox(
-                    width: 472,
-                    child: ui.ScrollbarMetricsScope.sheet(
-                      child: flapp.StackedCardList(
-                        clipBehavior: Clip.none,
-                        fadeExtent: fade,
-                        padding: const EdgeInsets.fromLTRB(16, fade, 16, 12),
-                        childrenDelegate: cards,
+              child: ClipRect(
+                child: flapp.FadeEdge(
+                  extent: fade,
+                  child: Align(
+                    alignment: AlignmentDirectional.topEnd,
+                    child: SizedBox(
+                      width: 472,
+                      child: ui.ScrollbarMetricsScope.sheet(
+                        child: flapp.StackedCardList(
+                          clipBehavior: Clip.none,
+                          fadeExtent: fade,
+                          padding: const EdgeInsets.fromLTRB(16, fade, 16, 12),
+                          childrenDelegate: cards,
+                        ),
                       ),
                     ),
                   ),

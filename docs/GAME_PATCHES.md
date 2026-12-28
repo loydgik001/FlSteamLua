@@ -10,7 +10,7 @@
 
 有明确游戏上下文的下载可绑定游戏，一般浏览需在安装时选择目标。目标包含 AppID、安装目录和已安装 Build；文章名称不是 AppID。OnlineFix 搜索可解析 SteamCMD 名称，但不会覆盖手动查询。
 
-准备阶段列出完整包路径，可指定 `archiveRoot`。OnlineFix 根据已有 DLL/EXE 路径解析包装目录；不明确或不匹配的包保留为下载。确认展示目标、文件映射、可执行文件选择和已知兼容性。提交使用同一计划，再检查游戏 Build、安装记录、包和受影响文件摘要。
+所有来源的补丁在准备阶段先根据已有游戏文件对齐路径，去除匹配成功的外层包装目录，保留实际游戏子目录和包根目录的说明文件。无法确定唯一映射时，按压缩包原结构安装；也可指定 `archiveRoot` 作为解压起点。确认展示目标、对齐后的文件映射、可执行文件选择和已知兼容性。提交使用同一计划，再检查游戏 Build、安装记录、包和受影响文件摘要。
 
 直接安装支持 ZIP（含密码）、TAR、TAR.GZ/TGZ、RAR 和 7z。RAR/7z 使用随应用分发的独立 7-Zip。多卷包和 EXE 安装程序仍可下载、导入和打开所在目录，但不直接部署。
 
@@ -30,11 +30,21 @@
 
 ## Goldberg 部署与草稿
 
-Goldberg 与 Steamless 从各自发行历史独立安装，不随应用捆绑。替换工具版本只改工具目录。部署表单可填写游戏目录、AppID、账号、语言和存档路径，并选择 `regular`、`experimental` 或 `steamClient` 布局。
+### 临时局域网联机
 
-服务检查 PE 架构，安装对应 Steam API DLL 或 loader，读取原始接口版本，记录实际 `steam_settings` 位置与文件摘要。`regular` 与 `experimental` 分别在每个实际 Steam API DLL 旁部署配置；`steamClient` 使用根目录 loader 对应的配置。`regular` 是 FlSteamLua 的单人预设，限制 LAN/overlay 类别；这些限制不代表所有上游 regular 二进制都没有 LAN 能力。
+先在「补丁工具 → 离线补丁 → Goldberg 版本」下载 Goldberg。打开游戏详情页或已就绪的联机房间，在「其他启动方式」中选择「Goldberg 局域网联机」。此选项只对本次启动生效，适用于使用 Steam API 且支持相应联机接口的游戏。
 
-三种 GBE 布局每次部署都会按 AppID 读取 `HKCU\Software\Valve\Steam\Apps\<AppID>` 的 `REG_BINARY` 值 `ETicket`，将完整字节编码为 Base64 后写入各实际配置位置的 `steam_settings/configs.user.ini` 中 `[user::general]` 的 `ticket`。注册表值缺失或为空时使用已有 `ticket`，SteamID 采用部署表单所选值。
+应用使用 OnlineFix 兼容预设，按游戏目录中各个 Steam API DLL 的架构临时部署，随后直接运行游戏。启动失败、取消部署或游戏目录内的进程全部退出后，应用还原本次改动的 DLL、AppID 和配置。已有补丁和存档可继续使用。若先退出 FlSteamLua，下次扫描游戏库时会检查未完成的还原，等待游戏退出后再处理。
+
+若其他程序改写了临时文件，应用会跳过冲突文件，并在游戏库中提示。可在数据目录的 `backups/goldberg-lan/<AppID>/launch.json` 查看原件摘要和相对路径。将冲突文件另存并移出原位置后，重新启动游戏即可重试还原。
+
+### 手动部署
+
+Goldberg 与 Steamless 从各自发行历史独立安装，不随应用捆绑。替换工具版本只改工具目录。部署表单可填写游戏目录、AppID、账号、语言和存档路径，并选择 `regular`、`experimental`、`onlineFix` 或 `steamClient` 布局。
+
+服务检查 PE 架构，安装对应 Steam API DLL 或 loader，读取原始接口版本，记录实际 `steam_settings` 位置与文件摘要。`regular` 与 `experimental` 分别在每个实际 Steam API DLL 旁部署配置；`steamClient` 使用根目录 loader 对应的配置。`regular` 是 FlSteamLua 的单人预设，限制 LAN/overlay 类别；这些限制不代表所有上游 regular 二进制都没有 LAN 能力。`onlineFix` 使用 `experimental` 二进制，预设 `disable_lan_only=1`、`disable_networking=0` 和 `offline=0`，默认开启 GBE 实验性覆盖层，供支持 Steam 邀请接口的游戏邀请局域网好友，并允许联机补丁访问外网完成登录。`experimental` 与 `steamClient` 显式写入 `disable_lan_only=0`。
+
+四种 GBE 部署方式每次部署都会按 AppID 读取 `HKCU\Software\Valve\Steam\Apps\<AppID>` 的 `REG_BINARY` 值 `ETicket`，将完整字节编码为 Base64 后写入各实际配置位置的 `steam_settings/configs.user.ini` 中 `[user::general]` 的 `ticket`。注册表值缺失或为空时使用已有 `ticket`，SteamID 采用部署表单所选值。
 
 编辑器中「加密应用票据」行的获取图标打开侧栏，可拖入或选择 TXT／CW 授权文件，也可按当前游戏 AppID 从注册表查找。票据先填入所选配置位置的草稿，点击保存后写入，账号采用当前编辑值。
 

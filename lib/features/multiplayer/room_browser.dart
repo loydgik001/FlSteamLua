@@ -58,6 +58,8 @@ class _RoomBrowserState extends State<_RoomBrowser> {
       );
       final bool submitted;
       if (room != null && room['locked'] != true && !additionalFields) {
+        final ready = await _preparePlayer(context, service);
+        if (!mounted || !ready) return;
         service.start();
         submitted = true;
       } else {

@@ -265,29 +265,27 @@ void main() {
     }
   });
 
-  test(
-    'experimental and Steam client saves permit LAN and overlay edits',
-    () async {
-      for (final build in [
-        OfflinePatchBuild.experimental,
-        OfflinePatchBuild.steamClient,
-      ]) {
-        final profile = await service.load(game.path);
-        final main = profile['configs.main.ini'].withRawText(
-          '[main::connectivity]\nlisten_port=47585\ndisable_networking=0\n',
-        );
-        final overlay = profile['configs.overlay.ini'].withRawText(
-          '[overlay::general]\nenable_experimental_overlay=1\n',
-        );
-        final saved = await service.save(
-          profile.withDocument(main).withDocument(overlay),
-          capabilities: GoldbergCapabilities.fromBuild(build),
-        );
-        expect(saved['configs.main.ini'].rawText, main.rawText);
-        expect(saved['configs.overlay.ini'].rawText, overlay.rawText);
-      }
-    },
-  );
+  test('LAN-capable layouts permit LAN and overlay edits', () async {
+    for (final build in [
+      OfflinePatchBuild.experimental,
+      OfflinePatchBuild.onlineFix,
+      OfflinePatchBuild.steamClient,
+    ]) {
+      final profile = await service.load(game.path);
+      final main = profile['configs.main.ini'].withRawText(
+        '[main::connectivity]\nlisten_port=47585\ndisable_networking=0\n',
+      );
+      final overlay = profile['configs.overlay.ini'].withRawText(
+        '[overlay::general]\nenable_experimental_overlay=1\n',
+      );
+      final saved = await service.save(
+        profile.withDocument(main).withDocument(overlay),
+        capabilities: GoldbergCapabilities.fromBuild(build),
+      );
+      expect(saved['configs.main.ini'].rawText, main.rawText);
+      expect(saved['configs.overlay.ini'].rawText, overlay.rawText);
+    }
+  });
 
   test('supports editing JSON without losing unknown fields', () async {
     const original = '{\n  "known": 1,\n  "new_to_ui": {"keep": true}\n}\n';

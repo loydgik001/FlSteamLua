@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as graphics;
 
@@ -30,10 +31,12 @@ import 'plugin_manager.dart';
 import 'port_picker.dart';
 import 'plugin_icon.dart';
 import 'port_plan.dart';
+import 'room_game_launch.dart';
 
 part 'multiplayer_setup.dart';
 part 'multiplayer_lobby.dart';
 part 'multiplayer_preferences.dart';
+part 'player_profile.dart';
 part 'room_browser.dart';
 part 'room_appearance.dart';
 part 'room_artwork.dart';
@@ -253,6 +256,13 @@ class _MultiplayerPageState extends _MultiplayerScreenState<MultiplayerPage> {
         return;
       }
       service.choose(plugin);
+      final protocol = plugin.roomProtocol;
+      final previousProtocol = previous['protocol'];
+      if (protocol != null &&
+          previousProtocol is String &&
+          protocol.choices.containsKey(previousProtocol)) {
+        service.update(protocol.key, previousProtocol);
+      }
       final mode = plugin.networkMode;
       final previousMode = previous['mode'];
       if (mode != null &&
@@ -275,6 +285,10 @@ class _MultiplayerPageState extends _MultiplayerScreenState<MultiplayerPage> {
     final roomKey = service.plugin!.roomNameKey;
     if (previous != null && host && roomKey != null) {
       service.update(roomKey, previous['room'] as String);
+    }
+    if (!host && service.canBrowse) {
+      final ready = await _preparePlayer(context, service);
+      if (!mounted || !ready) return;
     }
     if (!host && service.canBrowse) {
       await _push<void>(
@@ -498,19 +512,28 @@ class _MultiplayerPageState extends _MultiplayerScreenState<MultiplayerPage> {
       return flapp.AppScaffold(
         title: text.mpTitle,
         isLoading: service.loading || service.saving,
-        actions: [
-          flapp.DashboardIconButton(
-            glyph: flapp.AppGlyphs.puzzle,
-            tooltip: text.mpPluginManager,
-            onPressed: _plugins,
-          ),
-          flapp.DashboardIconButton(
-            glyph: flapp.AppGlyphs.settings,
-            tooltip: text.mpCoreSettings,
-            onPressed: service.core == null
-                ? null
-                : () => _coreSettings(context, service),
-          ),
+        actionGroups: [
+          if (plugin?.account != null)
+            [
+              _PlayerButton(
+                key: ValueKey((plugin, service.anonymous)),
+                service: service,
+              ),
+            ],
+          [
+            flapp.DashboardIconButton(
+              glyph: flapp.AppGlyphs.puzzle,
+              tooltip: text.mpPluginManager,
+              onPressed: _plugins,
+            ),
+            flapp.DashboardIconButton(
+              glyph: flapp.AppGlyphs.settings,
+              tooltip: text.mpCoreSettings,
+              onPressed: service.core == null
+                  ? null
+                  : () => _coreSettings(context, service),
+            ),
+          ],
         ],
         body: ui.NullStatusSwitcher(
           isLoading: service.loading && plugin == null,
@@ -549,7 +572,9 @@ class _HistoryRow extends StatelessWidget {
     final name = plugin == null
         ? entry['plugin'] as String
         : _label(context, plugin.name);
-    final mode = plugin?.networkMode?.choices[entry['mode']];
+    final mode =
+        plugin?.networkMode?.choices[entry['mode']] ??
+        plugin?.roomProtocol?.choices[entry['protocol']];
     final date = DateFormat('MM/dd HH:mm')
         .format(DateTime.fromMillisecondsSinceEpoch(entry['time'] as int));
     final title = [

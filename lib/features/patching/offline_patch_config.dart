@@ -1,4 +1,12 @@
-enum OfflinePatchBuild { regular, experimental, steamClient }
+enum OfflinePatchBuild {
+  regular,
+  experimental,
+  steamClient,
+  onlineFix;
+
+  String get binaryDirectory =>
+      this == OfflinePatchBuild.onlineFix ? 'experimental' : name;
+}
 
 class OfflinePatchConfigException implements Exception {
   const OfflinePatchConfigException(this.field, this.reason);
@@ -15,12 +23,13 @@ class OfflinePatchConfig {
   OfflinePatchConfig({
     this.build = OfflinePatchBuild.regular,
     this.language = 'english',
-    this.steamId = '76561197960287930',
+    this.steamId = defaultSteamId,
     this.accountName = 'Goldberg',
     this.useSteamSavePath = false,
     this.steamSavePath = '',
   });
 
+  static const defaultSteamId = '76561197960287930';
   static const languages = [
     'arabic',
     'bulgarian',
@@ -102,7 +111,7 @@ class OfflinePatchConfig {
     final config = OfflinePatchConfig(
       build: build,
       language: read('language', 'english'),
-      steamId: read('steamId', '76561197960287930'),
+      steamId: read('steamId', defaultSteamId),
       accountName: read('accountName', 'Goldberg'),
       useSteamSavePath: read('useSteamSavePath', false),
       steamSavePath: read('steamSavePath', ''),

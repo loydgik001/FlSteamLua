@@ -17,6 +17,7 @@ import 'package:fl_steam_lua/app/theme_settings_page.dart';
 import 'package:fl_steam_lua/app/task_panel.dart';
 import 'package:fl_steam_lua/core/app_release.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/game_launch_mode.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_redirect_plugin_page.dart';
@@ -516,6 +517,38 @@ void main() {
     expect(find.text('中文'), findsWidgets);
     expect(find.text('English'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('default game launch mode is selected and persisted', (
+    tester,
+  ) async {
+    await render(tester);
+    expect(
+      services.settings.gameLaunchMode,
+      GameLaunchMode.steamReadyExecutable,
+    );
+    final selector = find.byKey(const ValueKey('game-launch-mode-selector'));
+    await reveal(tester, selector);
+    expect(find.text('Steam 就绪后启动程序'), findsWidgets);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    expect(find.text('仅启动程序'), findsOneWidget);
+    expect(find.text('Goldberg 局域网联机'), findsNothing);
+    final option = tester
+        .widget<ui.PopupMenu>(find.byType(ui.PopupMenu))
+        .items
+        .singleWhere((item) => item.label == '仅启动程序');
+    await tester.runAsync(() async {
+      option.onPressed!.call();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+    await tester.pumpAndSettle();
+    expect(services.settings.gameLaunchMode, GameLaunchMode.executableOnly);
+    final loaded = SettingsStore(services.paths);
+    await tester.runAsync(loaded.load);
+    expect(loaded.gameLaunchMode, GameLaunchMode.executableOnly);
+    loaded.dispose();
+    expect(find.text('仅启动程序'), findsWidgets);
   });
 
   testWidgets('settings rows omit redundant path and source subtitles', (

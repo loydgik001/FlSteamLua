@@ -21,12 +21,14 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../core/app_changelog.dart';
 import '../core/app_release.dart';
+import '../core/game_launch_mode.dart';
 import '../core/release_repository.dart';
 import '../core/settings_store.dart';
 import '../features/cloud/cloud_redirect_plugin_page.dart';
 import '../features/kernel/kernel_install_paths.dart';
 import '../features/kernel/kernel_models.dart';
 import '../features/kernel/kernel_settings_page.dart';
+import '../features/library/game_launch_presentation.dart';
 import '../features/library/lua_directories_page.dart';
 import '../features/library/library_service.dart';
 import '../features/logs/logs_page.dart';
@@ -171,6 +173,22 @@ class SettingsPage extends StatelessWidget {
                 subtitle: Text(_themeValue(context, values.theme.value)),
                 onPressed: () =>
                     onOpenPage(ThemeSettingsPage(settings: settings)),
+              ),
+              flapp.ListItem<GameLaunchMode>.options(
+                key: const ValueKey('game-launch-mode-selector'),
+                leading: ui.GlyphIcon(flapp.AppGlyphs.playPause(0), size: 20),
+                title: Text(context.l10n.defaultGameLaunchMethod),
+                subtitle: Text(
+                  gameLaunchModeDescription(
+                    context.l10n,
+                    values.gameLaunchMode.value,
+                  ),
+                ),
+                options: GameLaunchMode.values,
+                value: values.gameLaunchMode.value,
+                textBuilder: (mode) => gameLaunchModeLabel(context.l10n, mode),
+                onChanged: (mode) =>
+                    showAction(context, () => values.gameLaunchMode.set(mode)),
               ),
               _SettingsRow(
                 key: const ValueKey('steam-file-settings'),

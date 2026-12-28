@@ -1,9 +1,13 @@
+import 'dart:io';
+
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as ui;
 
 import '../../l10n/localization.dart';
 import 'game_versions.dart';
+
+enum _ArtworkKind { portrait, hero, header, logo }
 
 class GameArtwork extends StatelessWidget {
   const GameArtwork({super.key, required this.version});
@@ -14,29 +18,64 @@ class GameArtwork extends StatelessWidget {
   Widget build(BuildContext context) {
     final labels = context.l10n;
     final items = [
-      if (version.portraitUrl.isNotEmpty)
-        (version.portraitUrl, labels.gameArtworkPortrait, 2 / 3),
-      if (version.heroUrl.isNotEmpty)
-        (version.heroUrl, labels.gameArtworkHero, 3840 / 1240),
-      if (version.headerUrl.isNotEmpty)
-        (version.headerUrl, labels.gameArtworkHeader, 920 / 430),
-      if (version.logoUrl.isNotEmpty)
-        (version.logoUrl, labels.gameArtworkLogo, 16 / 9),
+      if (version.portraitFile != null || version.portraitUrl.isNotEmpty)
+        (
+          kind: _ArtworkKind.portrait,
+          url: version.portraitUrl,
+          label: labels.gameArtworkPortrait,
+          ratio: 2 / 3,
+          file: version.portraitFile,
+        ),
+      if (version.heroFile != null || version.heroUrl.isNotEmpty)
+        (
+          kind: _ArtworkKind.hero,
+          url: version.heroUrl,
+          label: labels.gameArtworkHero,
+          ratio: 3840 / 1240,
+          file: version.heroFile,
+        ),
+      if (version.headerFile != null || version.headerUrl.isNotEmpty)
+        (
+          kind: _ArtworkKind.header,
+          url: version.headerUrl,
+          label: labels.gameArtworkHeader,
+          ratio: 920 / 430,
+          file: version.headerFile,
+        ),
+      if (version.logoFile != null || version.logoUrl.isNotEmpty)
+        (
+          kind: _ArtworkKind.logo,
+          url: version.logoUrl,
+          label: labels.gameArtworkLogo,
+          ratio: 16 / 9,
+          file: version.logoFile,
+        ),
     ];
-    final urls = [for (final item in items) item.$1];
+    final urls = [for (final item in items) item.url];
+    final providers = <ImageProvider<Object>>[
+      for (final item in items)
+        if (item.file case final file?)
+          FileImage(File(file))
+        else
+          NetworkImage(item.url),
+    ];
     Widget image(int index) {
-      final (url, name, _) = items[index];
-      final isLogo = url == version.logoUrl;
+      final item = items[index];
+      final isLogo = item.kind == _ArtworkKind.logo;
       return Semantics(
-        label: name,
+        label: item.label,
         button: true,
         child: ui.PressSurface(
           fill: const Color(0xff1b2635),
           shape: ui.AppShape.md,
           clipsChild: true,
           childFills: true,
-          onPressed: () =>
-              flapp.showImagePreview(context, urls: urls, initialIndex: index),
+          onPressed: () => flapp.showImagePreview(
+            context,
+            urls: urls,
+            providers: providers,
+            initialIndex: index,
+          ),
           child: Stack(
             fit: StackFit.expand,
             children: [
@@ -45,7 +84,8 @@ class GameArtwork extends StatelessWidget {
                     ? const EdgeInsets.fromLTRB(20, 14, 20, 32)
                     : EdgeInsets.zero,
                 child: flapp.AppImage(
-                  url: url,
+                  url: item.url,
+                  provider: providers[index],
                   fit: isLogo ? BoxFit.contain : BoxFit.cover,
                   placeholder: const SizedBox.shrink(),
                 ),
@@ -64,7 +104,7 @@ class GameArtwork extends StatelessWidget {
                       vertical: 5,
                     ),
                     child: Text(
-                      name,
+                      item.label,
                       style: ui.AppTextStyle.caption1
                           .of(context, emphasized: true)
                           .copyWith(color: ui.Colors.white),
@@ -95,7 +135,7 @@ class GameArtwork extends StatelessWidget {
                   child: Column(
                     spacing: gap,
                     children: [
-                      AspectRatio(aspectRatio: items[1].$3, child: image(1)),
+                      AspectRatio(aspectRatio: items[1].ratio, child: image(1)),
                       Expanded(
                         child: Row(
                           spacing: gap,
@@ -119,10 +159,13 @@ class GameArtwork extends StatelessWidget {
           children: [
             for (final (index, item) in items.indexed)
               SizedBox(
-                width: item.$1 == version.heroUrl
+                width: item.kind == _ArtworkKind.hero
                     ? width
                     : ((width - gap) / 2).clamp(0, 420),
-                child: AspectRatio(aspectRatio: item.$3, child: image(index)),
+                child: AspectRatio(
+                  aspectRatio: item.ratio,
+                  child: image(index),
+                ),
               ),
           ],
         );

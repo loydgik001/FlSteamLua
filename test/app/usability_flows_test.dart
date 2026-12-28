@@ -44,6 +44,7 @@ class _KeyCache extends KeyCacheService {
     int appId, {
     TaskContext? task,
     bool forceRefresh = false,
+    String? localAppInfoStamp,
   }) async => SteamAppInfo.fromData(appId, {
     'common': {'name': 'Fixture game', 'type': 'Game'},
     'depots': <String, dynamic>{},

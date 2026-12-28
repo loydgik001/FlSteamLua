@@ -19,8 +19,9 @@ import 'package:win32_registry/win32_registry.dart';
 
 import '../../core/app_paths.dart';
 import '../../core/async_setting.dart';
-import '../../core/resource_coordinator.dart';
 import '../../core/game_entry.dart';
+import '../../core/game_launch_mode.dart';
+import '../../core/resource_coordinator.dart';
 import '../../core/settings_store.dart';
 import '../../core/steam_process_actions.dart';
 import '../../core/task_center.dart';
@@ -32,8 +33,14 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import '../kernel/kernel_install_paths.dart';
 import '../kernel/kernel_models.dart';
+import '../patching/offline_patch_backup.dart';
+import '../patching/offline_patch_service.dart';
+import '../patching/patching_service.dart' show TemporaryGoldbergPatch;
 import 'kv1.dart';
 import 'file_recovery.dart';
+import 'game_launch_command.dart';
+import 'game_versions.dart';
+import 'local_steam_data.dart';
 import 'lua_directories.dart';
 import 'lua_resources.dart';
 import 'manifest_pins.dart';
@@ -56,6 +63,14 @@ typedef LibraryProcessStarter = Future<void> Function(
 });
 typedef LibraryUriOpener = Future<bool> Function(Uri uri);
 typedef LibraryAutoLoginWriter = Future<void> Function(String accountName);
+typedef SteamRegistryReadyReader = bool Function();
+typedef LibraryGameStarter = Future<Process> Function(
+  String executable,
+  List<String> arguments, {
+  String? workingDirectory,
+  Map<String, String>? environment,
+  bool runInShell,
+});
 
 typedef _LuaState = ({String path, bool enabled, bool versionPinned});
 typedef _LuaLocation = ({
@@ -95,9 +110,11 @@ class ImportResult {
 }
 
 class _GameSession {
-  _GameSession(this.process, this.executablePath);
+  _GameSession(this.process, this.executablePath, this.lanPatch);
   final Process process;
   final String executablePath;
+  final TemporaryGoldbergPatch? lanPatch;
+  late final Future<void> finished;
 }
 
 class _PendingLuaValidation {
@@ -114,22 +131,32 @@ class LibraryService extends ChangeNotifier {
   LibraryService({
     required this.paths,
     required this.settings,
+    this.offlinePatch,
     LibraryProcessRunner? processRunner,
     LibraryProcessStarter? processStarter,
+    LibraryGameStarter? gameStarter,
     LibraryUriOpener? uriOpener,
     LibraryAutoLoginWriter? autoLoginWriter,
     ProcessSnapshotReader? processSnapshotReader,
     ObservedProcessStopper? observedProcessStopper,
     DedicatedSteamLauncher? dedicatedLauncher,
     String? dedicatedRoot,
+    SteamRegistryReadyReader? steamRegistryReadyReader,
+    Future<void> Function(Duration)? steamReadyDelay,
+    Duration? steamReadyTimeout,
     Future<void> Function(Duration)? validationDelay,
     Future<bool> Function()? canApplyManifestOverrides,
   }) : _run = processRunner ?? _runProcess,
        _startSteamProcess = processStarter ?? _startDetached,
+       _startGameProcess = gameStarter ?? _startGameProcessDefault,
        _open = uriOpener ?? _openUri,
        _writeAutoLogin = autoLoginWriter ?? _writeAutoLoginUser,
        _readProcesses = processSnapshotReader ?? readRunningProcesses,
        _stopObserved = observedProcessStopper ?? stopObservedProcess,
+       _steamRegistryReady =
+           steamRegistryReadyReader ?? _steamRegistryReadyFromWindows,
+       _steamReadyDelay = steamReadyDelay ?? Future<void>.delayed,
+       _steamReadyTimeout = steamReadyTimeout ?? const Duration(seconds: 60),
        _validationDelay = validationDelay ?? Future<void>.delayed,
        _canApplyManifestOverrides =
            canApplyManifestOverrides ?? (() async => true),
@@ -142,13 +169,19 @@ class LibraryService extends ChangeNotifier {
 
   final AppPaths paths;
   late final FileRecoveryStore fileRecovery = FileRecoveryStore(paths: paths);
+  final LocalSteamDataReader localSteamData = LocalSteamDataReader();
   final SettingsStore settings;
+  final OfflinePatchService? offlinePatch;
   final LibraryProcessRunner _run;
   final LibraryProcessStarter _startSteamProcess;
+  final LibraryGameStarter _startGameProcess;
   final LibraryUriOpener _open;
   final LibraryAutoLoginWriter _writeAutoLogin;
   final ProcessSnapshotReader _readProcesses;
   final ObservedProcessStopper _stopObserved;
+  final SteamRegistryReadyReader _steamRegistryReady;
+  final Future<void> Function(Duration) _steamReadyDelay;
+  final Duration _steamReadyTimeout;
   final Future<void> Function(Duration) _validationDelay;
   final Future<bool> Function() _canApplyManifestOverrides;
   final Map<int, _PendingLuaValidation> _pendingLuaValidations = {};
@@ -160,6 +193,9 @@ class LibraryService extends ChangeNotifier {
   List<String> _warnings = [];
   String? _steamPath;
   final Map<int, _GameSession> _sessions = {};
+  final _launching = <int>{};
+  final _pendingLan = <int, TemporaryGoldbergPatch>{};
+  final _lanWarnings = <int, String>{};
   Map<int, List<RunningProcess>> _observedProcesses = {};
   Map<int, String> _monitoredExecutables = {};
   Timer? _processTimer;
@@ -364,6 +400,7 @@ class LibraryService extends ChangeNotifier {
   List<GameEntry> get games => List.unmodifiable(_games);
   List<SteamLocalAccount> get accounts => List.unmodifiable(_accounts);
   List<String> get warnings => List.unmodifiable([
+    ..._lanWarnings.values,
     ..._warnings,
     ?_processWarning,
     ?luaReconciliationError?.toString(),
@@ -453,6 +490,7 @@ class LibraryService extends ChangeNotifier {
 
   Future<void> _refreshRunningProcesses() async {
     final previousWarning = _processWarning;
+    final pending = _pendingLan.values.toList();
     var changed = false;
     try {
       final processes = await _readProcesses();
@@ -469,6 +507,27 @@ class LibraryService extends ChangeNotifier {
       }
       for (final entry in _monitoredExecutables.entries) {
         target(entry.key, entry.value);
+      }
+      for (final patch in pending) {
+        // A launcher may have handed the game to another executable.
+        final running = processes.where(
+          (process) => p.isWithin(patch.directory, process.executablePath),
+        );
+        if (running.isNotEmpty) {
+          for (final process in running) {
+            target(patch.appId, process.executablePath);
+          }
+          continue;
+        }
+        try {
+          await patch.restore();
+          _lanWarnings.remove(patch.appId);
+        } on OfflinePatchBackupException catch (error) {
+          _lanWarnings[patch.appId] =
+              '${localizationsFor(settings.language).gameLaunchLanRestoreFailed} (${patch.appId}) ${error.details}';
+        }
+        _pendingLan.remove(patch.appId);
+        changed = true;
       }
       final observed = <int, List<RunningProcess>>{};
       for (final process in processes) {
@@ -522,7 +581,7 @@ class LibraryService extends ChangeNotifier {
       p.normalize(p.absolute(path)).toLowerCase();
 
   bool _syncRunningState() {
-    final running = runningExecutables.keys.toSet();
+    final running = {...runningExecutables.keys, ..._pendingLan.keys};
     List<GameEntry>? updated;
     for (var index = 0; index < _games.length; index++) {
       final game = _games[index];
@@ -551,9 +610,42 @@ class LibraryService extends ChangeNotifier {
     );
   }
 
+  static Future<Process> _startGameProcessDefault(
+    String executable,
+    List<String> arguments, {
+    String? workingDirectory,
+    Map<String, String>? environment,
+    bool runInShell = false,
+  }) => Process.start(
+    executable,
+    arguments,
+    workingDirectory: workingDirectory,
+    environment: environment,
+    runInShell: runInShell,
+  );
+
   static Future<bool> _openUri(Uri uri) => uri.scheme == 'file'
       ? openFolder(uri.toFilePath(windows: Platform.isWindows))
       : launchUrl(uri, mode: LaunchMode.externalApplication);
+
+  static bool _steamRegistryReadyFromWindows() {
+    if (!Platform.isWindows) return false;
+    RegistryKey? key;
+    try {
+      key = Registry.openPath(
+        RegistryHive.currentUser,
+        path: r'Software\Valve\Steam\ActiveProcess',
+        desiredAccessRights: AccessRights.readOnly,
+      );
+      final pid = key.getIntValue('pid');
+      final activeUser = key.getIntValue('ActiveUser');
+      return pid != null && pid > 0 && activeUser != null && activeUser != 0;
+    } on WindowsException {
+      return false;
+    } finally {
+      key?.close();
+    }
+  }
 
   static Future<void> _writeAutoLoginUser(String accountName) async {
     final key = Registry.openPath(
@@ -669,7 +761,10 @@ class LibraryService extends ChangeNotifier {
           .toList();
       _confirmLuaStates();
       _accounts = await listAccounts();
-      if (_processTimer != null) await refreshRunningProcesses();
+      await _resumeLanPatches();
+      if (_processTimer != null || _pendingLan.isNotEmpty) {
+        await refreshRunningProcesses();
+      }
       context?.report('Found ${_games.length} games', 1);
     } finally {
       _scanWork = null;
@@ -1627,41 +1722,201 @@ class LibraryService extends ChangeNotifier {
     }
   }
 
+  Future<void> _resumeLanPatches() async {
+    final storage = TemporaryGoldbergPatch.storage(paths);
+    if (!await storage.exists()) return;
+    await for (final item in storage.list(followLinks: false)) {
+      if (item is! Directory) continue;
+      final appId = int.tryParse(p.basename(item.path));
+      if (appId == null ||
+          _sessions.containsKey(appId) ||
+          _pendingLan.containsKey(appId) ||
+          _launching.contains(appId)) {
+        continue;
+      }
+      final directory = _games
+          .where((game) => game.appId == appId && game.isInstalled)
+          .firstOrNull
+          ?.installPath;
+      if (directory == null) continue;
+      final patch = TemporaryGoldbergPatch(paths, appId, directory);
+      if (await patch.pending &&
+          !_disposed &&
+          !_launching.contains(appId) &&
+          !PatchDirectoryLock.held(directory)) {
+        _pendingLan[appId] = patch..acquire();
+      }
+    }
+  }
+
+  Future<void> _withLaunch(
+    int appId,
+    TaskContext? task,
+    Future<void> Function(GameEntry game) start,
+  ) async {
+    final game = _game(appId);
+    if (game.isRunning ||
+        _pendingLan.containsKey(appId) ||
+        !_launching.add(appId)) {
+      throw StateError('Game is already running');
+    }
+    try {
+      task?.checkCancelled();
+      if (game.installPath case final directory?) {
+        final previous = TemporaryGoldbergPatch(paths, appId, directory);
+        if (await previous.pending) {
+          await _checkGameStopped(directory);
+          previous.acquire();
+          await previous.restore();
+          _lanWarnings.remove(appId);
+          _emit();
+        }
+      }
+      task?.checkCancelled();
+      await start(game);
+    } finally {
+      _launching.remove(appId);
+    }
+  }
+
+  Future<void> _checkGameStopped(String directory) async {
+    final processes = await _readProcesses();
+    if (processes.any(
+      (process) => p.isWithin(directory, process.executablePath),
+    )) {
+      throw StateError('Game is already running');
+    }
+  }
+
+  Future<void> launchGoldbergLan(int appId, {TaskContext? task}) =>
+      _withLaunch(appId, task, (game) async {
+        final directory = game.installPath;
+        final executable = game.executablePath;
+        if (!game.isInstalled ||
+            directory == null ||
+            executable == null ||
+            !await File(executable).exists()) {
+          throw const GameLaunchException(GameLaunchFailure.executableMissing);
+        }
+        await _checkGameStopped(directory);
+        final local = await LocalGameVersion.read(game);
+        final account = _accounts.firstOrNull;
+        final service = offlinePatch;
+        if (service == null) throw const OfflinePatchException('notInstalled');
+        final patch = await service.prepareGoldbergLan(
+          directory,
+          appId: appId,
+          executable: executable,
+          steamId: account?.steamId,
+          playerName: account?.personaName,
+          language: local?.language,
+          task: task,
+        );
+        try {
+          task?.checkCancelled();
+          await _launchExecutable(
+            appId,
+            game,
+            executable,
+            const [],
+            lanPatch: patch,
+          );
+        } catch (_) {
+          await patch.restore();
+          rethrow;
+        }
+      });
+
   Future<void> launch(
     int appId, {
     List<String> launchArguments = const [],
-  }) async {
-    final game = _game(appId);
-    if (game.isRunning) {
-      throw StateError('Game is already running');
+    GameLaunchMode? mode,
+    int? steamLaunchOption,
+    GameLaunch? gameLaunchOption,
+    TaskContext? task,
+  }) => _withLaunch(appId, task, (game) async {
+    if (steamLaunchOption != null) {
+      await _launchSteamUri('steam://launch/$appId/option$steamLaunchOption');
+      return;
     }
-    final executable = game.executablePath;
-    // OnlineFix hooks Steam's game launch, so it must not launch the EXE directly.
-    if (launchArguments.contains('-onlinefix') ||
-        executable == null ||
-        !await File(executable).exists()) {
-      final uri = launchArguments.isEmpty
-          ? 'steam://rungameid/$appId'
-          : 'steam://run/$appId//${Uri.encodeComponent(launchArguments.join(' '))}/';
+    if (gameLaunchOption != null) {
+      final command = resolveGameLaunchCommand(game, gameLaunchOption);
+      await _launchExecutable(
+        appId,
+        game,
+        command.executable,
+        command.arguments,
+        workingDirectory: command.workingDirectory,
+        runInShell: command.runInShell,
+      );
+      return;
+    }
+    final selectedMode = launchArguments.contains('-onlinefix')
+        ? GameLaunchMode.steam
+        : mode ?? settings.gameLaunchMode;
+    final uri = launchArguments.isEmpty
+        ? 'steam://rungameid/$appId'
+        : 'steam://run/$appId//${Uri.encodeComponent(launchArguments.join(' '))}/';
+    if (selectedMode == GameLaunchMode.steam) {
       await _launchSteamUri(uri);
       return;
     }
-    if (Platform.isWindows) {
-      await startSteam();
+    final executable = game.executablePath;
+    final executableExists =
+        executable != null && await File(executable).exists();
+    if (!executableExists) {
+      if (selectedMode == GameLaunchMode.steamReadyExecutable) {
+        await _launchSteamUri(uri);
+        return;
+      }
+      throw const GameLaunchException(GameLaunchFailure.executableMissing);
     }
-    final process = await Process.start(
+    if (selectedMode == GameLaunchMode.steamReadyExecutable) {
+      if (Platform.isWindows) {
+        await startSteam();
+        await _waitForSteamReady(task);
+      }
+    }
+    await _launchExecutable(appId, game, executable, launchArguments);
+  });
+
+  Future<void> _waitForSteamReady(TaskContext? task) async {
+    final watch = Stopwatch()..start();
+    while (!_steamRegistryReady()) {
+      task?.checkCancelled();
+      if (watch.elapsed >= _steamReadyTimeout) {
+        throw const GameLaunchException(GameLaunchFailure.steamNotReady);
+      }
+      await _steamReadyDelay(const Duration(milliseconds: 250));
+    }
+    task?.checkCancelled();
+  }
+
+  Future<void> _launchExecutable(
+    int appId,
+    GameEntry game,
+    String executable,
+    List<String> arguments, {
+    String? workingDirectory,
+    bool runInShell = false,
+    TemporaryGoldbergPatch? lanPatch,
+  }) async {
+    final process = await _startGameProcess(
       executable,
-      launchArguments,
-      workingDirectory: p.dirname(executable),
+      arguments,
+      workingDirectory: workingDirectory ?? p.dirname(executable),
       environment: {'SteamAppId': '$appId', 'SteamGameId': '$appId'},
+      runInShell: runInShell,
     );
     // Drain redirected streams so a verbose game cannot block on a full pipe.
     unawaited(process.stdout.drain<void>());
     unawaited(process.stderr.drain<void>());
-    final session = _GameSession(process, executable);
+    final session = _GameSession(process, executable, lanPatch);
     _sessions[appId] = session;
+    session.finished = process.exitCode.then(
+      (_) => _finishSession(appId, session),
+    );
     _replace(game.copyWith(isRunning: true));
-    unawaited(process.exitCode.then((_) => _finishSession(appId, session)));
   }
 
   Future<void> stop(int appId) async {
@@ -1695,10 +1950,10 @@ class LibraryService extends ChangeNotifier {
     } else if (!session.process.kill()) {
       throw StateError('Unable to stop game process');
     }
-    await session.process.exitCode;
+    await session.finished;
   }
 
-  void _finishSession(int appId, _GameSession session) {
+  Future<void> _finishSession(int appId, _GameSession session) async {
     if (!identical(_sessions[appId], session)) return;
     _sessions.remove(appId);
     _observedProcesses[appId]?.removeWhere(
@@ -1706,6 +1961,13 @@ class LibraryService extends ChangeNotifier {
     );
     if (_observedProcesses[appId]?.isEmpty ?? false) {
       _observedProcesses.remove(appId);
+    }
+    if (session.lanPatch case final patch?) {
+      _pendingLan[appId] = patch;
+      // The snapshot must be newer than the exit of the starting process.
+      await _processRefresh;
+      await refreshRunningProcesses();
+      return;
     }
     _syncRunningState();
     _emit();
@@ -2768,6 +3030,14 @@ class LibraryService extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    for (final session in _sessions.values) {
+      session.lanPatch?.release();
+    }
+    for (final patch in _pendingLan.values) {
+      patch.release();
+    }
+    _pendingLan.clear();
+    _sessions.clear();
     for (final control in _steamUpdateControls.values) {
       control.dispose();
     }

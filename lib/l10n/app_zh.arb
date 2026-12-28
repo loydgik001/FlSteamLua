@@ -332,9 +332,25 @@
   "stopGame": "关闭游戏",
   "play": "开始游玩",
   "onlineLaunch": "联机启动",
-  "onlineLaunchOptions": "联机启动参数",
+  "onlineLaunchOptions": "联机启动方式",
   "onlineFixOnly": "联机启动（-onlinefix）",
   "onlineFixWithRealAppId": "联机启动（-onlinefix -realappid）",
+  "otherLaunchMethods": "其他启动方式",
+  "gameLaunchModes": "启动方式",
+  "defaultGameLaunchMethod": "默认游戏启动方式",
+  "gameLaunchModeSteam": "Steam 启动",
+  "gameLaunchModeSteamReady": "Steam 就绪后启动程序",
+  "gameLaunchModeExecutableOnly": "仅启动程序",
+  "gameLaunchModeGoldbergLan": "Goldberg 局域网联机",
+  "gameLaunchModeGoldbergLanDescription": "临时部署，游戏退出后还原",
+  "gameLaunchLanRestoreFailed": "无法还原 Goldberg 临时补丁。请关闭游戏并检查文件后重试启动。",
+  "gameLaunchModeSteamDescription": "由 Steam 处理启动队列并传递其配置的启动参数。",
+  "gameLaunchModeSteamReadyDescription": "启动 Steam，等待客户端就绪后再直接运行游戏程序。",
+  "gameLaunchModeExecutableOnlyDescription": "不启动或检查 Steam，直接运行游戏程序。",
+  "steamNotReady": "Steam 未在限定时间内完成启动或登录。",
+  "gameExecutableMissing": "未找到游戏可执行文件，无法直接启动。",
+  "gameLaunchInvalidExecutable": "游戏启动项中的可执行文件路径无效。",
+  "gameLaunchInvalidArguments": "游戏启动项中的启动参数格式无效。",
   "installWithSteam": "在 Steam 中安装",
   "getLuaManifests": "获取 Lua / 清单",
   "addToLibrary": "添加到 Lua 库",
@@ -1771,7 +1787,6 @@
   "backToResults": "返回搜索结果",
   "searchOnlineFixes": "搜索联机补丁",
   "patchDownloadAndInstall": "下载并安装",
-  "patchAutomaticPlacementFailed": "无法确定补丁在此游戏中的安装位置。下载文件已保留在本地补丁中，请核对补丁与游戏版本后再安装。",
   "spacewar480Multiplayer": "480 联机",
   "withAKernelThatSupportsOst480MultiplayerLaunchOptionsMapTheGameToSpacewarBothPlayersM": "使用 OST 内核的 480 联机功能时，通过启动参数将当前游戏映射到 Spacewar。双方均需使用相同的联机方式。",
   "setup": "启用步骤",
@@ -4356,6 +4371,8 @@
   "offlinePatchBuildMode": "部署方式",
   "offlinePatchBuildSingle": "单机 · 标准 Steam API",
   "offlinePatchBuildLan": "局域网联机 · Steam API",
+  "offlinePatchBuildOnlineFix": "局域网联机 · OnlineFix 兼容",
+  "offlinePatchBuildOnlineFixHelp": "允许联机补丁访问外网完成登录，并启用 GBE 局域网功能和覆盖层，供支持 Steam 邀请接口的游戏邀请局域网好友。",
   "offlinePatchBuildClient": "局域网联机 · SteamClient 注入",
   "offlinePatchGameExecutable": "游戏主程序",
   "offlinePatchSteamSavePath": "使用 Steam 存档路径",
@@ -4487,7 +4504,9 @@
   "mpPickerMap": "映射到其他端口",
   "mpPickerExposed": "映射端口",
   "mpPickerConflict": "同一协议的映射端口重复，请移除冲突项或更换映射端口。",
-  "mpPickerLimit": "最多可添加 128 个端口并跟踪 32 个程序。",
+  "mpPickerLimit": "最多可跟踪 32 个程序。",
+  "mpPickerOnePort": "只能共享一个端口。选择新端口或跟踪程序会替换当前选择。",
+  "mpPickerUnsupported": "请在「已选择」中移除协议不受支持的端口。",
   "mpPickerInvalid": "已保存的端口设置无效，请重新选择。",
   "mpPickerProcesses": "本机进程",
   "mpPickerSearch": "搜索进程名或端口",
@@ -4502,7 +4521,7 @@
   },
   "mpPickerAddAll": "添加该进程的所有可见端口",
   "mpPickerTrack": "跟踪",
-  "mpPickerTrackHelp": "跟踪会按程序完整路径自动共享新开的端口，并在端口关闭时停止共享。列表筛选仅影响显示。",
+  "mpPickerTrackHelp": "跟踪会按程序完整路径查找监听端口。列表筛选仅影响显示。",
   "mpPickerExclude": "跟踪时排除的端口",
   "mpPickerExcludeInvalid": "请用英文逗号分隔端口或范围，例如 80,443,9000-9010。",
   "mpPickerNoPorts": "未找到符合条件的监听端口",
@@ -4533,7 +4552,30 @@
     }
   },
   "mpSettings": "联机设置",
+  "mpPickPng": "选择 PNG 图片",
+  "mpImagePathInvalid": "请选择 PNG 图片，文件路径最多 4096 字节。",
   "mpPorts": "游戏端口",
+  "mpPortsRequired": "请至少选择一个可共享的端口。",
+  "mpPortsLimit": "此插件最多共享 {count} 个端口。请手动选择端口或调整跟踪规则。",
+  "@mpPortsLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPortsFixed": "创建房间后，共享端口将锁定。",
+  "mpPrimaryConflict": "该服务或映射端口已用作主端口。请选择其他端口。",
+  "mpPrimaryFixed": "创建房间后，主端口将锁定。进入房间后可添加额外端口。",
+  "mpWaitingForPort": "请等待游戏打开端口，或手动选择端口。",
+  "mpResolvedPorts": "已匹配 {count} 个端口",
+  "@mpResolvedPorts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mpPortCount": "手动添加 {ports} 个端口，跟踪 {apps} 个程序",
   "@mpPortCount": {
     "placeholders": {
@@ -4546,6 +4588,7 @@
     }
   },
   "mpShared": "共享中的端口",
+  "mpSharedFixed": "已锁定的共享端口",
   "mpWaiting": "等待游戏打开端口",
   "mpNoSharedPorts": "尚未共享端口",
   "mpWaitingForHost": "等待房主共享端口",
@@ -4582,6 +4625,11 @@
   "mpSent": "已发送",
   "mpSendFailed": "发送失败，请重试。",
   "mpAccount": "联机账号",
+  "mpPlayerProfile": "玩家资料",
+  "mpSignedIn": "已登录",
+  "mpCheckingAccount": "正在检查登录状态",
+  "mpAccountUnknown": "登录状态未知",
+  "mpPlayerNameInvalid": "请填写有效昵称，长度最多 256 字节。",
   "mpCheck": "检查登录状态",
   "mpSignedOut": "尚未登录",
   "mpLoginWait": "请在浏览器中完成授权",
@@ -4676,6 +4724,8 @@
   "mpMembers": "房间成员",
   "mpOwner": "房主",
   "mpMemberDetails": "成员资料",
+  "mpMemberCanChat": "支持房间聊天",
+  "mpMemberNoChat": "不支持房间聊天",
   "mpGuest": "访客",
   "mpSelf": "我",
   "mpMemberGone": "该成员已离开房间。",
@@ -4705,7 +4755,33 @@
   },
   "mpKicked": "房主已将你移出房间。",
   "mpBanned": "房主已禁止你加入本房间。",
-  "mpLinkPing": "往返延迟",
+  "mpLinkRoute": "链路类型",
+  "mpLinkDirect": "P2P 直连",
+  "mpLinkRelay": "中继",
+  "mpLinkViaHost": "经房主转发",
+  "mpLinkUnknown": "链路未知",
+  "mpLinkPing": "传输层 Ping",
+  "mpEndToEnd": "端到端往返延迟",
+  "mpProbeAll": "测试与所有成员的延迟",
+  "mpProbe": "测试延迟",
+  "mpProbing": "测试中…",
+  "mpProbeTimeout": "测试超时",
+  "mpPingMs": "Ping {ms} ms",
+  "@mpPingMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "mpProbeMs": "端到端 {ms} ms",
+  "@mpProbeMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "mpLinkLocal": "接收质量",
   "mpLinkRemote": "发送质量",
   "mpLinkMs": "{ms} 毫秒",
@@ -4740,6 +4816,8 @@
   "mpRoomUnavailable": "插件已停用或尚未安装。",
   "mpJoinHint": "粘贴好友发来的邀请码",
   "mpEditPorts": "配置端口",
+  "mpExtraPorts": "额外端口",
+  "mpEditExtraPorts": "配置额外端口",
   "mpHistoryDisabled": "联机历史已关闭",
   "mpClearHistory": "清空联机历史",
   "mpPreset": "房间预设",
@@ -4778,6 +4856,8 @@
   "mpCheckingPackage": "正在检查插件包",
   "mpConfirmInstall": "等待安装确认",
   "mpSessionEnded": "联机已结束",
+  "mpEndBeforeMaintenance": "请先退出联机房间，再继续操作。",
+  "mpCopyInvite": "复制邀请码",
   "mpPortChanges": "已共享 {count} 个端口",
   "@mpPortChanges": {
     "placeholders": {

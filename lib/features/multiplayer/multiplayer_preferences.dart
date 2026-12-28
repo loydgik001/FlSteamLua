@@ -146,7 +146,10 @@ class _CoreSettingsState extends State<_CoreSettings> {
                           ),
                           flapp.FormRowSelect<String>(
                             title: text.mpRememberPorts,
-                            value: draft.rememberPorts,
+                            enabled: draft.rememberRoom,
+                            value: draft.rememberRoom
+                                ? draft.rememberPorts
+                                : 'none',
                             options: [
                               ('all', text.mpRememberAll),
                               ('manual', text.mpRememberManual),
@@ -212,8 +215,9 @@ class _CoreSettingsState extends State<_CoreSettings> {
 }
 
 class _SaveBar extends StatelessWidget {
-  const _SaveBar({required this.onSave});
+  const _SaveBar({required this.onSave, this.label});
   final VoidCallback? onSave;
+  final String? label;
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -224,7 +228,10 @@ class _SaveBar extends StatelessWidget {
           onPressed: onSave == null ? null : () => Navigator.pop(context),
           child: Text(context.l10n.cancel),
         ),
-        ui.FilledButton(onPressed: onSave, child: Text(context.l10n.save)),
+        ui.FilledButton(
+          onPressed: onSave,
+          child: Text(label ?? context.l10n.save),
+        ),
       ],
     ),
   );

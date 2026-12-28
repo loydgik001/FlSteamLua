@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../../core/game_entry.dart';
 import '../steam_protocol/app_info.dart';
+import 'local_steam_data.dart';
 import 'kv1.dart';
 
 typedef DepotManifestVersion = ({BigInt? gid, int? size, int? downloadSize});
@@ -105,14 +106,36 @@ typedef GameDepot = ({
   Map<String, DepotManifestVersion> manifests,
 });
 
-typedef GameLaunch = ({
-  String executable,
-  String arguments,
-  String description,
-  String osList,
-  String osArch,
-  String type,
-});
+class GameLaunch {
+  const GameLaunch({
+    required this.executable,
+    this.arguments = '',
+    this.description = '',
+    this.osList = '',
+    this.osArch = '',
+    this.type = '',
+    this.workingDirectory = '',
+    this.betaKey = '',
+  });
+
+  final String executable;
+  final String arguments;
+  final String description;
+  final String osList;
+  final String osArch;
+  final String type;
+  final String workingDirectory;
+  final String betaKey;
+
+  int? get steamOption {
+    final normalized = type.trim().toLowerCase();
+    if (normalized == 'default') return 0;
+    final match = _optionType.firstMatch(normalized);
+    return int.tryParse(match?.group(1) ?? '');
+  }
+
+  static final _optionType = RegExp(r'^option([0-9]+)$');
+}
 
 typedef GameCloudPath = ({
   String root,
@@ -168,6 +191,7 @@ class SteamGameVersion {
   factory SteamGameVersion.fromInfo(
     SteamAppInfo info, {
     required String language,
+    LocalSteamLibraryAssets localAssets = const LocalSteamLibraryAssets(),
   }) {
     final common = _map(info.data['common']);
     final assets = _map(common['library_assets_full']);
@@ -178,6 +202,7 @@ class SteamGameVersion {
     return SteamGameVersion._(
       info,
       language,
+      localAssets: localAssets,
       common: common,
       config: _map(info.data['config']),
       extended: _map(info.data['extended']),
@@ -191,6 +216,7 @@ class SteamGameVersion {
   SteamGameVersion._(
     this.info,
     String language, {
+    required LocalSteamLibraryAssets localAssets,
     required Map<String, Object?> common,
     required Map<String, Object?> config,
     required Map<String, Object?> extended,
@@ -198,7 +224,11 @@ class SteamGameVersion {
     required Map<String, Object?> ufs,
     required Map<String, Object?> assets,
     required Map<String, Object?> position,
-  }) : heroUrl = _asset(info.appId, assets['library_hero'], language),
+  }) : heroFile = localAssets.heroFile,
+       logoFile = localAssets.logoFile,
+       portraitFile = localAssets.portraitFile,
+       headerFile = localAssets.headerFile,
+       heroUrl = _asset(info.appId, assets['library_hero'], language),
        logoUrl = _asset(info.appId, assets['library_logo'], language),
        portraitUrl = _asset(info.appId, assets['library_capsule'], language),
        headerUrl = _asset(info.appId, assets['library_header'], language),
@@ -259,6 +289,10 @@ class SteamGameVersion {
   final String logoUrl;
   final String portraitUrl;
   final String headerUrl;
+  final String? heroFile;
+  final String? logoFile;
+  final String? portraitFile;
+  final String? headerFile;
   final String logoPosition;
   final double logoWidth;
   final double logoHeight;
@@ -286,6 +320,10 @@ class SteamGameVersion {
   final List<GameLaunch> launches;
 
   bool get hasArtwork =>
+      heroFile != null ||
+      portraitFile != null ||
+      headerFile != null ||
+      logoFile != null ||
       heroUrl.isNotEmpty ||
       portraitUrl.isNotEmpty ||
       headerUrl.isNotEmpty ||
@@ -365,7 +403,7 @@ class SteamGameVersion {
   static GameLaunch _launch(Map<String, Object?> launch, String language) {
     final config = _map(launch['config']);
     final localized = _map(launch['description_loc']);
-    return (
+    return GameLaunch(
       executable: _text(launch['executable']),
       arguments: _text(launch['arguments']),
       description: _text(
@@ -374,6 +412,8 @@ class SteamGameVersion {
       osList: _text(config['oslist']),
       osArch: _text(config['osarch']),
       type: _text(launch['type']),
+      workingDirectory: _text(launch['workingdir']),
+      betaKey: _text(config['betakey']),
     );
   }
 

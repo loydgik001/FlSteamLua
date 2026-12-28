@@ -17,27 +17,38 @@ abstract final class SteamApiInterfaceCodec {
         content.contains('STEAMCONTROLLER_INTERFACE_VERSION')) {
       interfaces.add('STEAMCONTROLLER_INTERFACE_VERSION');
     }
+    if (interfaces.contains('SteamClient017')) {
+      interfaces.removeWhere(
+        (value) => value.startsWith('SteamClient') && value != 'SteamClient017',
+      );
+    }
     return interfaces.toList()..sort();
   }
 
   static const _names = [
+    'STEAMAPPS_INTERFACE_VERSION',
+    'SteamApps',
+    'STEAMAPPLIST_INTERFACE_VERSION',
+    'STEAMAPPTICKET_INTERFACE_VERSION',
     'SteamClient',
     'SteamGameServer',
     'SteamGameServerStats',
+    'SteamGameCoordinator',
     'SteamUser',
     'SteamFriends',
     'SteamUtils',
     'SteamMatchMaking',
     'SteamMatchMakingServers',
+    'SteamMatchGameSearch',
+    'SteamParties',
+    'SteamInput',
     'STEAMUSERSTATS_INTERFACE_VERSION',
-    'STEAMAPPS_INTERFACE_VERSION',
     'SteamNetworking',
     'STEAMREMOTESTORAGE_INTERFACE_VERSION',
     'STEAMSCREENSHOTS_INTERFACE_VERSION',
     'STEAMHTTP_INTERFACE_VERSION',
     'STEAMUNIFIEDMESSAGES_INTERFACE_VERSION',
     'STEAMUGC_INTERFACE_VERSION',
-    'STEAMAPPLIST_INTERFACE_VERSION',
     'STEAMMUSIC_INTERFACE_VERSION',
     'STEAMMUSICREMOTE_INTERFACE_VERSION',
     'STEAMHTMLSURFACE_INTERFACE_VERSION_',
@@ -49,7 +60,8 @@ abstract final class SteamApiInterfaceCodec {
     'SteamNetworkingSockets',
     'SteamNetworkingMessages',
     'SteamNetworkingUtils',
-    'STEAMINPUT_INTERFACE_VERSION',
     'STEAMPARENTALSETTINGS_INTERFACE_VERSION',
+    'STEAMREMOTEPLAY_INTERFACE_VERSION',
+    'STEAMTIMELINE_INTERFACE_V',
   ];
 }

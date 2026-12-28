@@ -62,9 +62,11 @@ pwsh -File ./scripts/release-gitee.ps1 -Commit
 
 上传中断后可用 `-SkipBuild` 继续；它仍核对本地摘要、源码包、checkout 与 tag。已上传附件保留，只补缺失内容，冲突的大小或摘要会停止发布。
 
+仅上传当前版本并保留历史附件时，给发布命令加上 `-KeepPreviousAttachments`。续传时需再次传入该参数。
+
 ## 分步发布与 GitHub
 
-`tag-release.ps1` 检查干净工作区、版本、CHANGELOG 与 tag，默认推送 Gitee。`get-release-notes.ps1` 提取指定版本，`publish-gitee-release.ps1` 发布 tag、说明和附件；参数以脚本声明为准。Gitee 发布在上传前仅保留最新五个发行版本的附件（含 SHA-256 校验文件），删除更早版本的附件但保留发行记录和 tag；保留版本继续幂等补传。
+`tag-release.ps1` 检查干净工作区、版本、CHANGELOG 与 tag，默认推送 Gitee。`get-release-notes.ps1` 提取指定版本，`publish-gitee-release.ps1` 发布说明和附件。Gitee 默认只保留最新五版的附件（含 SHA-256 校验文件），在上传前删除更早版本的附件，保留发行记录和标签。
 
 GitHub 项目为 `https://github.com/loydgik001/FlSteamLua`。需要同步时明确推送到独立 GitHub remote；Gitee 推送不触发 `.github/workflows/release.yml`，该工作流仅用于 GitHub tag 推送。
 

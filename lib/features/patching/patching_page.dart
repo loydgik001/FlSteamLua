@@ -776,7 +776,6 @@ class _PatchPageState extends State<_PatchPage> {
         password: options.password.isEmpty ? null : options.password,
         archiveRoot: options.root.isEmpty ? null : options.root,
         label: record.name,
-        matchGameFiles: quick || record.source == PatchSource.onlineFix,
       );
       if (plan.canWriteV38Identity) {
         account = await widget.currentAccountReader?.call();
@@ -790,12 +789,7 @@ class _PatchPageState extends State<_PatchPage> {
             _recoveryError = error;
           }
         });
-        appui.showAppError(
-          context,
-          error is PatchPlacementException
-              ? context.l10n.patchAutomaticPlacementFailed
-              : error,
-        );
+        appui.showAppError(context, error);
       }
       return;
     }

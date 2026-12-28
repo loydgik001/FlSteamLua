@@ -40,6 +40,26 @@ class _GamePoster extends StatelessWidget {
   }
 }
 
+class MultiplayerRoomArtwork extends StatelessWidget {
+  const MultiplayerRoomArtwork({super.key, required this.service});
+  final MultiplayerService service;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: service.settings,
+    builder: (_, _) =>
+        _roomImage(service, _RoomAppearance.read(service.settings).background),
+  );
+}
+
+Widget _roomImage(MultiplayerService service, _Scene scene) {
+  final game = service.game;
+  if (scene == _Scene.game && game != null) {
+    return _GamePoster(service: service, game: game);
+  }
+  return _Scenery(scene);
+}
+
 class _RoomBackdrop extends StatelessWidget {
   const _RoomBackdrop({required this.service, required this.scene});
   final MultiplayerService service;
@@ -50,7 +70,6 @@ class _RoomBackdrop extends StatelessWidget {
     final surface = ui.SurfaceLevel.page.colorOf(
       ui.Theme.of(context).colorScheme,
     );
-    final game = service.game;
     return IgnorePointer(
       child: RepaintBoundary(
         child: LayoutBuilder(
@@ -61,10 +80,7 @@ class _RoomBackdrop extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if (scene == _Scene.game && game != null)
-                    _GamePoster(service: service, game: game)
-                  else
-                    _Scenery(scene),
+                  _roomImage(service, scene),
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(

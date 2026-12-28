@@ -19,15 +19,15 @@ import '../../platform/windows/dpapi.dart';
 import 'package:fl_steam_lua/l10n/localization.dart';
 
 import '../steam_protocol/app_info.dart';
-import '../steam_protocol/steam_protocol_service.dart'
-    show SteamProtocolService;
 import '../manifests/manifest_http_host.dart';
 import '../manifests/manifest_script_runner.dart';
 import '../network/network_preferences.dart';
 import 'key_cache_models.dart';
 import 'key_cache_update_summary.dart';
+import 'steam_app_info_cache.dart';
 
 export 'key_cache_models.dart';
+export 'steam_app_info_cache.dart';
 
 const steamToolboxDynamicScript = r'''
 async function download(ctx) {
@@ -67,6 +67,11 @@ typedef KeyCacheMetadataLoader = Future<SteamAppInfo> Function(
   int appId,
   String? accessToken,
 );
+typedef PicsAppInfoLoader = Future<SteamAppInfo> Function(
+  int appId,
+  BigInt? accessToken,
+  TaskContext? task,
+);
 
 class KeyCacheService extends ChangeNotifier {
   KeyCacheService({
@@ -77,12 +82,15 @@ class KeyCacheService extends ChangeNotifier {
     String Function(String)? protect,
     String Function(String)? unprotect,
     this.metadataLoader,
+    this.picsLoader,
+    DateTime Function()? now,
   }) : _http = httpClient ?? NetworkHttpClient(settings: settings),
        _ownsHttp = httpClient == null,
        _dynamicScriptRunner =
            dynamicScriptRunner ?? const QuickJsManifestRunner(),
        _protect = protect ?? _protectData,
-       _unprotect = unprotect ?? _unprotectData;
+       _unprotect = unprotect ?? _unprotectData,
+       _now = now ?? DateTime.now;
 
   final AppPaths paths;
   final SettingsStore settings;
@@ -93,9 +101,11 @@ class KeyCacheService extends ChangeNotifier {
   final String Function(String) _protect;
   final String Function(String) _unprotect;
   final KeyCacheMetadataLoader? metadataLoader;
+  final PicsAppInfoLoader? picsLoader;
+  final DateTime Function() _now;
   final List<KeyCacheSubscription> _subscriptions = [];
   final Map<String, Future<KeyCacheData>> _cacheLoads = {};
-  final Map<int, SteamAppInfo> _publicMetadataMemory = {};
+  final Map<int, SteamAppInfoCacheRecord> _publicMetadataRecords = {};
   final Map<int, Future<SteamAppInfo>> _publicMetadataLoads = {};
   Future<void>? _loading;
   Future<void> _operations = Future.value();
@@ -124,7 +134,7 @@ class KeyCacheService extends ChangeNotifier {
 
   void clearMemoryCache() {
     _cacheLoads.clear();
-    _publicMetadataMemory.clear();
+    _publicMetadataRecords.clear();
   }
 
   Future<void> _load() async {
@@ -414,36 +424,52 @@ class KeyCacheService extends ChangeNotifier {
   }
 
   /// Reads public app metadata without fetching it or selecting a subscription.
-  Future<SteamAppInfo?> cachedPublicAppMetadata(int appId) async {
+  Future<SteamAppInfoCacheRecord?> cachedPublicAppMetadataRecord(
+    int appId,
+  ) async {
     _validateId(appId);
-    final memory = _publicMetadataMemory[appId];
+    final memory = _publicMetadataRecords[appId];
     if (memory != null) return memory;
     final file = File(_publicMetadataPath(appId));
-    if (!await file.exists()) return null;
-    final metadata = await _parseLocalAppAsync(
-      appId,
-      await file.readAsString(),
-    );
-    _publicMetadataMemory[appId] = metadata;
-    return metadata;
+    try {
+      if (!await file.exists()) return null;
+      final record = await _parseAppInfoRecordAsync(
+        appId,
+        await file.readAsString(encoding: utf8),
+        (await file.stat()).modified.toUtc(),
+      );
+      return _publicMetadataRecords.putIfAbsent(appId, () => record);
+    } on FileSystemException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
+
+  Future<SteamAppInfo?> cachedPublicAppMetadata(int appId) async =>
+      (await cachedPublicAppMetadataRecord(appId))?.info;
 
   /// Reuses public metadata by AppID and fetches a missing record without a token.
   Future<SteamAppInfo> loadPublicAppMetadata(
     int appId, {
     TaskContext? task,
     bool forceRefresh = false,
+    String? localAppInfoStamp,
   }) async {
     task?.checkCancelled();
     if (!forceRefresh) {
-      final cached = await cachedPublicAppMetadata(appId);
+      final cached = await cachedPublicAppMetadataRecord(appId);
       task?.checkCancelled();
-      if (cached != null) return cached;
+      if (cached != null) return cached.info;
     }
     // Only actual network loads occupy this map. An explicit refresh may join
     // an ongoing fetch, but never an ordinary read of an older cached record.
     final metadata = await (_publicMetadataLoads[appId] ??=
-        _loadPublicAppMetadata(appId, task: task).whenComplete(() {
+        _loadPublicAppMetadata(
+          appId,
+          task: task,
+          localAppInfoStamp: localAppInfoStamp,
+        ).whenComplete(() {
           _publicMetadataLoads.remove(appId);
         }));
     task?.checkCancelled();
@@ -453,17 +479,25 @@ class KeyCacheService extends ChangeNotifier {
   Future<SteamAppInfo> _loadPublicAppMetadata(
     int appId, {
     TaskContext? task,
+    String? localAppInfoStamp,
   }) async {
     _validateId(appId);
     task?.checkCancelled();
-    final metadata = await _fetchApp(appId, null, task);
+    final fetched = await _fetchApp(appId, null, task);
     task?.checkCancelled();
+    final record = SteamAppInfoCacheRecord(
+      appId: appId,
+      info: fetched.info,
+      source: fetched.source,
+      updatedAt: _now().toUtc(),
+      localAppInfoStamp: localAppInfoStamp,
+    );
     await _writeAtomic(
       File(_publicMetadataPath(appId)),
-      jsonEncode(metadata.data),
+      jsonEncode(record.toJson()),
     );
-    _publicMetadataMemory[appId] = metadata;
-    return metadata;
+    _publicMetadataRecords[appId] = record;
+    return record.info;
   }
 
   Future<void> refreshAppMetadata(
@@ -477,9 +511,9 @@ class KeyCacheService extends ChangeNotifier {
     final keys = cache ?? await readCache(sourceId);
     task?.report('Loading app $appId metadata');
     final main = await _fetchApp(appId, keys.appTokens[appId], task);
-    final values = <SteamAppInfo>[main];
-    final selectedDlcIds = dlcIds ?? main.dlcAppIds.toSet();
-    for (final id in main.dlcAppIds) {
+    final values = <({SteamAppInfo info, SteamAppInfoSource source})>[main];
+    final selectedDlcIds = dlcIds ?? main.info.dlcAppIds.toSet();
+    for (final id in main.info.dlcAppIds) {
       if (selectedDlcIds.contains(id)) {
         task?.checkCancelled();
         task?.report('Loading DLC $id metadata');
@@ -490,36 +524,49 @@ class KeyCacheService extends ChangeNotifier {
     // previously valid cached record or imply that the DLC has no depots.
     for (final value in values) {
       task?.checkCancelled();
+      final record = SteamAppInfoCacheRecord(
+        appId: value.info.appId,
+        info: value.info,
+        source: value.source,
+        updatedAt: _now().toUtc(),
+      );
       await _writeAtomic(
-        File(_metadataPath(value.appId, sourceId)),
-        jsonEncode(value.data),
+        File(_metadataPath(value.info.appId, sourceId)),
+        jsonEncode(record.toJson()),
       );
     }
   }
 
-  Future<SteamAppInfo> _fetchApp(
+  Future<({SteamAppInfo info, SteamAppInfoSource source})> _fetchApp(
     int appId,
     String? token,
     TaskContext? task,
   ) async {
-    final loader = metadataLoader;
-    if (loader != null) return loader(appId, token);
+    final pics = picsLoader;
+    if (pics != null) {
+      task?.checkCancelled();
+      try {
+        final accessToken = token == null ? null : BigInt.tryParse(token);
+        final info = await pics(appId, accessToken, task);
+        task?.checkCancelled();
+        return (info: info, source: SteamAppInfoSource.pics);
+      } on TaskCancelled {
+        rethrow;
+      } on Exception {
+        // Steam PICS may require permission for some packages; use the
+        // public fallback without discarding an already valid cache.
+      }
+    }
+    task?.checkCancelled();
+    final fallback = metadataLoader;
+    if (fallback != null) {
+      final info = await fallback(appId, token);
+      return (info: info, source: SteamAppInfoSource.steamCmd);
+    }
     final uri = Uri.https('api.steamcmd.net', '/v1/info/$appId');
     final text = await _download(uri, task);
     final info = await _parseRemoteAppAsync(appId, text);
-    if (info.depots.isNotEmpty || token == null || token == '0') return info;
-    task?.checkCancelled();
-    task?.report('Requesting app $appId metadata with its cached access token');
-    final steam = SteamProtocolService(
-      paths: paths,
-      settings: settings,
-      httpClient: _http,
-    );
-    try {
-      return await steam.getAppInfo(appId, accessToken: BigInt.parse(token));
-    } finally {
-      steam.dispose();
-    }
+    return (info: info, source: SteamAppInfoSource.steamCmd);
   }
 
   Future<SteamAppInfo> _readApp(int appId, String sourceId) async {
@@ -530,7 +577,11 @@ class KeyCacheService extends ChangeNotifier {
       );
     }
     final text = await file.readAsString();
-    return _parseLocalAppAsync(appId, text);
+    return (await _parseAppInfoRecordAsync(
+      appId,
+      text,
+      (await file.stat()).modified.toUtc(),
+    )).info;
   }
 
   Future<KeyCacheLuaPreview> generateOffline(
@@ -784,8 +835,22 @@ Future<SteamAppInfo> _parseRemoteAppAsync(int appId, String text) =>
       return _parseApp(appId, (decoded['data'] as Map)['$appId']);
     });
 
-Future<SteamAppInfo> _parseLocalAppAsync(int appId, String text) =>
-    Isolate.run(() => _parseApp(appId, jsonDecode(text)));
+Future<SteamAppInfoCacheRecord> _parseAppInfoRecordAsync(
+  int appId,
+  String text,
+  DateTime modified,
+) => Isolate.run(() {
+  final decoded = jsonDecode(text);
+  final envelope = SteamAppInfoCacheRecord.fromJson(appId, decoded);
+  if (envelope != null) return envelope;
+  final info = _parseApp(appId, decoded);
+  return SteamAppInfoCacheRecord(
+    appId: appId,
+    info: info,
+    source: SteamAppInfoSource.legacy,
+    updatedAt: modified.toUtc(),
+  );
+});
 
 KeyCacheData parseKeyCache(String depotJson, String tokenJson) =>
     _parseKeyCache(depotJson, tokenJson, downloaded: false).data;
@@ -883,6 +948,8 @@ SteamAppInfo _parseApp(int appId, dynamic data) {
   if (data is! Map<String, dynamic> ||
       (data['common'] != null && data['common'] is! Map) ||
       (data['depots'] != null && data['depots'] is! Map) ||
+      (data['config'] != null && data['config'] is! Map) ||
+      (data['ufs'] != null && data['ufs'] is! Map) ||
       (data['extended'] != null && data['extended'] is! Map) ||
       data.isEmpty) {
     throw FormatException('Invalid or unavailable app $appId metadata');

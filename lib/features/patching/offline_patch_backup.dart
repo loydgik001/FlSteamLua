@@ -15,13 +15,23 @@ class OfflinePatchBackupException implements Exception {
   String toString() => details.isEmpty ? code : '$code: $details';
 }
 
+abstract final class PatchDirectoryLock {
+  static final _active = <String>{};
+
+  static bool acquire(String directory) =>
+      _active.add(p.canonicalize(directory));
+  static bool held(String directory) =>
+      _active.contains(p.canonicalize(directory));
+  static void release(String directory) =>
+      _active.remove(p.canonicalize(directory));
+}
+
 /// Originals use adjacent `.bak` files. The manifest only tracks managed paths.
 class OfflinePatchBackupStore {
   OfflinePatchBackupStore(String directory)
     : directory = p.normalize(p.absolute(directory));
 
   static const manifestName = '.flsteamlua-offline-patch.json';
-  static final _activeDirectories = <String>{};
 
   final String directory;
   String get manifestPath => p.join(directory, manifestName);
@@ -43,8 +53,7 @@ class OfflinePatchBackupStore {
     Future<T> Function(OfflinePatchBackupTransaction transaction) operation, {
     TaskContext? task,
   }) async {
-    final lock = p.canonicalize(directory);
-    if (!_activeDirectories.add(lock)) {
+    if (!PatchDirectoryLock.acquire(directory)) {
       throw const OfflinePatchBackupException('busy');
     }
     OfflinePatchBackupTransaction? transaction;
@@ -64,7 +73,7 @@ class OfflinePatchBackupStore {
       await transaction?._rollback();
       rethrow;
     } finally {
-      _activeDirectories.remove(lock);
+      PatchDirectoryLock.release(directory);
     }
   }
 
@@ -256,9 +265,8 @@ class OfflinePatchBackupTransaction {
   Future<void> writeBytes(String destination, List<int> bytes) async {
     final relative = await _capture(destination);
     await _ensureParent(relative);
-    await File(
-      p.join(_store.directory, relative),
-    ).writeAsBytes(bytes, flush: true);
+    await File(p.join(_store.directory, relative))
+        .writeAsBytes(bytes, flush: true);
     _task?.checkCancelled();
   }
 
@@ -327,9 +335,8 @@ class OfflinePatchBackupTransaction {
       _state.directories.add(relativeParent);
       parent = p.dirname(parent);
     }
-    await Directory(
-      p.dirname(p.join(_store.directory, relative)),
-    ).create(recursive: true);
+    await Directory(p.dirname(p.join(_store.directory, relative)))
+        .create(recursive: true);
   }
 
   Future<void> _rollback() async {

@@ -11,12 +11,17 @@ import '../../core/game_entry.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 import '../../l10n/localization.dart';
+import '../library/game_launch_command.dart';
+import '../library/game_versions.dart';
 import '../library/library_service.dart';
+import '../logs/app_log_service.dart';
+import '../logs/log_entry.dart';
 import 'port_plan.dart';
 
 part 'multiplayer_models.dart';
 part 'engine_call.dart';
 part 'multiplayer_tasks.dart';
+part 'port_preview.dart';
 
 class MultiplayerService extends ChangeNotifier {
   MultiplayerService(
@@ -25,7 +30,8 @@ class MultiplayerService extends ChangeNotifier {
     required this.settings,
     required this.tasks,
     this.library,
-    this._loadPoster,
+    this.applicationLog,
+    this._loadGameVersion,
   }) : engine =
            enginePath ??
            p.join(
@@ -39,8 +45,16 @@ class MultiplayerService extends ChangeNotifier {
   final TaskCenter tasks;
   AppLocalizations get _text => localizationsFor(settings.language);
   final LibraryService? library;
-  final Future<String> Function(int appId)? _loadPoster;
-  ({int id, String language, Future<String> url})? _poster;
+  final AppLogService? applicationLog;
+  final Future<SteamGameVersion> Function(int appId, String language)?
+  _loadGameVersion;
+  ({
+    int id,
+    String language,
+    Future<SteamGameVersion> version,
+    Future<String> url,
+  })?
+  _poster;
   String? _trackedGame;
   bool _autoTrack = false;
   JsonObject _profiles = {};
@@ -51,8 +65,8 @@ class MultiplayerService extends ChangeNotifier {
   List<RelaySite> relays = [];
   List<OfferedPort> offers = [];
   final avatars = <String, Uint8List>{};
-  final links =
-      <String, ({int? ping, int? localQuality, int? remoteQuality})>{};
+  final links = <String, MemberLink>{};
+  Map<String, MemberProbe> _probes = {};
   Completer<String?>? _configuration;
   MultiplayerPreferences? core;
   List<PluginField> adapterFields = [];
@@ -61,12 +75,94 @@ class MultiplayerService extends ChangeNotifier {
   List<JsonObject> members = [];
   List<JsonObject> banned = [];
   final messages = <({String name, String text, DateTime time})>[];
-  String? roomName;
+  String? roomName, roomDescription, roomGame;
+  List<JsonObject> primaryPorts = [];
+  JsonObject? _features;
+  PluginField? get roomProtocol => plugin?.roomProtocol;
+  Map<String, String> get _options => {
+    for (final field in visibleFields) field.key: config[field.key]!,
+  };
+  RoomCapabilities get room {
+    final base = plugin?._room.resolve(_options) ?? const RoomCapabilities();
+    final features = _features;
+    return RoomCapabilities(
+      members: base.members,
+      password: base.password,
+      moderation: base.moderation && features?['moderation'] != false,
+      latency: base.latency && features?['latency'] != false,
+      chat:
+          base.chat &&
+          features?['chat'] != false &&
+          !members.any(
+            (m) =>
+                (m['isSelf'] == true || host && m['host'] == true) &&
+                m['canChat'] == false,
+          ),
+    );
+  }
+
+  Forwarding get forwarding {
+    final method = plugin;
+    if (method == null) return const Forwarding();
+    final options = _options;
+    return method.usesLan(options)
+        ? const Forwarding()
+        : method._forwarding.resolve(options);
+  }
+
+  Forwarding get editableForwarding {
+    final rules = forwarding;
+    if (!rules.extraPorts || phase != RoomPhase.active) return rules;
+    return _features?['extraPorts'] == true
+        ? const Forwarding(
+            protocols: {'tcp', 'udp'},
+            approvals: true,
+            remapping: true,
+          )
+        : rules;
+  }
+
+  PluginField? get visibleMode {
+    final field = plugin?.networkMode;
+    return field != null && visibleFields.contains(field)
+        ? field
+        : roomProtocol;
+  }
+
+  String? get bindingAddress =>
+      forwarding.extraPorts ? address?.split(':').first : address;
+  final _preview = _PortPreview();
+  void watchPortPlan() {
+    _preview.watch(this);
+  }
+
+  void unwatchPortPlan() {
+    _preview.stop();
+  }
+
+  int? get resolvedPortCount => _preview.count;
+  String? get portIssue => _preview.issue;
+  bool get canStartRoom =>
+      !host ||
+      !sharingPorts ||
+      (_preview._watching
+          ? _preview.valid
+          : forwarding.portSelection == PortSelection.deferred ||
+                (plan['manual'] as List).isNotEmpty ||
+                (plan['track'] as List).isNotEmpty);
   int? limit;
   DateTime? started;
   GameEntry? game;
+  GameEntry? _libraryGame;
+  GameEntry? get launchableGame =>
+      phase == RoomPhase.active ? _libraryGame : null;
+
+  GameEntry? _findGame(int appId) => library?.games
+      .where((entry) => entry.appId == appId && entry.isInstalled)
+      .firstOrNull;
+
   Future<String>? gamePoster(int appId) {
-    final load = _loadPoster;
+    final load = _loadGameVersion;
     if (load == null) return null;
     final previous = _poster;
     final language = settings.language;
@@ -75,9 +171,40 @@ class MultiplayerService extends ChangeNotifier {
         previous.language == language) {
       return previous.url;
     }
-    final url = load(appId);
-    _poster = (id: appId, language: language, url: url);
+    final version = load(appId, steamLanguageFor(language));
+    final url = version.then(
+      (art) => art.heroUrl.isNotEmpty ? art.heroUrl : art.headerUrl,
+    );
+    _poster = (id: appId, language: language, version: version, url: url);
     return url;
+  }
+
+  Future<List<GameLaunch>> gameLaunches(GameEntry game) async {
+    final language = settings.language;
+    final local = await LocalGameVersion.read(game);
+    final appInfo = await library?.localSteamData.readAppInfo(
+      settings.steamPath,
+      game.appId,
+    );
+    final locale = steamLanguageFor(language);
+    if (appInfo != null) {
+      final version = SteamGameVersion.fromInfo(appInfo.info, language: locale);
+      if (version.launches.isNotEmpty) {
+        return availableGameLaunchOptions(
+          version,
+          branch: local?.branch ?? 'public',
+        );
+      }
+    }
+    final poster = _poster;
+    final version =
+        poster != null && poster.id == game.appId && poster.language == language
+        ? await poster.version
+        : await _loadGameVersion?.call(game.appId, locale);
+    return availableGameLaunchOptions(
+      version,
+      branch: local?.branch ?? 'public',
+    );
   }
 
   List<JsonObject> _history = [];
@@ -85,12 +212,36 @@ class MultiplayerService extends ChangeNotifier {
   bool get remember => core?.history ?? true;
   bool get showStatus => core?.showStatus ?? true;
   bool get anonymous => config[plugin?.account?.anonymous] == 'true';
-  bool get sharingPorts => plugin?.sharesPorts(config) ?? false;
+  Map<String, String> get playerDraft => {
+    for (final field in plugin!.playerFields) field.key: config[field.key]!,
+  };
+
+  Future<bool> playerReady() async {
+    final account = plugin?.account;
+    if (account == null) return true;
+    if (!anonymous && account.mode != AccountMode.profile) {
+      // A history entry can select a plugin before its toolbar button mounts.
+      if (identity == null) refreshIdentity();
+      await _readingIdentity;
+      return identity?.online == true;
+    }
+    return plugin!.playerFields.every(
+      (field) => field.optional || config[field.key]!.trim().isNotEmpty,
+    );
+  }
+
+  bool get sharingPorts {
+    final rules = forwarding;
+    if (phase == RoomPhase.active && rules.extraPorts && !host) {
+      return _features?['extraPorts'] == true;
+    }
+    return rules.protocols.isNotEmpty;
+  }
+
   bool get canBrowse => plugin?.browse == true && !anonymous;
   bool _canInvite = false;
   bool get canInvite => phase == RoomPhase.active && _canInvite;
-  bool get canModerate =>
-      phase == RoomPhase.active && host && plugin?.moderation == true;
+  bool get canModerate => phase == RoomPhase.active && host && room.moderation;
   JsonObject get presets => (_presets[plugin?.id] as JsonObject?) ?? {};
 
   Future<bool> savePreferences(MultiplayerPreferences value) async {
@@ -99,7 +250,11 @@ class MultiplayerService extends ChangeNotifier {
     error = null;
     _publish();
     try {
-      final saved = await _query(['preferences', _root], value.toJson());
+      final saved = await _query([
+        'preferences',
+        _root,
+        ..._pluginRoots,
+      ], value.toJson());
       core = MultiplayerPreferences.fromJson(saved as JsonObject);
       final data = await _catalog();
       _profiles = (data['settings'] as JsonObject)['plugins'] as JsonObject;
@@ -182,6 +337,7 @@ class MultiplayerService extends ChangeNotifier {
     }
     if (fromLibrary) plan = PortPlan().toJson();
     game = selected;
+    _libraryGame = selected == null ? null : _findGame(selected.appId);
     _autoTrack =
         selected != null &&
         host &&
@@ -192,15 +348,21 @@ class MultiplayerService extends ChangeNotifier {
   }
 
   bool get waitingForExecutable =>
-      _autoTrack && _trackedGame == null && _gameExecutable == null;
+      _autoTrack &&
+      _trackedGame == null &&
+      _gameExecutable == null &&
+      _canAddGame(PortPlan.fromJson(plan));
+
+  // In single-port rooms an explicit port or executable takes the only slot.
+  bool _canAddGame(PortPlan selection) =>
+      forwarding.maxPorts != 1 || selection.count == 0;
 
   String? get _gameExecutable {
     final selected = game;
     if (selected == null) return null;
-    final catalog = library?.games.where((g) => g.appId == selected.appId);
     final path =
         library?.runningExecutables[selected.appId] ??
-        catalog?.map((g) => g.executablePath).whereType<String>().firstOrNull ??
+        _libraryGame?.executablePath ??
         selected.executablePath;
     if (path == null ||
         !p.windows.isAbsolute(path) ||
@@ -211,14 +373,31 @@ class MultiplayerService extends ChangeNotifier {
   }
 
   void _libraryChanged() {
-    if (_closed || !_autoTrack || saving || !sharingPorts) return;
+    final selected = game;
+    if (_closed || selected == null) return;
+    final current = _findGame(selected.appId);
+    if (current != _libraryGame) {
+      _libraryGame = current;
+      _publish();
+    }
+    _refreshGameTrack();
+  }
+
+  void _refreshGameTrack() {
+    if (!_autoTrack || saving || !sharingPorts) return;
+    if (phase == RoomPhase.active &&
+        forwarding.portSelection == PortSelection.fixed) {
+      return;
+    }
     if (phase != RoomPhase.active && phase != RoomPhase.idle) return;
     final path = _gameExecutable;
     if (path == null || path.toLowerCase() == _trackedGame) return;
     final next = PortPlan.fromJson(plan);
     if (next.tracked.containsKey(path.toLowerCase())) return;
     next.tracked.remove(_trackedGame);
-    if (next.tracked.length >= PortPlan.maxPrograms) return;
+    if (!_canAddGame(next) || next.tracked.length >= PortPlan.maxPrograms) {
+      return;
+    }
     next.tracked[path.toLowerCase()] = path;
     if (phase == RoomPhase.idle) {
       _syncGameTrack();
@@ -244,7 +423,7 @@ class MultiplayerService extends ChangeNotifier {
     final fresh = PortPlan.fromJson(plan);
     fresh.tracked.remove(_trackedGame);
     _trackedGame = null;
-    final path = _autoTrack ? _gameExecutable : null;
+    final path = _autoTrack && _canAddGame(fresh) ? _gameExecutable : null;
     if (path != null && !fresh.tracked.containsKey(path.toLowerCase())) {
       if (fresh.tracked.length == PortPlan.maxPrograms) {
         error = 'trackLimit';
@@ -321,7 +500,7 @@ class MultiplayerService extends ChangeNotifier {
 
   void sendMessage(String value) {
     final text = value.trim();
-    if (phase != RoomPhase.active || plugin?.chat != true || text.isEmpty) {
+    if (phase != RoomPhase.active || !room.chat || text.isEmpty) {
       return;
     }
     _send({'command': 'chat', 'text': text});
@@ -468,9 +647,11 @@ class MultiplayerService extends ChangeNotifier {
   List<MultiplayerFriend> _friendBatch = [];
   bool loadingFriends = false;
   final invitations = <String, bool>{};
-  final _identities = <String, ({bool online, String name})>{};
-  ({bool online, String name})? get identity =>
-      _identities[plugin?.account?.id];
+  final _identities = <String, MultiplayerIdentity>{};
+  MultiplayerIdentity? get identity => _identities[plugin?.account?.id];
+  bool get checkingIdentity => _statusQuery != null;
+  _EngineCall? _statusQuery;
+  Future<void>? _readingIdentity;
   Uri? authorization;
   _EngineCall? _session, _account;
   Future<void>? _running, _checking;
@@ -481,7 +662,9 @@ class MultiplayerService extends ChangeNotifier {
   JsonObject plan = PortPlan().toJson();
 
   void _publish() {
-    if (!_closed) notifyListeners();
+    if (_closed) return;
+    _preview.refresh(this);
+    notifyListeners();
   }
 
   Future<Object?> _query(List<String> args, [JsonObject? body]) =>
@@ -490,12 +673,13 @@ class MultiplayerService extends ChangeNotifier {
   Future<List<JsonObject>> scan() async =>
       ((await _query(['listeners'])) as List<dynamic>).cast<JsonObject>();
 
-  Future<JsonObject> _catalog() async => await _query([
-    'catalog',
-    _root,
+  List<String> get _pluginRoots => [
     p.join(p.dirname(engine), 'data', 'multiplayer'),
     pluginFolder,
-  ]) as JsonObject;
+  ];
+
+  Future<JsonObject> _catalog() async =>
+      await _query(['catalog', _root, ..._pluginRoots]) as JsonObject;
 
   Future<void> refresh() async {
     if (locked || _closed) return;
@@ -539,12 +723,14 @@ class MultiplayerService extends ChangeNotifier {
   }
 
   void _load(MultiplayerPlugin? selection, {JsonObject? profile}) {
+    if (selection != plugin) cancelIdentityCheck();
     rooms = [];
     relays = [];
     _nextSettings = {};
     // Presets describe room rules and ports, independent of the chosen game.
     if (profile == null) {
       game = null;
+      _libraryGame = null;
       _autoTrack = false;
       _poster = null;
     }
@@ -553,20 +739,24 @@ class MultiplayerService extends ChangeNotifier {
     config = {};
     plan = PortPlan().toJson();
     if (selection == null) return;
-    final values = profile ?? _profiles[selection.id] as JsonObject? ?? {};
-    final saved = values['config'];
+    final current = _profiles[selection.id] as JsonObject?;
+    final values = profile ?? current;
+    final saved = values?['config'] as JsonObject?;
+    final player = current?['config'] as JsonObject?;
     for (final field in selection.fields) {
-      config[field.key] =
-          (saved as JsonObject?)?[field.key] as String? ?? field.initial;
+      final source = selection.account?.owns(field.key) == true
+          ? player
+          : saved;
+      config[field.key] = source?[field.key] as String? ?? field.initial;
     }
-    if (values['plan'] case final JsonObject data) {
+    if (values?['plan'] case final JsonObject data) {
       try {
         plan = PortPlan.fromJson(data).toJson();
       } on FormatException {
         error = 'invalidPlan';
       }
     }
-    host = values['role'] != 'join';
+    host = values?['role'] != 'join';
   }
 
   void choose(MultiplayerPlugin selection) {
@@ -592,8 +782,18 @@ class MultiplayerService extends ChangeNotifier {
   }
 
   void update(String key, String value) {
+    final previous = _autoTrack ? forwarding : null;
     config[key] = value;
+    if (!host && key == plugin?.inviteKey) {
+      final options = plugin!.inviteOptions(value);
+      if (options != null) {
+        config.addAll(options);
+      } else if (roomProtocol case final protocol?) {
+        config[protocol.key] = protocol.initial;
+      }
+    }
     error = null;
+    if (previous != null && previous != forwarding) _syncGameTrack();
     _publish();
   }
 
@@ -624,7 +824,8 @@ class MultiplayerService extends ChangeNotifier {
     'protocol': 1,
     'plugin': plugin!.id,
     'role': host ? 'host' : 'join',
-    'config': settingsDraft,
+    'config': settingsDraft
+      ..removeWhere((key, _) => plugin!.account?.owns(key) == true),
     if (host && sharingPorts) 'plan': _enginePlan(plan),
   };
   String _reason(Object e) => switch (e) {
@@ -645,6 +846,10 @@ class MultiplayerService extends ChangeNotifier {
         'launch' || 'exited' => text.mpLaunchError,
         'disconnected' => text.mpDisconnected,
         'ports' => text.mpPortError,
+        'portsRequired' => text.mpPortsRequired,
+        'portsFixed' => text.mpPortsFixed,
+        'primaryConflict' => text.mpPrimaryConflict,
+        'portsLimit' => text.mpPortsLimit(editableForwarding.maxPorts),
         'processes' => text.mpPickerScanFailed,
         'timeout' => text.mpTimeout,
         'bind' => text.mpBindError,
@@ -659,6 +864,34 @@ class MultiplayerService extends ChangeNotifier {
         _ => text.mpError(code),
       };
 
+  Future<bool> savePlayer(Map<String, String> values) async {
+    if (_closed || locked) return false;
+    final selected = plugin!;
+    saving = true;
+    error = null;
+    _publish();
+    try {
+      final result = await _query(_args('player'), values) as JsonObject;
+      if (_closed) return false;
+      final saved = result['saved'] as JsonObject;
+      _profiles[selected.id] = saved;
+      final fields = saved['config'] as JsonObject;
+      for (final field in selected.playerFields) {
+        config[field.key] = fields[field.key] as String? ?? field.initial;
+      }
+      if (anonymous) cancelIdentityCheck();
+      rooms = [];
+      relays = [];
+      return true;
+    } catch (e) {
+      error = _reason(e);
+      return false;
+    } finally {
+      saving = false;
+      _publish();
+    }
+  }
+
   Future<bool> savePlugin(Map<String, String> values) async {
     if (_closed || saving || accountBusy || measuring) return false;
     saving = true;
@@ -666,14 +899,19 @@ class MultiplayerService extends ChangeNotifier {
     _publish();
     try {
       final settings = {
-        for (final field in plugin!.fields.where((f) => !f.room))
-          field.key: values[field.key]!,
+        for (final field in plugin!.fields)
+          if (!field.room && plugin!.account?.owns(field.key) != true)
+            field.key: values[field.key]!,
       };
-      final result = await _query(_args('options'), settings) as JsonObject;
+      final result = await _query(_args('options'), {
+        ...settings,
+        if (roomProtocol case final field?) field.key: values[field.key]!,
+      }) as JsonObject;
       if (_closed) return false;
       _profiles[plugin!.id] = result['saved'];
       if (phase == RoomPhase.idle) {
         config.addAll(settings);
+        if (_autoTrack) _syncGameTrack();
       } else {
         _nextSettings = settings;
       }
@@ -748,7 +986,9 @@ class MultiplayerService extends ChangeNotifier {
   }
 
   void start() {
-    if (locked || _closed || plugin == null) return;
+    if (locked || _closed || plugin == null || !canStartRoom) return;
+    cancelIdentityCheck();
+    _preview.stop();
     _phase = RoomPhase.starting;
     error = null;
     authorization = null;
@@ -758,62 +998,82 @@ class MultiplayerService extends ChangeNotifier {
     _publish();
   }
 
-  Future<void> _runRoom(_EngineCall operation, TaskContext task) async {
-    final request = {
-      ..._request(),
-      if (game case final selected?)
-        'game': {'id': selected.appId, 'name': selected.name},
-    };
-    task.report(_text.mpOpening);
-    if (host && sharingPorts) {
-      final ports = PortPlan.fromJson(plan);
-      task.log(_text.mpPortCount(ports.manual.length, ports.tracked.length));
-    }
-    String? terminal;
-    await for (final event in operation.events(request)) {
-      if (operation.cancelled) continue;
-      final previousCount = peerCount;
-      _event(event);
-      switch (event['event']) {
-        case 'ready':
-          task.report(host ? _text.mpHosting : _text.mpJoined);
-        case 'members' || 'peers' when peerCount != previousCount:
-          task.log(_text.mpPeers(peerCount!));
-        case 'sharing':
-          task.log(_text.mpPortChanges(shared.length));
-        case 'notice' || 'error':
-          if (event['event'] == 'error') terminal = error;
-          task.log(_diagnostic(error!));
-        case 'configured':
-          final problem = event['error'] as String?;
-          task.log(problem == null ? _text.mpSaved : _diagnostic(problem));
-        case 'offers' when error == 'bind':
-          task.log(_diagnostic('bind'));
-        case 'invited' when event['sent'] == false:
-          task.log(_text.mpSendFailed);
-      }
-      _publish();
-    }
-    if (terminal != null) throw MultiplayerFailure(terminal);
-    if (!operation.cancelled && _phase != RoomPhase.idle) {
-      throw const MultiplayerFailure('exited');
-    }
-    if (!task.isCancelled && started != null) task.report(_text.mpSessionEnded);
-  }
-
   Future<void> _connect(_EngineCall operation) async {
+    TaskContext? opening;
+    void cancelOpening() {
+      if (opening?.isCancelled == true && !operation.cancelled) {
+        operation.cancel(graceful: true);
+        _publish();
+      }
+    }
+
     try {
-      await _runTask(
-        host ? _text.mpHost : _text.mpJoin,
-        operation,
-        _runRoom,
-        room: true,
-      );
-    } on TaskCancelled {
-      error = null;
+      final task = opening = _beginRoomTask(host ? _text.mpHost : _text.mpJoin);
+      tasks.addListener(cancelOpening);
+      cancelOpening();
+      task.log(_operationInfo(plugin!, 'start'));
+      task.report(_text.mpOpening);
+      if (host && sharingPorts) {
+        final ports = PortPlan.fromJson(plan);
+        task.log(_text.mpPortCount(ports.manual.length, ports.tracked.length));
+      }
+      final request = {
+        ..._request(),
+        if (game case final selected?)
+          'game': {'id': selected.appId, 'name': selected.name},
+      };
+      String? terminal;
+      if (_readingIdentity != null) await _readingIdentity;
+      if (operation.cancelled) return;
+      await for (final event in operation.events(request)) {
+        if (operation.cancelled) continue;
+        final previousCount = peerCount;
+        _event(event);
+        switch (event['event']) {
+          case 'ready':
+            tasks.removeListener(cancelOpening);
+            opening = null;
+            task.report(host ? _text.mpHosting : _text.mpJoined);
+            tasks.complete(task);
+            // A game can have started while the plugin was connecting.
+            _refreshGameTrack();
+          case 'error':
+            terminal = error;
+          default:
+            _logRoomEvent(event, previousCount, opening);
+        }
+        _publish();
+      }
+      if (terminal != null) throw MultiplayerFailure(terminal);
+      if (!operation.cancelled &&
+          (opening != null || _phase != RoomPhase.idle)) {
+        throw const MultiplayerFailure('exited');
+      }
     } catch (e) {
-      error = _reason(e);
+      if (!operation.cancelled) {
+        error = _reason(e);
+        if (opening == null && started != null) {
+          applicationLog?.record(
+            LogLevel.error,
+            'multiplayer:${plugin!.id}',
+            _diagnostic(error!),
+          );
+          _reportIssue(plugin!.name.get(_text.localeName), error!);
+        }
+      }
     } finally {
+      if (opening case final pending?) {
+        tasks.removeListener(cancelOpening);
+        if (operation.cancelled) {
+          pending.report(_text.operationCancelled);
+          tasks.cancelManual(pending);
+          error = null;
+        } else {
+          final message = _diagnostic(error!);
+          pending.log(message);
+          tasks.fail(pending, message);
+        }
+      }
       _session = null;
       _canInvite = false;
       if (_configuration case final pending? when !pending.isCompleted) {
@@ -822,11 +1082,15 @@ class MultiplayerService extends ChangeNotifier {
       address = code = null;
       _clearFriends();
       invitations.clear();
+      primaryPorts = [];
+      _features = null;
+      roomGame = roomDescription = null;
       shared = [];
       bindings = [];
       offers = [];
       avatars.clear();
       links.clear();
+      _probes.clear();
       peerCount = null;
       lan = null;
       members = [];
@@ -856,6 +1120,27 @@ class MultiplayerService extends ChangeNotifier {
         code = e['code'] as String?;
         started = DateTime.fromMillisecondsSinceEpoch(e['started'] as int);
         _canInvite = e['canInvite'] as bool;
+      case 'primary':
+        primaryPorts = (e['ports'] as List<dynamic>).cast<JsonObject>();
+        plan = PortPlan().toJson();
+        _autoTrack = false;
+        _trackedGame = null;
+      case 'features':
+        _features = e;
+        _syncProbes();
+        if (forwarding.extraPorts && e['extraPorts'] != true) {
+          plan = PortPlan().toJson();
+          shared = [];
+        }
+        if (!room.moderation) banned = [];
+        if (!sharingPorts) {
+          offers = [];
+          bindings = [];
+        }
+      case 'details':
+        roomGame = e['game'] as String?;
+        final description = e['description'] as String;
+        roomDescription = description.trim().isEmpty ? null : description;
       case 'bans':
         banned = (e['items'] as List<dynamic>).cast<JsonObject>();
       case 'members':
@@ -863,22 +1148,35 @@ class MultiplayerService extends ChangeNotifier {
         final present = members.map((member) => member['id'] as String).toSet();
         avatars.removeWhere((id, _) => !present.contains(id));
         links.removeWhere((id, _) => !present.contains(id));
+        _syncProbes();
         peerCount = e['count'] as int;
       case 'link':
+        final route = e['route'] as String?;
         links[e['id'] as String] = (
+          route: route == null ? null : LinkRoute.values.byName(route),
           ping: e['ping'] as int?,
           localQuality: e['localQuality'] as int?,
           remoteQuality: e['remoteQuality'] as int?,
         );
+      case 'probing':
+        for (final id in (e['ids'] as List<dynamic>).cast<String>()) {
+          if (_probes.containsKey(id)) {
+            _probes[id] = const MemberProbe(pending: true);
+          }
+        }
+      case 'latency':
+        final id = e['id'] as String;
+        final ms = switch (e) {
+          {'ms': null} => null,
+          {'ms': final int value} when value >= 0 => value,
+          _ => throw const MultiplayerFailure('protocol'),
+        };
+        if (_probes[id]?.pending == true) _probes[id] = MemberProbe.result(ms);
       case 'room':
         roomName = e['name'] as String;
         limit = e['limit'] as int;
       case 'avatar':
-        final hex = e['rgba'] as String;
-        avatars[e['id'] as String] = Uint8List.fromList([
-          for (int i = 0; i < hex.length; i += 2)
-            int.parse(hex.substring(i, i + 2), radix: 16),
-        ]);
+        avatars[e['id'] as String] = _decodeAvatar(e['rgba'] as String);
       case 'configured':
         _configuration!.complete(e['error'] as String?);
       case 'offers':
@@ -943,6 +1241,28 @@ class MultiplayerService extends ChangeNotifier {
 
   void _send(JsonObject command) => _session?.send(command);
 
+  void _syncProbes() {
+    _probes = {
+      if (room.latency)
+        for (final member in members)
+          if (member['canProbe'] == true && member['isSelf'] != true)
+            member['id'] as String:
+                _probes[member['id']] ?? const MemberProbe(),
+    };
+  }
+
+  MemberProbe? probeFor(String id) => _probes[id];
+
+  bool canProbe([String? id]) {
+    if (phase != RoomPhase.active) return false;
+    if (id != null) return _probes[id]?.pending == false;
+    return _probes.values.any((probe) => !probe.pending);
+  }
+
+  void probe([String? id]) {
+    if (canProbe(id)) _send({'command': 'probe', 'id': ?id});
+  }
+
   void removeMember(String id, {required bool ban}) =>
       _send({'command': ban ? 'ban' : 'kick', 'id': id});
 
@@ -970,15 +1290,83 @@ class MultiplayerService extends ChangeNotifier {
   Future<void> stop() async {
     final operation = _session;
     if (operation == null) return;
-    if (!operation.cancelled) {
-      operation.cancel(graceful: true);
-      _publish();
+    if (operation.cancelled || phase == RoomPhase.stopping) {
+      await _running;
+      return;
+    }
+    final closing = !_closed && phase == RoomPhase.active;
+    operation.cancel(graceful: true);
+    _publish();
+    TaskContext? task;
+    if (closing) {
+      try {
+        task = _beginRoomTask(host ? _text.mpEnd : _text.mpLeave);
+        task.log(_operationInfo(plugin!, 'stop'));
+        task.report(_text.mpStopping);
+      } on TaskExclusiveException {
+        // The engine still owns resources that must be released.
+      }
     }
     await _running;
+    if (task != null) {
+      task.report(_text.mpSessionEnded);
+      tasks.complete(task);
+    }
+  }
+
+  // Status reads must not lock plugin selection or start an authorization flow.
+  void refreshIdentity({bool previewAccount = false}) {
+    final provider = plugin?.account;
+    if (_closed ||
+        locked ||
+        checkingIdentity ||
+        (anonymous && !previewAccount) ||
+        provider == null ||
+        provider.mode == AccountMode.profile) {
+      return;
+    }
+    final query = _statusQuery = _EngineCall(engine, _args('account'));
+    _readingIdentity = _readIdentity(provider, query, _readingIdentity);
+    _publish();
+  }
+
+  Future<void> _readIdentity(
+    AccountProvider provider,
+    _EngineCall query,
+    Future<void>? previous,
+  ) async {
+    try {
+      // Managed providers can open the same on-disk node as a room or login.
+      if (previous != null) await previous;
+      if (query.cancelled) return;
+      final event = await query.query() as JsonObject;
+      if (query != _statusQuery) return;
+      _identities[provider.id] = MultiplayerIdentity.fromJson(event);
+    } catch (e) {
+      if (query != _statusQuery) return;
+      _identities.remove(provider.id);
+      applicationLog?.record(
+        LogLevel.warning,
+        'multiplayer:${plugin!.id}',
+        _diagnostic(_reason(e)),
+      );
+    } finally {
+      if (query == _statusQuery) {
+        _statusQuery = null;
+        _readingIdentity = null;
+        _publish();
+      }
+    }
+  }
+
+  void cancelIdentityCheck() {
+    _statusQuery?.cancel();
+    _statusQuery = null;
   }
 
   void accountAction(String action) {
     if (locked || _closed) return;
+    cancelIdentityCheck();
     accountBusy = true;
     error = null;
     authorization = null;
@@ -996,14 +1384,13 @@ class MultiplayerService extends ChangeNotifier {
     };
     try {
       await _runTask(label, operation, (operation, task) async {
+        if (_readingIdentity != null) await _readingIdentity;
+        if (operation.cancelled) return;
         await for (final event in operation.events()) {
           if (operation.cancelled) return;
           switch (event['event']) {
             case 'account':
-              _identities[provider.id] = (
-                online: event['online'] as bool,
-                name: event['name'] as String,
-              );
+              _identities[provider.id] = MultiplayerIdentity.fromJson(event);
               return;
             case 'authorize':
               final url = Uri.parse(event['url'] as String);
@@ -1057,10 +1444,13 @@ class MultiplayerService extends ChangeNotifier {
 
   Future<void> shutdown() async {
     _closed = true;
+    _preview.stop();
     _browser?.cancel();
     _relayQuery?.cancel();
+    cancelIdentityCheck();
     cancelAccount();
     await stop();
+    await _readingIdentity;
     await _checking;
   }
 
@@ -1068,8 +1458,10 @@ class MultiplayerService extends ChangeNotifier {
   void dispose() {
     library?.removeListener(_libraryChanged);
     _closed = true;
+    _preview.stop();
     _browser?.cancel();
     _relayQuery?.cancel();
+    cancelIdentityCheck();
     cancelAccount();
     _session?.cancel();
     super.dispose();

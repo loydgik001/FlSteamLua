@@ -2,22 +2,26 @@
 
 [中文](MULTIPLAYER.md)
 
-Open **Tools → Multiplayer** and select the same plugin and network mode as the other players. If the game supports direct connections by address, use **Port sharing** to specify ports or track the game automatically. Choose **Virtual LAN** to discover LAN games.
+Open **Tools → Multiplayer** and select a plugin. If the game supports direct connections by address, use **Port sharing** to specify ports or track the game automatically. Choose **Virtual LAN** to discover LAN games. For Minecraft with other launchers that support Scaffolding, choose an EasyTier Scaffolding room.
 
 ## Host or join a room
 
-1. Select a plugin by its icon and name under **Connection method**. Hover for a description. Open **Plugin settings** to configure the account, routing and other options.
-2. The host clicks **Host a room**. In the side panel, you can switch the **Connection method**, choose a local game, configure the room or apply a saved preset. Click the game artwork to switch games or the × in the upper right to clear the selection. With Steam or Tailscale in **Port sharing** mode, you can open an empty room and select **Configure ports** after the game starts.
+1. Select a plugin under **Connection method**. Hover over the avatar in the top right to check your identity. Click it to open **Player profile** and sign in, switch to anonymous mode or edit a local nickname and avatar. Use **Plugin settings** for network mode and routing.
+2. The host clicks **Host a room**. In the side panel, you can switch the **Connection method**, choose a local game, configure the room or apply a saved preset. Click the game artwork to switch games or the × in the upper right to clear the selection. In native Steam, EasyTier or Tailscale rooms with **Port sharing**, you can open an empty room and select **Configure ports** after the game starts.
 3. Once the room is ready, the host copies the invite code and shares it with the other players. You can copy the code while it is hidden. Guests click **Join a room** and enter the code. If the plugin offers a room browser, you can search by room or host, switch between **All rooms** and **Friends**, hide full or password-protected rooms, or select **Join by code**. Enter a password if required.
-4. As a guest, connect in the game using the address and local port on the room page, or discover the game over the virtual LAN. Depending on the plugin, you can view members, chat and invite friends. Drag the dividers to resize the member list and port panel in larger windows. In narrow windows, scroll through the panels.
+4. For port sharing, approve the ports you need under **Local ports** and connect in the game to the displayed address and local port. For virtual LAN, search for LAN games or connect to the host’s virtual address. In Scaffolding rooms, copy the **Game address** directly into Minecraft. Drag the dividers to resize the member list and port panel in larger windows. In narrow windows, scroll through the panels.
 
 You can also click **Host a room** on a game’s details page in the library. This selects the game and fills in the room name if the plugin supports one. Hosting from game details or switching plugins with a game selected starts port sharing with a fresh list, then adds the game if automatic tracking is enabled.
 
+Once the room is ready, click **Launch game** at the top to start the installed game with your default method. In narrow windows, look for the play icon. The adjacent **Other launch methods** button opens the same menu as the game details page. Choose **Goldberg LAN play** for a single session. See [Game patches](GAME_PATCHES.en.md) for setup and restoration.
+
 ### Return to a room or end a session
 
-The room page opens when you host or join. Click **Cancel** to stop connecting. Going back or switching tabs keeps the session active. To return, open **Tools → Multiplayer**, choose **Return to room** on a game’s details page or click the multiplayer icon in the title bar. If the icon is collapsed, expand the status cards to find it.
+The room page opens when you host or join. Click **Cancel** to stop connecting. Going back or switching tabs keeps the session active. To return, open **Tools → Multiplayer**, choose **Return to room** on a game’s details page or click the multiplayer icon in the title bar.
 
-The multiplayer card shows the plugin, connection status and player count when available. On the card or the room page, hosts can select **Close room** and guests can select **Leave room**. When the session ends, the room page switches back to the multiplayer home page. Exiting the app also ends the local session.
+Expand **Live Activities** in the title bar. The multiplayer card shows the plugin, connection status, session duration and player count when available. It continues to update after the room is ready. Select **Return to room** to open the room page or **Copy invite code** if a code is available.
+
+On the card or the room page, hosts can select **Close room** and guests can select **Leave room**. When the session ends, the room page switches back to the multiplayer home page. Exiting the app also ends the local session.
 
 ### Room appearance
 
@@ -25,55 +29,96 @@ Open **Core settings → Room appearance**, click the palette at the top of the 
 
 ## Connection methods and accounts
 
-| Plugin | How it works | What you need |
+All players in a native Meridian room use the same plugin and network mode. The host chooses **Network mode** under **Plugin settings** or **Host a room**. The default is **Port sharing**. When joining with EasyTier or Tailscale, paste the complete invite code to select the protocol and applicable network mode automatically. This guide covers version 0.2.0 of the external plugins. Check the version in the installation preview.
+
+| Plugin | Invite code | What you need |
 | --- | --- | --- |
-| Steam (built in, ID `steam`) | Port sharing or virtual LAN | By default, sign in to the Steam client and ensure you can run App 480. Anonymous mode is also available |
-| [EasyTier](https://github.com/loydgik001/Meridian-EasyTier) (external) | Shares a single game port via a Scaffolding lobby | Use local nicknames, the same bootstrap node and a `U/` invite code. The host enters the game port. Guests connect to the displayed `127.0.0.1:port` for TCP and UDP |
-| [Tailscale](https://github.com/loydgik001/Meridian-Tailscale) (external) | Shares ports or creates a virtual LAN over a bundled userspace tsnet node | Use the same plugin version on both devices. Sign in to the same tailnet through a browser and allow TCP and UDP 45542 between the nodes. Use Multiplayer account to refresh status or sign out of this node |
+| Steam (built in, ID `steam`) | 10 characters for a signed-in host, 10 or 11 for an anonymous host. Lowercase letters are accepted | By default, sign in to the Steam client and ensure you can run App 480. Anonymous mode is also available |
+| [EasyTier](https://github.com/loydgik001/Meridian-EasyTier) (external) | `ET2-` for port sharing, `ETL2-` for virtual LAN, `U/` for Scaffolding | Use a local nickname without signing in. Bootstrap node selection is automatic by default |
+| [Tailscale](https://github.com/loydgik001/Meridian-Tailscale) (external) | `TS2-` for port sharing, `TSL2-` for virtual LAN | On each PC, authorize the bundled tsnet node on the same tailnet through a browser. Allow TCP and UDP port 45542 between nodes in the tailnet policy |
 
-### Network modes for Steam and Tailscale
+Under **Plugin settings → EasyTier network**, adjust the bootstrap node, IPv6 and latency preference. Leaving **Bootstrap node** blank uses the same group of public nodes as Terracotta. When using your own node, all players need the same reachable address. **Connection** defaults to **Automatic (allow relays)**. **Direct only** requires a P2P connection between the host and each guest. Native EasyTier rooms use a local signing key to bind each member’s room identity to their EasyTier peer hostname.
 
-The host chooses **Network mode** under **Plugin settings** or **Host a room**. The default is **Port sharing**. Guests joining by code select the matching mode.
+**Player profile** saves a separate identity for each plugin. Hosting, joining, reopening a session from history and applying a room preset all use your current player profile.
 
-- Selecting a Steam room in the browser automatically applies its mode. Steam checks the mode when you join by code. Signed-in hosts get a 10-character code. Anonymous hosts get a code of 10 or 11 characters. Lowercase letters are accepted.
-- For Tailscale, choose **Port sharing** for codes starting with `TS1-` and **Virtual LAN** for `TSL1-`.
+EasyTier accepts a PNG up to 4 MiB and 2048 pixels per side under **Player avatar**. Native rooms and Scaffolding rooms with the profile extension share the same nickname and avatar.
+
+Use **Player profile** to authorize Tailscale in a browser, refresh the status or sign out. Rooms identify each authorized node by its `NodeID` and display its node name.
+
+### EasyTier Scaffolding rooms for Minecraft
+
+EasyTier defaults to the Meridian protocol. To host for players using different launchers, create a Scaffolding room.
+
+1. Open your Minecraft world to LAN or start a server. Note the listening TCP port.
+2. Select **Scaffolding** under **Host a room → Room protocol**. Optionally enter a room name and description. In **Choose ports**, select just that TCP port. The primary port locks when the room opens. Create a new room if the game port changes.
+3. Share the `U/XXXX-XXXX-XXXX-XXXX` invite. Players enter the code in a launcher that supports this format. In FlSteamLua, copy the full **Game address** from the room page and paste it into Minecraft’s **Direct Connection** field.
+
+Anyone with the invite can connect directly to the game port. Choose a native Meridian room if you need a room password or the ability to kick or ban members.
+
+Standard clients and clients with Meridian extensions can play together and see the roster. When joining a standard host through the EasyTier plugin, you can test latency to the host. Room chat, member probes, room descriptions, game names, avatars and extra ports become available automatically when both sides support them. Check **Member details** for chat support.
+
+The host can edit the name and description in **Room settings**. Changes appear for members supporting the room information extension. Select **Configure extra ports** to share TCP or UDP ports for services such as voice mods. Process tracking skips the locked primary TCP port. Players supporting the feature can approve, remap or revoke them under **Extra ports**. Extra ports last for this session.
 
 ### Steam rooms
 
-Hosts using a Steam account can choose **Invite code only**, **Steam friends only** or **Public lobby**.
+Hosts using a Steam account can choose **Invite code only**, **Steam friends only** or **Public lobby**. Selecting a room in the Steam browser automatically applies its network mode.
 
 Hosts signed in to Steam can click **Invite friends** in the lobby to send the invite code in a Steam message. The side panel lists all friends by default, with online friends first and names sorted within each group. Select **Hide offline friends** at the top of the panel to see only online friends. Select **Show offline friends** to restore the full list.
 
-Anonymous mode requests a temporary identity through the official Steam Game Server API. Enter a nickname or leave the field blank to generate one. Anonymous players use invite codes. The host can toggle Allow anonymous players. Friends-only rooms require a verified Steam friendship. Anonymous mode depends on the Steam game server runtime and connectivity to Steam services.
-
-Hosts can use Room settings in the lobby to change the room name, capacity (2–17 players, default 8), password, visibility and anonymous access. In Plugin settings, adjust the failed password attempt limit and time window. The default is five attempts in 60 seconds. Each Steam account has a separate count, and anonymous players share one count.
-
-### View profiles and manage members
-
-Left-click a player in **Members** to see their avatar, room role, plugin version and any **You** or **Anonymous mode** labels. For Steam accounts you can copy the member ID or select **Open profile** to view their Steam Community profile. The app hides IDs and profile links for anonymous members. When measurements are available, the list shows round-trip latency and the details include incoming and outgoing quality. Hosts can check their connection to each guest. Guests can check their connection to the host.
-
-Hosts can right-click another member and choose **Kick** or **Ban**. A kicked player can rejoin. A ban removes the player and blocks that identity for the current room. To lift a ban, open **Banned players** to the right of the **Members** heading and click **Unban**. Closing the room clears the list.
+Enable **Anonymous mode** in **Player profile** to request a temporary identity through the official Steam Game Server API. Enter a nickname or leave the field blank to generate one. Anonymous players use invite codes. The host can toggle Allow anonymous players. Friends-only rooms require a verified Steam friendship. Anonymous mode depends on the Steam game server runtime and connectivity to Steam services.
 
 ### Steam connection settings
 
 - Steam supports automatic routing, Steam relay, custom STUN or custom TURN. Enter a custom server as `host:port` and supply a username and password for TURN. Open Relay location to measure or refresh latency and select a location or automatic routing. Location selection applies only to Steam relay connections. The connection options follow [Porthole](https://github.com/SeStudio/porthole).
 - Under Bandwidth and connection, set upload and download limits per peer in KiB/s. Use `0` for unlimited. You can toggle small packet coalescing and set a disconnect timeout of 20–120 seconds.
 
-### Virtual LAN with Steam and Tailscale
+## Rooms and members
 
-On each PC, approve the Windows prompt for `lan_adapter.exe` to create a temporary Wintun adapter with administrator privileges. Virtual LAN pauses port sharing and tracking for this session. Guests can discover LAN games or connect to the host’s virtual IPv4 address. The host can choose `x` (0–255) in `10.214.x.0/24` or leave it blank for random selection. The host uses `10.214.x.1` and guests receive addresses automatically. In a Tailscale room, **LAN devices** lets you copy your virtual IP and those of directly connected devices.
+### Native Meridian rooms
 
-Configure your adapter under **Core settings → Virtual LAN → Virtual adapter**. With virtual LAN mode selected, you can also open the same panel from **Plugin settings → Virtual adapter**. Both plugins share these settings. The app saves them separately from room presets and applies them to your next virtual LAN session. Set the MTU to 576–1500 bytes or leave it blank to use the plugin default of 1280 for Steam or 1200 for Tailscale.
+All three plugins support **Room chat** in native rooms. Hosts can open **Room settings** to change the name, capacity (2–17 players including the host, default 8) and password immediately. Steam hosts can also change visibility and anonymous access.
+
+Hosts can set a failed password attempt limit and time window in **Plugin settings**. The default is five attempts in 60 seconds. When you reach the limit, wait for the count to drop before trying again. Each identity has its own count. Anonymous Steam players share a single count.
+
+Click a player under **Members** to see their avatar, room role and plugin version. You can copy the ID of any non-anonymous member. For Steam accounts, select **Open profile** to view the player’s Steam Community profile.
+
+Hosts can right-click another member and choose **Kick** or **Ban**. A kicked player can rejoin. A ban removes the player and blocks that identity for the current room. To lift a ban, open **Banned players** to the right of the **Members** heading and click **Unban**. Closing the room clears the list.
+
+### Check routes and test latency
+
+Member cards and **Member details** show the current route. A host-to-guest connection shows **Direct P2P** or **Relay**, or **Unknown route** if the plugin cannot determine the path. Guest-to-guest connections in native rooms show **Via host**. Scaffolding rooms can also show routes based on peer information supplied by players.
+
+Select **Test latency to all members** beside **Members** to measure the end-to-end round-trip time to each eligible player. For one player, right-click their card or open **Member details** and select **Test latency**. Each test times out independently after 5 seconds.
+
+End-to-end RTT measures a room message and its reply, including the trip through the host between guests. **Transport ping** measures the underlying connection. **Member details** also shows incoming and outgoing quality when available.
+
+The Meridian CLI supports `ping [ID]`. In a room, enter `ping` to test everyone or run `members` to find an ID and enter `ping ID` to test one member.
+
+## Virtual LAN
+
+On each PC, approve the Windows prompt for `lan_adapter.exe` to create a temporary Wintun adapter with administrator privileges. Virtual LAN pauses port sharing and tracking for this session. Games can discover LAN rooms through broadcast or multicast, or connect directly to the host’s virtual IPv4 address `10.214.x.1` under **Game address** on the room page. The host can choose `x` (0–255) in `10.214.x.0/24` or leave it blank for random selection. Guests can find their assigned address under **Your virtual IP**.
+
+Configure your adapter under **Core settings → Virtual LAN → Virtual adapter**. With virtual LAN mode selected, you can also open the same panel from **Plugin settings → Virtual adapter**. All three plugins share these settings. The app saves them separately from room presets and applies them to your next virtual LAN session. Set the MTU to 576–1500 bytes or leave it blank to use the plugin default of 1280 for Steam or 1200 for EasyTier and Tailscale.
 
 Play with trusted peers. Each player can configure adapter priority for discovery, broadcast, multicast, ICMP and inbound filtering on the local virtual adapter. To limit new connections to game ports, turn on **Allow listed ports only** under **Extra inbound protection** and enter rules such as `7777,tcp:25565,udp:27015-27030` under **Allowed ports**. The SDK always drops IPv4 fragments and blocks TCP and UDP traffic to ports 0–1023, 3389, 5985 and 5986.
 
 ## Configure ports
 
+The plugin and current room protocol determine when hosts choose ports. Native port sharing in Steam, EasyTier and Tailscale uses `deferred`. EasyTier Scaffolding rooms use `fixed` for a single primary TCP port and a separate `deferred` list for extra ports.
+
+| Port selection policy | When hosting | After the room opens |
+| --- | --- | --- |
+| `deferred` | The list can be empty | Add, remove or clear ports at any time |
+| `required` | Choose at least one valid port | Edit the list while keeping at least one valid port |
+| `fixed` | Enter ports manually or detect listeners on a running process | The list is locked and process tracking stops |
+
+When a plugin requires ports up front, select an EXE and wait for the app to detect a valid listening port, or enter a port manually. The plugin’s `max_ports` limit counts each protocol and port pair separately. For example, TCP 7777 and UDP 7777 count as two endpoints.
+
 ### Track the selected game automatically
 
-**Core settings → Host a room → Auto-track the selected game** is on by default. In **Port sharing** mode with Steam or Tailscale, tracking starts whether you host from a game’s details or choose the game in the host panel.
+**Core settings → Host a room → Auto-track the selected game** is on by default. In **Port sharing** mode, tracking starts whether you host from a game’s details or choose the game in the host panel.
 
-- The app prefers the running EXE identified by the library, then the full EXE path in the library entry. If the path is unknown, you can host first. Tracking starts when the library identifies the executable. You can also select the EXE manually in **Choose ports**.
+- The app prefers the running EXE identified by the library, then the full EXE path in the library entry. With `deferred`, you can host even if the path is unknown. Tracking starts when the library identifies the executable. You can also select the EXE manually in **Choose ports**.
 - Switching games or detecting a different running EXE updates the automatic entry. Clearing the game removes that entry. Manually added ports and tracked programs are independent of the game selection.
 - To stop automatic tracking for this selection, open **Choose ports → Selected**, remove the automatically added EXE and click **Done**. Select the game again to resume tracking.
 - The automatic entry lasts for this session only. The app saves only manually added ports and tracked programs in port preferences and room presets. Applying a preset uses the current game’s tracking state.
@@ -84,17 +129,19 @@ Open **Choose ports** and search by process name or port. Click a port to add it
 
 Tracking matches the full program path. You can select an EXE before starting the game. The engine scans every 2 seconds by default and supports intervals of 1–30 seconds. In Core settings → Port tracking, choose 1, 2, 3, 5, 10, 15 or 30 seconds and enter separate global exclusions for TCP and UDP. The picker also accepts exclusions for the current profile, such as `80,443,9000-9010`. Exclusions apply only to tracking. Manual entries take priority. The ephemeral port and background service filters affect only the list view.
 
-Each profile supports 32 tracked programs and 128 concurrent shared ports. When a game closes, the engine withdraws its tracked ports and shares the current listeners after it restarts. Hosts can edit port selections in the lobby at any time.
+Each profile supports up to 32 tracked programs. All three plugins support up to 128 ports in native port sharing. Scaffolding rooms can share up to 128 extra ports. During continuous tracking, the engine withdraws tracked ports when the game closes and shares the current listeners after it restarts.
 
 ### Approve or revoke ports as a guest
 
-In **Port sharing** mode, Steam and Tailscale require approval for each port by default. Select Approve under Local ports to use the host’s mapped port. If it is busy, choose Change local port and select an available one, then copy the resulting address into the game. For example, the host maps UDP 27015 to 27016. A guest can use UDP 27017 locally and connect to `127.0.0.1:27017`.
+In **Port sharing** mode, each port requires approval by default. Select Approve under Local ports to use the host’s mapped port. If it is busy, choose Change local port and select an available one, then copy the resulting address into the game. For example, the host maps UDP 27015 to 27016. A guest can use UDP 27017 locally and connect to `127.0.0.1:27017`.
 
 Select Reject for a pending port or Revoke to close an active listener. By default the plugin remembers approvals, rejections, remaps and revocations when the same protocol and port reappear during the session. Leaving the room clears these choices. Under Plugin settings → Guest · Local ports, you can turn off session memory or enable automatic approval for trusted hosts. The default bind address is `127.0.0.1`. Use a local LAN IPv4 address to let other devices on that subnet connect.
 
 ## Core settings, presets and history
 
-- In **Core settings**, you can toggle title bar status, player avatars and session history. By default, the app remembers room settings, manual ports and the programs you chose to track manually. You can keep only manual ports, keep only tracked programs or start empty. Tracking and memory preferences take effect the next time you host.
+- In **Core settings**, you can toggle title bar status, player avatars and session history.
+- **Core settings → Host a room → Remember room settings** is on by default and saves manual ports and programs you manually select for tracking. Under **Remember ports**, you can choose to save just one of these groups or start empty each time.
+- Turning off **Remember room settings** and saving disables **Remember ports** and clears each plugin’s saved manual ports, tracked programs and profile-specific exclusions. The next time you host, you can still apply a room preset. **Auto-track the selected game** controls automatic tracking independently.
 - **Plugin settings** store connection options by plugin, including fields for each role. Connection changes made in a room apply to the next session. Hosts can select **Room presets** at the bottom of the host panel to name and save the current configuration.
 - The home page lists the three most recent sessions. Open Session history to host or join again, delete individual entries or clear the list. Up to 50 records store the time, plugin, role, game, room and host. Hosting or joining again from history restores the previous network mode. Rejoining a private room requires a valid invite.
 
@@ -115,7 +162,8 @@ Built-in plugins live in `data/multiplayer` beside the executable. External plug
 Open **Tasks** and expand **Show logs** on the relevant task to select and copy log entries. With **Capture application logs** enabled, you can also open **Settings → Other → Logs**, filter by **Application** and search for the plugin name, an error code or the task module `task:<id>`.
 
 - Plugin downloads continue after you leave the manager. The task shows the release check, download progress, package check and installation result. You can cancel a download there. When you see **Waiting for installation confirmation**, review the plugin in the dialog. Click a successful installation task to open the plugin folder. If GitHub reports a request limit, try again later or download the Windows x64 ZIP from the repository’s Releases and drop it onto the manager.
-- **Host a room** and **Join a room** tasks run for the entire session. Their logs show the plugin ID, version, network mode, connection status and changes to player and shared port counts. Cancelling the task ends the session. On failure, check the error code in brackets and the accompanying message.
+- You can cancel **Host a room** and **Join a room** tasks while connecting. These tasks finish when the room is ready. Check the task log for the plugin ID, version and network mode. On failure, check the error code in brackets and the accompanying message. Manually closing or leaving a room creates a separate task.
+- Once the room is ready, search the application logs for `multiplayer:<plugin-id>` (for example, `multiplayer:steam`) to see changes in player and shared port counts as well as plugin notices.
 - Sign-in, sign-out, account refresh, room browsing and relay latency checks each have their own task. If sign-in is waiting for authorization, reopen the authorization page under **Multiplayer account**.
 
 ### Common EasyTier errors
@@ -126,11 +174,13 @@ Open **Tasks** and expand **Show logs** on the relevant task to select and copy 
 | `rpc_timeout` | The local RPC service timed out during startup. Try again. |
 | `node_timeout` | The connection to the bootstrap node timed out. Check the node address and network connection. |
 | `host_register`, `host_conflict` | Host registration timed out or host information conflicts. Ask the host to create the room again. |
-| `host_timeout` | Check that the room is open and both players use the same **Bootstrap node**. Copy the full `U/` invite code again. |
+| `host_timeout` | Check that the room is open and copy the full invite code including its prefix. If you specified a custom bootstrap node, check that it matches the other players’ settings. |
+| `game_offline`, `not_started` | Ask the host to start the game service and verify the Scaffolding room’s primary TCP port. |
+| `avatar` | Verify that the Scaffolding avatar is a readable PNG within the file size and dimension limits. |
 | `address_timeout` | EasyTier found the host but timed out assigning a local virtual address. Join again. |
-| `p2p_timeout` | The direct connection to the host timed out. Check that both networks allow direct P2P connections. |
-| `handshake`, `handshake_timeout` | The plugin retries the lobby handshake for up to 10 seconds after a temporary disconnection. If it still fails, check the room status and both players’ plugin versions. |
-| `forward`, `game_tcp`, `game_udp` | The guest needs a local port available for both TCP and UDP. The plugin tries another port if UDP is busy. If forwarding fails, join again and use the `127.0.0.1:port` shown on the room page. |
+| `p2p_timeout` | Check that both networks allow direct P2P connections. If relays are acceptable, set **Connection** to **Automatic (allow relays)** on both sides and reconnect. |
+| `peer_identity` | Check the bootstrap node, full invite code and plugin versions on both sides. |
+| `forward` | Could not set up forwarding to the host. Rejoin the room. |
 
 ## Engine and development
 

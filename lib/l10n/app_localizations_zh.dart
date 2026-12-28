@@ -785,13 +785,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get onlineLaunch => '联机启动';
 
   @override
-  String get onlineLaunchOptions => '联机启动参数';
+  String get onlineLaunchOptions => '联机启动方式';
 
   @override
   String get onlineFixOnly => '联机启动（-onlinefix）';
 
   @override
   String get onlineFixWithRealAppId => '联机启动（-onlinefix -realappid）';
+
+  @override
+  String get otherLaunchMethods => '其他启动方式';
+
+  @override
+  String get gameLaunchModes => '启动方式';
+
+  @override
+  String get defaultGameLaunchMethod => '默认游戏启动方式';
+
+  @override
+  String get gameLaunchModeSteam => 'Steam 启动';
+
+  @override
+  String get gameLaunchModeSteamReady => 'Steam 就绪后启动程序';
+
+  @override
+  String get gameLaunchModeExecutableOnly => '仅启动程序';
+
+  @override
+  String get gameLaunchModeGoldbergLan => 'Goldberg 局域网联机';
+
+  @override
+  String get gameLaunchModeGoldbergLanDescription => '临时部署，游戏退出后还原';
+
+  @override
+  String get gameLaunchLanRestoreFailed =>
+      '无法还原 Goldberg 临时补丁。请关闭游戏并检查文件后重试启动。';
+
+  @override
+  String get gameLaunchModeSteamDescription => '由 Steam 处理启动队列并传递其配置的启动参数。';
+
+  @override
+  String get gameLaunchModeSteamReadyDescription =>
+      '启动 Steam，等待客户端就绪后再直接运行游戏程序。';
+
+  @override
+  String get gameLaunchModeExecutableOnlyDescription =>
+      '不启动或检查 Steam，直接运行游戏程序。';
+
+  @override
+  String get steamNotReady => 'Steam 未在限定时间内完成启动或登录。';
+
+  @override
+  String get gameExecutableMissing => '未找到游戏可执行文件，无法直接启动。';
+
+  @override
+  String get gameLaunchInvalidExecutable => '游戏启动项中的可执行文件路径无效。';
+
+  @override
+  String get gameLaunchInvalidArguments => '游戏启动项中的启动参数格式无效。';
 
   @override
   String get installWithSteam => '在 Steam 中安装';
@@ -3960,10 +4011,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get patchDownloadAndInstall => '下载并安装';
-
-  @override
-  String get patchAutomaticPlacementFailed =>
-      '无法确定补丁在此游戏中的安装位置。下载文件已保留在本地补丁中，请核对补丁与游戏版本后再安装。';
 
   @override
   String get spacewar480Multiplayer => '480 联机';
@@ -9675,6 +9722,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get offlinePatchBuildLan => '局域网联机 · Steam API';
 
   @override
+  String get offlinePatchBuildOnlineFix => '局域网联机 · OnlineFix 兼容';
+
+  @override
+  String get offlinePatchBuildOnlineFixHelp =>
+      '允许联机补丁访问外网完成登录，并启用 GBE 局域网功能和覆盖层，供支持 Steam 邀请接口的游戏邀请局域网好友。';
+
+  @override
   String get offlinePatchBuildClient => '局域网联机 · SteamClient 注入';
 
   @override
@@ -9951,7 +10005,13 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mpPickerConflict => '同一协议的映射端口重复，请移除冲突项或更换映射端口。';
 
   @override
-  String get mpPickerLimit => '最多可添加 128 个端口并跟踪 32 个程序。';
+  String get mpPickerLimit => '最多可跟踪 32 个程序。';
+
+  @override
+  String get mpPickerOnePort => '只能共享一个端口。选择新端口或跟踪程序会替换当前选择。';
+
+  @override
+  String get mpPickerUnsupported => '请在「已选择」中移除协议不受支持的端口。';
 
   @override
   String get mpPickerInvalid => '已保存的端口设置无效，请重新选择。';
@@ -9977,7 +10037,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mpPickerTrack => '跟踪';
 
   @override
-  String get mpPickerTrackHelp => '跟踪会按程序完整路径自动共享新开的端口，并在端口关闭时停止共享。列表筛选仅影响显示。';
+  String get mpPickerTrackHelp => '跟踪会按程序完整路径查找监听端口。列表筛选仅影响显示。';
 
   @override
   String get mpPickerExclude => '跟踪时排除的端口';
@@ -10051,7 +10111,38 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mpSettings => '联机设置';
 
   @override
+  String get mpPickPng => '选择 PNG 图片';
+
+  @override
+  String get mpImagePathInvalid => '请选择 PNG 图片，文件路径最多 4096 字节。';
+
+  @override
   String get mpPorts => '游戏端口';
+
+  @override
+  String get mpPortsRequired => '请至少选择一个可共享的端口。';
+
+  @override
+  String mpPortsLimit(int count) {
+    return '此插件最多共享 $count 个端口。请手动选择端口或调整跟踪规则。';
+  }
+
+  @override
+  String get mpPortsFixed => '创建房间后，共享端口将锁定。';
+
+  @override
+  String get mpPrimaryConflict => '该服务或映射端口已用作主端口。请选择其他端口。';
+
+  @override
+  String get mpPrimaryFixed => '创建房间后，主端口将锁定。进入房间后可添加额外端口。';
+
+  @override
+  String get mpWaitingForPort => '请等待游戏打开端口，或手动选择端口。';
+
+  @override
+  String mpResolvedPorts(int count) {
+    return '已匹配 $count 个端口';
+  }
 
   @override
   String mpPortCount(int ports, int apps) {
@@ -10060,6 +10151,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mpShared => '共享中的端口';
+
+  @override
+  String get mpSharedFixed => '已锁定的共享端口';
 
   @override
   String get mpWaiting => '等待游戏打开端口';
@@ -10149,6 +10243,21 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mpAccount => '联机账号';
+
+  @override
+  String get mpPlayerProfile => '玩家资料';
+
+  @override
+  String get mpSignedIn => '已登录';
+
+  @override
+  String get mpCheckingAccount => '正在检查登录状态';
+
+  @override
+  String get mpAccountUnknown => '登录状态未知';
+
+  @override
+  String get mpPlayerNameInvalid => '请填写有效昵称，长度最多 256 字节。';
 
   @override
   String get mpCheck => '检查登录状态';
@@ -10350,6 +10459,12 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mpMemberDetails => '成员资料';
 
   @override
+  String get mpMemberCanChat => '支持房间聊天';
+
+  @override
+  String get mpMemberNoChat => '不支持房间聊天';
+
+  @override
   String get mpGuest => '访客';
 
   @override
@@ -10399,7 +10514,47 @@ class AppLocalizationsZh extends AppLocalizations {
   String get mpBanned => '房主已禁止你加入本房间。';
 
   @override
-  String get mpLinkPing => '往返延迟';
+  String get mpLinkRoute => '链路类型';
+
+  @override
+  String get mpLinkDirect => 'P2P 直连';
+
+  @override
+  String get mpLinkRelay => '中继';
+
+  @override
+  String get mpLinkViaHost => '经房主转发';
+
+  @override
+  String get mpLinkUnknown => '链路未知';
+
+  @override
+  String get mpLinkPing => '传输层 Ping';
+
+  @override
+  String get mpEndToEnd => '端到端往返延迟';
+
+  @override
+  String get mpProbeAll => '测试与所有成员的延迟';
+
+  @override
+  String get mpProbe => '测试延迟';
+
+  @override
+  String get mpProbing => '测试中…';
+
+  @override
+  String get mpProbeTimeout => '测试超时';
+
+  @override
+  String mpPingMs(int ms) {
+    return 'Ping $ms ms';
+  }
+
+  @override
+  String mpProbeMs(int ms) {
+    return '端到端 $ms ms';
+  }
 
   @override
   String get mpLinkLocal => '接收质量';
@@ -10464,6 +10619,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mpEditPorts => '配置端口';
+
+  @override
+  String get mpExtraPorts => '额外端口';
+
+  @override
+  String get mpEditExtraPorts => '配置额外端口';
 
   @override
   String get mpHistoryDisabled => '联机历史已关闭';
@@ -10559,6 +10720,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get mpSessionEnded => '联机已结束';
+
+  @override
+  String get mpEndBeforeMaintenance => '请先退出联机房间，再继续操作。';
+
+  @override
+  String get mpCopyInvite => '复制邀请码';
 
   @override
   String mpPortChanges(int count) {

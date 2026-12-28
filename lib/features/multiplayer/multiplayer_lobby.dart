@@ -87,30 +87,53 @@ class _Lobby extends StatefulWidget {
   State<_Lobby> createState() => _LobbyState();
 }
 
-class _LobbyState extends State<_Lobby> {
+enum _RoomAnchor { method, status, exit }
+
+class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
   MultiplayerService get service => widget.service;
   AppLocalizations get text => context.l10n;
+  late bool _entered =
+      service.phase == RoomPhase.active || service.started != null;
+  bool _animateEntry = false;
+  late final _arrival = AnimationController(
+    vsync: this,
+    duration: ui.commonDuration * 2,
+    value: _entered ? 1 : 0,
+  );
+  late final _details = _arrival.drive(
+    CurveTween(curve: const Interval(.5, .86, curve: Curves.easeOutCubic)),
+  );
+  late final _content = _arrival.drive(
+    CurveTween(curve: const Interval(.55, 1, curve: Curves.easeOutCubic)),
+  );
   bool _showCode = false;
   double? _memberWidth;
   double? _portHeight;
   final _message = TextEditingController();
   final _focus = FocusNode();
+
+  @override
+  void didUpdateWidget(_Lobby oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_entered && service.phase == RoomPhase.active) {
+      _animateEntry =
+          !MediaQuery.disableAnimationsOf(context) &&
+          TickerMode.valuesOf(context).enabled;
+      if (_animateEntry) {
+        _arrival.forward(from: 0);
+      } else {
+        _arrival.value = 1;
+      }
+      _entered = true;
+    }
+  }
+
   @override
   void dispose() {
+    _arrival.dispose();
     _message.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  Future<void> _ports() async {
-    final selection = await showPortPicker(
-      context,
-      initial: service.plan,
-      protocols: service.plugin!.protocols,
-      hideTemporary: service.core!.hideTemporary,
-      scan: service.scan,
-    );
-    if (mounted && selection != null) await service.changePlan(selection);
   }
 
   Future<void> _copy(String value) async {
@@ -314,20 +337,27 @@ class _LobbyState extends State<_Lobby> {
         spacing: 12,
         children: [
           Row(
-            spacing: 10,
+            spacing: 4,
             children: [
               Expanded(
-                child: Text(
+                child: ui.TooltipLabel(
                   text.mpMembers,
+                  maxLines: 1,
                   style: ui.AppTextStyle.headline.of(context),
                 ),
               ),
               if (people.isNotEmpty)
                 Text(
-                  [people.length, ?service.limit].join(' / '),
+                  [people.length, ?service.limit].join('/'),
                   style: ui.AppTextStyle.subheadline
                       .of(context)
                       .copyWith(color: colors.onSurfaceVariant),
+                ),
+              if (service.room.latency)
+                ui.IconButton(
+                  tooltip: text.mpProbeAll,
+                  icon: const ui.GlyphIcon(flapp.AppGlyphs.speed, size: 18),
+                  onPressed: service.canProbe() ? service.probe : null,
                 ),
               if (service.canModerate)
                 ui.IconButton(
@@ -387,7 +417,7 @@ class _LobbyState extends State<_Lobby> {
 
   Widget _offer(OfferedPort offer) {
     final local = offer.local;
-    final target = [service.address, local].join(':');
+    final target = [service.bindingAddress, local].join(':');
     return ui.Card(
       inert: true,
       shape: ui.AppShape.md,
@@ -427,7 +457,7 @@ class _LobbyState extends State<_Lobby> {
               icon: const ui.GlyphIcon(flapp.AppGlyphs.copy, size: 18),
               onPressed: () => _copy(target),
             ),
-          if (service.plugin!.remapping)
+          if (service.editableForwarding.remapping)
             ui.IconButton(
               tooltip: text.mpRemap,
               icon: const ui.GlyphIcon(flapp.AppGlyphs.edit, size: 18),
@@ -446,7 +476,24 @@ class _LobbyState extends State<_Lobby> {
 
   Widget _portsPanel() {
     final ports = service.host ? service.shared : service.bindings;
-    final tracking = (service.plan['track'] as List<dynamic>).cast<String>();
+    final extra = service.forwarding.extraPorts;
+    final primary = service.host && extra
+        ? service.primaryPorts
+        : const <JsonObject>[];
+    final forwarding = service.editableForwarding;
+    final fixed = forwarding.portSelection == PortSelection.fixed;
+    final editable = service.host && !fixed;
+    final tracking = editable
+        ? (service.plan['track'] as List<dynamic>).cast<String>()
+        : const <String>[];
+    final waiting =
+        editable && (tracking.isNotEmpty || service.waitingForExecutable);
+    final title = switch ((service.host, fixed)) {
+      (true, true) => text.mpSharedFixed,
+      (true, false) => text.mpShared,
+      (false, _) => extra ? text.mpExtraPorts : text.mpLocal,
+    };
+    final empty = primary.isEmpty && ports.isEmpty && service.offers.isEmpty;
     return ui.Card(
       inert: true,
       shape: ui.AppShape.lg,
@@ -461,24 +508,20 @@ class _LobbyState extends State<_Lobby> {
             spacing: 8,
             runSpacing: 6,
             children: [
-              Text(
-                service.host ? text.mpShared : text.mpLocal,
-                style: ui.AppTextStyle.headline.of(context),
-              ),
-              if (service.host)
+              Text(title, style: ui.AppTextStyle.headline.of(context)),
+              if (editable)
                 flapp.ActionButton(
-                  label: text.mpEditPorts,
+                  label: extra ? text.mpEditExtraPorts : text.mpEditPorts,
                   glyph: flapp.AppGlyphs.edit,
                   size: ui.TonalButtonSize.compact,
-                  onPressed: service.saving ? null : _ports,
+                  onPressed: service.saving
+                      ? null
+                      : () => _editPorts(context, service, extra: extra),
                 ),
             ],
           ),
           Expanded(
-            child:
-                ports.isEmpty &&
-                    service.offers.isEmpty &&
-                    (!service.host || tracking.isEmpty)
+            child: empty && !waiting
                 ? Center(
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -502,7 +545,7 @@ class _LobbyState extends State<_Lobby> {
                 : ListView(
                     padding: EdgeInsets.zero,
                     children: [
-                      if (ports.isEmpty && service.host)
+                      if (empty)
                         Text(
                           text.mpWaiting,
                           style: ui.AppTextStyle.subheadline.of(context),
@@ -512,13 +555,15 @@ class _LobbyState extends State<_Lobby> {
                           spacing: 10,
                           runSpacing: 10,
                           children: [
-                            if (!service.host && service.plugin!.approvals)
+                            for (final port in primary)
+                              _port(port, locked: true),
+                            if (!service.host && forwarding.approvals)
                               for (final offer in service.offers) _offer(offer)
                             else
                               for (final port in ports) _port(port),
                           ],
                         ),
-                      if (service.host && tracking.isNotEmpty)
+                      if (tracking.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 8),
                           child: Wrap(
@@ -542,9 +587,9 @@ class _LobbyState extends State<_Lobby> {
     );
   }
 
-  Widget _port(JsonObject port) {
+  Widget _port(JsonObject port, {bool locked = false}) {
     final addr = [
-      port['address'] ?? service.address ?? '127.0.0.1',
+      port['address'] ?? service.bindingAddress ?? '127.0.0.1',
       port['port'],
     ].join(':');
     final mapped = port['exposed'] ?? port['port'];
@@ -556,6 +601,11 @@ class _LobbyState extends State<_Lobby> {
         mainAxisSize: MainAxisSize.min,
         spacing: 12,
         children: [
+          if (locked)
+            ui.Tooltip(
+              message: text.mpSharedFixed,
+              child: const ui.GlyphIcon(flapp.AppGlyphs.lock, size: 17),
+            ),
           Flexible(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -582,7 +632,7 @@ class _LobbyState extends State<_Lobby> {
   }
 
   bool get _lanDevices =>
-      service.lan != null && !service.plugin!.members && !service.plugin!.chat;
+      service.lan != null && !service.room.members && !service.room.chat;
 
   Widget _devices() {
     final lan = service.lan!;
@@ -612,18 +662,87 @@ class _LobbyState extends State<_Lobby> {
     );
   }
 
-  Widget _header() {
-    final plugin = service.plugin!;
+  Widget _anchor(BuildContext context, int index) {
     final active = service.phase == RoomPhase.active;
     final stopping = service.phase == RoomPhase.stopping;
     final colors = ui.Theme.of(context).colorScheme;
-    final status = stopping
-        ? text.mpStopping
-        : !active
-        ? text.mpOpening
-        : service.host
-        ? text.mpHosting
-        : text.mpJoined;
+    final plugin = service.plugin!;
+    switch (_RoomAnchor.values[index]) {
+      case _RoomAnchor.method:
+        return AnimatedBuilder(
+          animation: _arrival,
+          // Lift the name clear of the status chip as they move into one row.
+          builder: (context, child) {
+            final t = const Interval(
+              0,
+              .5,
+              curve: Curves.easeInOutCubic,
+            ).transform(_arrival.value);
+            return FractionalTranslation(
+              translation: const Offset(-.30, -.86) * (4 * t * (1 - t)),
+              child: child,
+            );
+          },
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 10,
+            children: [
+              MultiplayerPluginIcon(plugin: plugin, size: 32),
+              Flexible(
+                child: Text(
+                  _label(context, plugin.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ui.AppTextStyle.headline.of(context),
+                ),
+              ),
+            ],
+          ),
+        );
+      case _RoomAnchor.status:
+        return flapp.DashboardChip(
+          label: stopping
+              ? text.mpStopping
+              : !active
+              ? text.mpOpening
+              : service.host
+              ? text.mpHosting
+              : text.mpJoined,
+          dot: true,
+          tone: active
+              ? flapp.DashboardChipTone.ok
+              : flapp.DashboardChipTone.idle,
+        );
+      case _RoomAnchor.exit:
+        return ui.FilledButton(
+          onPressed: stopping ? null : service.stop,
+          style: ui.ButtonStyle.from(
+            backgroundColor: colors.errorContainer,
+            foregroundColor: colors.onErrorContainer,
+          ),
+          child: Text(
+            !_entered
+                ? text.cancel
+                : service.host
+                ? text.mpEnd
+                : text.mpLeave,
+          ),
+        );
+    }
+  }
+
+  Widget _detail(Widget child) =>
+      FadeTransition(opacity: _details, child: child);
+
+  Widget _header(IndexedWidgetBuilder item, {required bool compact}) {
+    final fields = service.visibleFields;
+    final active = service.phase == RoomPhase.active;
+    final info = [
+      if (service.roomGame case final game?
+          when game != service.game?.name && game != service.roomName)
+        game,
+      ?service.roomDescription,
+    ].join(' · ');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -633,33 +752,27 @@ class _LobbyState extends State<_Lobby> {
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 10,
-              children: [
-                MultiplayerPluginIcon(plugin: plugin, size: 32),
-                Flexible(
-                  child: Text(
-                    _label(context, plugin.name),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: ui.AppTextStyle.headline.of(context),
+            item(context, _RoomAnchor.method.index),
+            item(context, _RoomAnchor.status.index),
+            if (service.visibleMode case final mode?)
+              _detail(
+                flapp.DashboardChip(
+                  label: _label(
+                    context,
+                    mode.choices[service.config[mode.key]]!,
                   ),
                 ),
-              ],
-            ),
-            flapp.DashboardChip(
-              label: status,
-              dot: true,
-              tone: active
-                  ? flapp.DashboardChipTone.ok
-                  : flapp.DashboardChipTone.idle,
-            ),
-            if (plugin.networkMode case final mode?)
-              flapp.DashboardChip(
-                label: _label(context, mode.choices[service.config[mode.key]]!),
               ),
-            if (service.anonymous) flapp.DashboardChip(label: text.mpAnonymous),
+            if (service.anonymous)
+              _detail(flapp.DashboardChip(label: text.mpAnonymous)),
+            if (info.isNotEmpty)
+              _detail(
+                ui.TooltipLabel(
+                  info,
+                  maxLines: 1,
+                  style: ui.AppTextStyle.subheadline.of(context),
+                ),
+              ),
           ],
         ),
         Wrap(
@@ -668,7 +781,7 @@ class _LobbyState extends State<_Lobby> {
           crossAxisAlignment: WrapCrossAlignment.center,
           alignment: WrapAlignment.spaceBetween,
           children: [
-            if (active && (!_lanDevices || service.code != null))
+            _detail(
               Wrap(
                 spacing: 24,
                 runSpacing: 6,
@@ -687,41 +800,50 @@ class _LobbyState extends State<_Lobby> {
                     _copyRow(text.mpLanLocal, lan.local),
                 ],
               ),
+            ),
             Wrap(
               spacing: 10,
               runSpacing: 10,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (active && service.host && plugin.fields.any((f) => f.live))
-                  flapp.ActionButton(
-                    key: const ValueKey('mp-room-settings'),
-                    glyph: flapp.AppGlyphs.settings,
-                    label: text.mpRoomSettings,
-                    onPressed: () => ui.showModalSideSheet<void>(
-                      context: context,
-                      builder: (_) => _Setup(service: service, live: true),
+                if (service.launchableGame case final game?)
+                  _detail(
+                    RoomGameLaunch(
+                      service: service,
+                      game: game,
+                      compact: compact,
                     ),
                   ),
-                if (active && service.canInvite)
-                  ui.FilledButton.icon(
-                    onPressed: _friends,
-                    icon: const ui.GlyphIcon(flapp.AppGlyphs.account, size: 18),
-                    label: Text(text.mpFriends),
+                if (service.host &&
+                    fields.any(
+                      (field) => field.live && _showRoomField(service, field),
+                    ))
+                  _detail(
+                    flapp.ActionButton(
+                      key: const ValueKey('mp-room-settings'),
+                      glyph: flapp.AppGlyphs.settings,
+                      label: text.mpRoomSettings,
+                      onPressed: active
+                          ? () => ui.showModalSideSheet<void>(
+                              context: context,
+                              builder: (_) =>
+                                  _Setup(service: service, live: true),
+                            )
+                          : null,
+                    ),
                   ),
-                ui.FilledButton(
-                  onPressed: stopping ? null : service.stop,
-                  style: ui.ButtonStyle.from(
-                    backgroundColor: colors.errorContainer,
-                    foregroundColor: colors.onErrorContainer,
+                if (service.canInvite)
+                  _detail(
+                    ui.FilledButton.icon(
+                      onPressed: _friends,
+                      icon: const ui.GlyphIcon(
+                        flapp.AppGlyphs.account,
+                        size: 18,
+                      ),
+                      label: Text(text.mpFriends),
+                    ),
                   ),
-                  child: Text(
-                    !active
-                        ? text.cancel
-                        : service.host
-                        ? text.mpEnd
-                        : text.mpLeave,
-                  ),
-                ),
+                item(context, _RoomAnchor.exit.index),
               ],
             ),
           ],
@@ -769,11 +891,11 @@ class _LobbyState extends State<_Lobby> {
   }
 
   Widget _panels(double scale) {
-    final plugin = service.plugin!;
+    final room = service.room;
     return LayoutBuilder(
       builder: (context, box) {
         final width = (_memberWidth ?? box.maxWidth * .38).clamp(
-          226 * scale,
+          (room.latency ? 280 : 226) * scale,
           box.maxWidth - 360 * scale,
         );
         final height = (_portHeight ?? box.maxHeight * .29).clamp(
@@ -784,7 +906,7 @@ class _LobbyState extends State<_Lobby> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: plugin.chat
+              child: room.chat
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -812,10 +934,67 @@ class _LobbyState extends State<_Lobby> {
     );
   }
 
+  Widget _roomBody(IndexedWidgetBuilder item, BoxConstraints box) {
+    if (!_entered) {
+      return Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 14,
+            children: [
+              for (final anchor in _RoomAnchor.values)
+                item(context, anchor.index),
+            ],
+          ),
+        ),
+      );
+    }
+    final scale = (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      1.0,
+      double.infinity,
+    );
+    final compact = box.maxWidth < 660 * scale;
+    final header = _header(item, compact: compact);
+    final scroll = compact || box.maxHeight < 560 * scale || _lanDevices;
+    final sections = _lanDevices
+        ? _devices()
+        : scroll
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              SizedBox(height: 250 * scale, child: _members()),
+              if (service.room.chat)
+                SizedBox(height: 310 * scale, child: _chat(scale)),
+              if (service.sharingPorts)
+                SizedBox(height: 186 * scale, child: _portsPanel()),
+            ],
+          )
+        : _panels(scale);
+    final panels = FadeTransition(
+      opacity: _content,
+      child: ClipRect(clipper: _ExpandRoom(_content), child: sections),
+    );
+    final layout = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        header,
+        scroll ? panels : Expanded(child: panels),
+      ],
+    );
+    return AnimatedBuilder(
+      animation: _arrival,
+      child: scroll ? SingleChildScrollView(child: layout) : layout,
+      builder: (context, child) => ExcludeFocus(
+        excluding: _details.value < .5,
+        child: IgnorePointer(ignoring: _details.value < .5, child: child),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final plugin = service.plugin!;
-    final active = service.phase == RoomPhase.active;
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -838,41 +1017,15 @@ class _LobbyState extends State<_Lobby> {
           ),
           child: LayoutBuilder(
             builder: (context, box) {
-              final scale = (MediaQuery.textScalerOf(context).scale(14) / 14)
-                  .clamp(1.0, double.infinity);
-              if (active && _lanDevices) {
-                return ListView(
-                  padding: EdgeInsets.zero,
-                  children: [_header(), _devices()],
-                );
+              if (MediaQuery.disableAnimationsOf(context)) {
+                return _roomBody(_anchor, box);
               }
-              if (box.maxWidth < 660 * scale || box.maxHeight < 560 * scale) {
-                return ListView(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    _header(),
-                    if (active) ...[
-                      const SizedBox(height: 12),
-                      SizedBox(height: 250 * scale, child: _members()),
-                      if (plugin.chat) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(height: 310 * scale, child: _chat(scale)),
-                      ],
-                      if (service.sharingPorts) ...[
-                        const SizedBox(height: 12),
-                        SizedBox(height: 186 * scale, child: _portsPanel()),
-                      ],
-                    ],
-                  ],
-                );
-              }
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 14,
-                children: [
-                  _header(),
-                  if (active) Expanded(child: _panels(scale)),
-                ],
+              return flapp.ItemReflow<_RoomAnchor>(
+                group: _animateEntry,
+                items: _RoomAnchor.values,
+                idOf: (anchor) => anchor,
+                itemBuilder: _anchor,
+                builder: (item, _) => _roomBody(item, box),
               );
             },
           ),
@@ -882,10 +1035,31 @@ class _LobbyState extends State<_Lobby> {
   }
 }
 
+// Keep the panels at their final size while revealing the space below the header.
+class _ExpandRoom extends CustomClipper<Rect> {
+  const _ExpandRoom(this.progress) : super(reclip: progress);
+  final Animation<double> progress;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width, size.height * progress.value);
+
+  @override
+  bool shouldReclip(_ExpandRoom oldClipper) => oldClipper.progress != progress;
+}
+
 class _PlayerAvatar extends StatefulWidget {
-  const _PlayerAvatar({required this.name, required this.rgba});
+  const _PlayerAvatar({
+    required this.name,
+    this.rgba,
+    this.avatarUrl,
+    this.avatarPath,
+    this.size = 36,
+  });
   final String name;
   final Uint8List? rgba;
+  final String? avatarUrl, avatarPath;
+  final double size;
   @override
   State<_PlayerAvatar> createState() => _PlayerAvatarState();
 }
@@ -934,21 +1108,30 @@ class _PlayerAvatarState extends State<_PlayerAvatar> {
   Widget build(BuildContext context) {
     final colors = ui.Theme.of(context).colorScheme;
     final initial = widget.name.trim().characters.firstOrNull ?? '?';
+    final fallback = ColoredBox(
+      color: colors.primaryContainer,
+      child: Center(
+        child: Text(
+          initial.toUpperCase(),
+          style: ui.AppTextStyle.headline
+              .of(context)
+              .copyWith(color: colors.onPrimaryContainer),
+        ),
+      ),
+    );
+    final path = widget.avatarPath;
+    final source = path ?? widget.avatarUrl;
     return SizedBox.square(
-      dimension: 36,
+      dimension: widget.size,
       child: ClipOval(
-        child: _image == null
-            ? ColoredBox(
-                color: colors.primary.withValues(alpha: .12),
-                child: Center(
-                  child: Text(
-                    initial.toUpperCase(),
-                    style: ui.AppTextStyle.headline
-                        .of(context)
-                        .copyWith(color: colors.primary),
-                  ),
-                ),
+        child: source != null && source.isNotEmpty
+            ? flapp.AppImage(
+                url: source,
+                file: path == null ? null : File(path),
+                placeholder: fallback,
               )
+            : _image == null
+            ? fallback
             : RawImage(image: _image, fit: BoxFit.cover),
       ),
     );

@@ -16,7 +16,8 @@ import '../network/network_preferences.dart';
 import 'offline_patch_backup.dart';
 import 'offline_patch_config.dart';
 import 'patch_ini.dart';
-import 'patching_service.dart' show readArchiveFiles, validateArchivePath;
+import 'patching_service.dart'
+    show TemporaryGoldbergPatch, readArchiveFiles, validateArchivePath;
 import 'steam_api_interface_codec.dart';
 import 'steamless_options.dart';
 import 'steamless_service.dart';
@@ -539,7 +540,6 @@ class OfflinePatchService {
     final previous = await backup.metadata();
     final output = <String, List<int>>{};
     final settingsLocations = <String>{};
-    final apiFiles = await _apiFiles(directory);
     final selectedExecutable = executable ?? await detectExecutable(directory);
     if (selectedExecutable != null) {
       await _validateExecutable(directory, selectedExecutable);
@@ -578,29 +578,16 @@ class OfflinePatchService {
       );
       settingsLocations.add(p.join(directory, 'steam_settings'));
     } else {
-      if (apiFiles.isEmpty) {
-        throw const OfflinePatchException('steamApiMissing');
-      }
-      for (final file in apiFiles) {
-        task?.checkCancelled();
-        final original = (await backup.originalBytes(file.path))!;
-        final architecture = _peArchitecture(original, file.path);
-        final name = architecture == _Architecture.x64
-            ? 'steam_api64.dll'
-            : 'steam_api.dll';
-        output[file.path] = await _binary(
-          installed.root,
-          p.join(config.build.name, architecture.name, name),
-        );
-        final location = p.join(p.dirname(file.path), 'steam_settings');
-        settingsLocations.add(location);
-        final interfaces = SteamApiInterfaceCodec.extract(original);
-        if (interfaces.isNotEmpty) {
-          output[p.join(location, 'steam_interfaces.txt')] = utf8.encode(
-            '${interfaces.join('\n')}\n',
-          );
-        }
-      }
+      settingsLocations.addAll(
+        await _apiPatch(
+          directory,
+          installed,
+          config.build,
+          output,
+          backup: backup,
+          task: task,
+        ),
+      );
     }
     for (final location in settingsLocations) {
       await _basicSettings(output, location, appId, config, ticket: ticket);
@@ -638,6 +625,93 @@ class OfflinePatchService {
     }, task: task);
     task?.setOutputPath(launcherPath ?? directory);
   });
+
+  Future<TemporaryGoldbergPatch> prepareGoldbergLan(
+    String directory, {
+    required int appId,
+    required String executable,
+    String? steamId,
+    String? playerName,
+    String? language,
+    TaskContext? task,
+  }) => _exclusive(() async {
+    task?.checkCancelled();
+    await _validateDirectory(directory);
+    final installed = await _requireInstallation(OfflinePatchTool.goldberg);
+    await _validateExecutable(directory, executable);
+    final config = await loadConfig()
+      ..build = OfflinePatchBuild.onlineFix;
+    if (steamId != null) config.steamId = steamId;
+    if (playerName != null) config.accountName = playerName;
+    if (language != null && OfflinePatchConfig.languages.contains(language)) {
+      config.language = language;
+    }
+    config.validate(appId: '$appId');
+    final patch = TemporaryGoldbergPatch(paths, appId, directory)..acquire();
+    try {
+      final output = <String, List<int>>{};
+      final locations = await _apiPatch(
+        directory,
+        installed,
+        config.build,
+        output,
+        task: task,
+      );
+      for (final location in locations) {
+        await _basicSettings(
+          output,
+          location,
+          '$appId',
+          config,
+          temporary: true,
+        );
+      }
+      for (final root in {directory, p.dirname(executable)}) {
+        output[p.join(root, 'steam_appid.txt')] = utf8.encode('$appId');
+      }
+      await patch.apply(output, task);
+      return patch;
+    } catch (_) {
+      patch.release();
+      rethrow;
+    }
+  });
+
+  static Future<Set<String>> _apiPatch(
+    String directory,
+    OfflinePatchInstallation installed,
+    OfflinePatchBuild build,
+    Map<String, List<int>> output, {
+    OfflinePatchBackupStore? backup,
+    TaskContext? task,
+  }) async {
+    final files = await _apiFiles(directory);
+    if (files.isEmpty) throw const OfflinePatchException('steamApiMissing');
+    final locations = <String>{};
+    for (final file in files) {
+      task?.checkCancelled();
+      final original = backup == null
+          ? await file.readAsBytes()
+          : (await backup.originalBytes(file.path))!;
+      final architecture = _peArchitecture(original, file.path);
+      final name = architecture == _Architecture.x64
+          ? 'steam_api64.dll'
+          : 'steam_api.dll';
+      output[file.path] = await _binary(
+        installed.root,
+        p.join(build.binaryDirectory, architecture.name, name),
+      );
+      final location = p.join(p.dirname(file.path), 'steam_settings');
+      locations.add(location);
+      final path = p.join(location, 'steam_interfaces.txt');
+      if (backup == null && await File(path).exists()) continue;
+      final interfaces = SteamApiInterfaceCodec.extract(original);
+      if (interfaces.isNotEmpty) {
+        output[path] = utf8.encode('${interfaces.join('\n')}\n');
+      }
+    }
+    return locations;
+  }
 
   Future<void> restore(String directory, {TaskContext? task}) =>
       _exclusive(() async {
@@ -689,39 +763,52 @@ class OfflinePatchService {
     String appId,
     OfflinePatchConfig config, {
     String? ticket,
+    bool temporary = false,
   }) async {
     output[p.join(location, 'steam_appid.txt')] = utf8.encode(appId);
     final userPath = p.join(location, 'configs.user.ini');
     final user = await _readText(userPath);
+    final userKeys = temporary
+        ? {
+            for (final entry in readPatchIniEntries(user))
+              if (entry.section == 'user::general' && entry.value.isNotEmpty)
+                entry.key,
+          }
+        : const <String>{};
     output[userPath] = utf8.encode(
       updatePatchIniEntries(user, [
-        PatchIniEntry(
-          section: 'user::general',
-          key: 'account_name',
-          value: config.accountName,
-        ),
-        PatchIniEntry(
-          section: 'user::general',
-          key: 'account_steamid',
-          value: config.steamId,
-        ),
-        PatchIniEntry(
-          section: 'user::general',
-          key: 'language',
-          value: config.language,
-        ),
+        if (!userKeys.contains('account_name'))
+          PatchIniEntry(
+            section: 'user::general',
+            key: 'account_name',
+            value: config.accountName,
+          ),
+        if (!userKeys.contains('account_steamid') &&
+            (!temporary || config.steamId != OfflinePatchConfig.defaultSteamId))
+          PatchIniEntry(
+            section: 'user::general',
+            key: 'account_steamid',
+            value: config.steamId,
+          ),
+        if (!userKeys.contains('language'))
+          PatchIniEntry(
+            section: 'user::general',
+            key: 'language',
+            value: config.language,
+          ),
         if (ticket != null)
           PatchIniEntry(section: 'user::general', key: 'ticket', value: ticket),
-        PatchIniEntry(
-          section: 'user::saves',
-          key: 'local_save_path',
-          value: config.useSteamSavePath ? config.steamSavePath : '',
-        ),
+        if (!temporary)
+          PatchIniEntry(
+            section: 'user::saves',
+            key: 'local_save_path',
+            value: config.useSteamSavePath ? config.steamSavePath : '',
+          ),
       ]),
     );
     for (final entry in {
       'configs.main.ini': '[main::general]\nnew_app_ticket=1\ngc_token=1\n',
-      'configs.app.ini': '[app::dlcs]\nunlock_all=1\n',
+      if (!temporary) 'configs.app.ini': '[app::dlcs]\nunlock_all=1\n',
       'configs.overlay.ini': '[overlay::general]\n',
     }.entries) {
       final path = p.join(location, entry.key);
@@ -733,6 +820,18 @@ class OfflinePatchService {
             key: 'disable_networking',
             value: config.build == OfflinePatchBuild.regular ? '1' : '0',
           ),
+          if (config.build != OfflinePatchBuild.regular)
+            PatchIniEntry(
+              section: 'main::connectivity',
+              key: 'disable_lan_only',
+              value: config.build == OfflinePatchBuild.onlineFix ? '1' : '0',
+            ),
+          if (config.build == OfflinePatchBuild.onlineFix)
+            PatchIniEntry(
+              section: 'main::connectivity',
+              key: 'offline',
+              value: '0',
+            ),
         ],
         'configs.overlay.ini' => [
           PatchIniEntry(
@@ -744,9 +843,13 @@ class OfflinePatchService {
         _ => const <PatchIniEntry>[],
       };
       output[path] = utf8.encode(
-        updatePatchIniEntries(current.isEmpty ? entry.value : current, preset),
+        updatePatchIniEntries(
+          current.isEmpty && !temporary ? entry.value : current,
+          preset,
+        ),
       );
     }
+    if (temporary) return;
     final languagesPath = p.join(location, 'supported_languages.txt');
     final languages = await _readText(languagesPath);
     final values = const LineSplitter()
@@ -804,7 +907,18 @@ class OfflinePatchService {
         )) {
       throw const OfflinePatchException('invalidExecutable');
     }
-    _peArchitecture(await File(target).readAsBytes(), target);
+    final file = await File(target).open();
+    try {
+      final header = await file.read(64);
+      if (header.length < 64) throw OfflinePatchException('invalidPe', target);
+      final offset = ByteData.sublistView(header)
+          .getUint32(0x3c, Endian.little);
+      await file.setPosition(offset);
+      final pe = await file.read(24);
+      _peMachine(header, pe, target);
+    } finally {
+      await file.close();
+    }
   }
 
   static String _coldClientConfig(
@@ -848,16 +962,25 @@ class OfflinePatchService {
 enum _Architecture { x86, x64 }
 
 _Architecture _peArchitecture(List<int> bytes, String path) {
-  if (bytes.length < 64 || bytes[0] != 0x4d || bytes[1] != 0x5a) {
+  if (bytes.length < 64) {
     throw OfflinePatchException('invalidPe', path);
   }
-  final data = ByteData.sublistView(Uint8List.fromList(bytes));
-  final offset = data.getUint32(0x3c, Endian.little);
-  if (offset > bytes.length - 24 ||
-      data.getUint32(offset, Endian.little) != 0x4550) {
+  final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
+  final offset = ByteData.sublistView(data).getUint32(0x3c, Endian.little);
+  if (offset > bytes.length - 24) {
     throw OfflinePatchException('invalidPe', path);
   }
-  return switch (data.getUint16(offset + 4, Endian.little)) {
+  return _peMachine(data, Uint8List.sublistView(data, offset), path);
+}
+
+_Architecture _peMachine(Uint8List header, Uint8List pe, String path) {
+  if (header[0] != 0x4d ||
+      header[1] != 0x5a ||
+      pe.length < 24 ||
+      ByteData.sublistView(pe).getUint32(0, Endian.little) != 0x4550) {
+    throw OfflinePatchException('invalidPe', path);
+  }
+  return switch (ByteData.sublistView(pe).getUint16(4, Endian.little)) {
     0x14c => _Architecture.x86,
     0x8664 => _Architecture.x64,
     _ => throw OfflinePatchException('unsupportedArchitecture', path),

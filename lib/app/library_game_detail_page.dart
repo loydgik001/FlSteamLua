@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
@@ -9,16 +8,20 @@ import 'package:prism_ui/icons/icons.dart' as ui;
 import 'package:prism_ui/prism_ui.dart' as ui;
 
 import '../core/game_entry.dart';
-import '../core/task_center.dart';
+import '../features/key_cache/key_cache_service.dart';
 import '../features/library/game_app_info.dart';
 import '../features/library/game_artwork.dart';
 import '../features/library/game_builds.dart';
 import '../features/library/game_dlc_gallery.dart';
 import '../features/library/game_header.dart';
+import '../features/library/game_launch_command.dart';
+import '../features/library/game_launch_options_button.dart';
+import '../features/library/game_play_action.dart';
 import '../features/library/game_versions.dart';
+import '../features/library/local_steam_data.dart';
 import '../features/library/manifest_pins.dart';
-import '../features/library/online_launch_button.dart';
 import '../features/multiplayer/multiplayer_service.dart';
+import '../features/steam_protocol/app_info.dart';
 import '../features/steam_protocol/steam_dlc_catalog.dart';
 import '../l10n/localization.dart';
 import 'app_services.dart';
@@ -44,11 +47,13 @@ class LibraryGameDetailPage extends StatefulWidget {
 class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
   final _scroll = ScrollController();
   final _inRoom = ValueNotifier(false);
+  final _launchOptions = ValueNotifier<List<GameLaunch>>(const []);
   LibraryGameTab _tab = LibraryGameTab.overview;
   String? _selectedBranch;
   GameEntry? _entry;
   LocalGameVersion? _local;
   SteamGameVersion? _remote;
+  LocalSteamLibraryAssets _assets = const LocalSteamLibraryAssets();
   Map<int, String> _pins = const {};
   bool _reading = false;
   bool _fetching = false;
@@ -80,14 +85,20 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
   void _attach() {
     _entry = _libraryGame;
     _services.library.addListener(_libraryChanged);
+    _services.settings.addListener(_settingsChanged);
     _services.tools.multiplayer.addListener(_roomChanged);
     _roomChanged();
-    _refresh();
+    _refresh(force: false);
   }
 
   void _detach(AppServices services) {
     services.library.removeListener(_libraryChanged);
+    services.settings.removeListener(_settingsChanged);
     services.tools.multiplayer.removeListener(_roomChanged);
+  }
+
+  void _settingsChanged() {
+    if (mounted) setState(() {});
   }
 
   void _roomChanged() {
@@ -104,6 +115,8 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
       _selectedBranch = null;
       _local = null;
       _remote = null;
+      _assets = const LocalSteamLibraryAssets();
+      _launchOptions.value = const [];
       _cached = false;
       _pins = const {};
       if (_scroll.hasClients) _scroll.jumpTo(0);
@@ -125,9 +138,9 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
     }
   }
 
-  void _refresh() {
+  void _refresh({bool force = true}) {
     unawaited(_readFiles());
-    unawaited(_fetch());
+    unawaited(_fetch(force: force));
   }
 
   Future<void> _readFiles() async {
@@ -143,6 +156,7 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
         final local = await LocalGameVersion.read(game);
         if (!mounted || request != _localRequest) return;
         setState(() => _local = local);
+        _syncLaunchOptions();
       } on Exception {
         if (!mounted || request != _localRequest) return;
         _manifestFailed = true;
@@ -164,42 +178,87 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
     }
   }
 
-  Future<void> _fetch() async {
+  Future<void> _fetch({bool force = false}) async {
     final request = ++_remoteRequest;
     final keyCache = _services.keyCache;
     final appId = widget.game.appId;
     final language = steamLanguageFor(_services.settings.language);
+    final localDataReader = _services.library.localSteamData;
+    final steamPath = _services.settings.steamPath;
     setState(() {
       _fetching = true;
       _fetchFailed = false;
     });
-    if (_remote == null) {
-      try {
-        final cached = await keyCache.cachedPublicAppMetadata(appId);
-        if (mounted && request == _remoteRequest && cached != null) {
-          setState(() {
-            _remote = SteamGameVersion.fromInfo(cached, language: language);
-            _cached = true;
-          });
-        }
-      } on FileSystemException {
-        // A missing cache can still be refreshed from SteamCMD.
-      } on FormatException {
-        // The fresh response replaces the invalid record.
-      }
-    }
-    if (!mounted || request != _remoteRequest) return;
     try {
+      final cached = await keyCache.cachedPublicAppMetadataRecord(appId);
+      if (!mounted || request != _remoteRequest) return;
+      if (_remote == null && cached != null) {
+        setState(() {
+          _remote = SteamGameVersion.fromInfo(
+            cached.info,
+            language: language,
+            localAssets: _assets,
+          );
+          _cached = true;
+        });
+        _syncLaunchOptions();
+      }
+      final localData = await localDataReader.read(
+        steamPath,
+        appId,
+        language: language,
+      );
+      if (!mounted || request != _remoteRequest) return;
+      final assets = localData.assets;
+      _assets = LocalSteamLibraryAssets(
+        heroFile: assets.heroFile ?? _assets.heroFile,
+        logoFile: assets.logoFile ?? _assets.logoFile,
+        headerFile: assets.headerFile ?? _assets.headerFile,
+        portraitFile: assets.portraitFile ?? _assets.portraitFile,
+      );
+      final localStamp = localData.appInfo?.stamp;
+      final reusable =
+          cached != null &&
+          cached.isFresh(DateTime.now().toUtc(), SteamAppInfoCacheRecord.ttl) &&
+          (localStamp == null || localStamp == cached.localAppInfoStamp);
+      var immediate = force && _remote != null
+          ? _remote!.info
+          : reusable
+          ? cached.info
+          : localData.appInfo?.info ?? cached?.info;
+      if (immediate == null && _assets.hasArtwork) {
+        immediate = SteamAppInfo.fromData(appId, {});
+      }
+      if (immediate case final info?) {
+        setState(() {
+          _remote = SteamGameVersion.fromInfo(
+            info,
+            language: language,
+            localAssets: _assets,
+          );
+          if (!force) _cached = true;
+        });
+        _syncLaunchOptions();
+      }
+      if (!force && reusable) return;
       final info = await keyCache.loadPublicAppMetadata(
         appId,
         forceRefresh: true,
+        localAppInfoStamp: localStamp,
       );
       if (!mounted || request != _remoteRequest) return;
-      _remote = SteamGameVersion.fromInfo(info, language: language);
-      _cached = false;
+      setState(() {
+        _remote = SteamGameVersion.fromInfo(
+          info,
+          language: language,
+          localAssets: _assets,
+        );
+        _cached = false;
+      });
+      _syncLaunchOptions();
     } catch (_) {
       if (!mounted || request != _remoteRequest) return;
-      _fetchFailed = true;
+      _fetchFailed = _remote == null;
       _cached = _remote != null;
     } finally {
       if (mounted && request == _remoteRequest) {
@@ -212,24 +271,15 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
   void dispose() {
     _detach(_services);
     _inRoom.dispose();
+    _launchOptions.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
-  Future<void> _play(GameEntry current) {
-    final labels = context.l10n;
-    final library = _services.library;
-    final (title, action) = current.isRunning
-        ? (labels.stop(current.name), library.stop)
-        : current.isInstalled
-        ? (labels.launch(current.name), library.launch)
-        : (labels.installWithSteam, library.install);
-    return showAction(
-      context,
-      () => _services.tasks.run(title, (task) async {
-        task.checkCancelled();
-        await action(current.appId);
-      }, appId: current.appId),
+  void _syncLaunchOptions() {
+    _launchOptions.value = availableGameLaunchOptions(
+      _remote,
+      branch: _local?.branch ?? _selectedBranch ?? 'public',
     );
   }
 
@@ -274,6 +324,7 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
       _tab = tab;
       _selectedBranch = branch;
     });
+    _syncLaunchOptions();
   }
 
   @override
@@ -307,18 +358,21 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
           play: ListenableBuilder(
             listenable: _services.tasks,
             builder: (context, _) {
-              final busy = _services.tasks.tasks.any(
-                (task) =>
-                    task.appId == current.appId &&
-                    task.status == TaskStatus.running,
-              );
+              final busy = hasRunningGameTask(_services.tasks, current.appId);
               final (icon, label) = current.isRunning
                   ? (flapp.AppGlyphs.close, labels.stopGame)
                   : current.isInstalled
                   ? (flapp.AppGlyphs.playPause(0), labels.play)
                   : (flapp.AppGlyphs.cloudDownload, labels.installWithSteam);
               final play = ui.FilledButton.icon(
-                onPressed: busy ? null : () => _play(current),
+                onPressed: busy
+                    ? null
+                    : () => playLibraryGame(
+                        context,
+                        game: current,
+                        library: _services.library,
+                        tasks: _services.tasks,
+                      ),
                 icon: ui.GlyphIcon(icon, size: 20, fill: 1),
                 label: Text(
                   label,
@@ -334,9 +388,12 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
                   Flexible(child: play),
                   if (current.isInstalled)
                     Flexible(
-                      child: OnlineLaunchButton(
+                      child: GameLaunchOptionsButton(
                         game: current,
                         library: _services.library,
+                        tasks: _services.tasks,
+                        launches: _launchOptions,
+                        defaultMode: _services.settings.gameLaunchMode,
                         showLabel: true,
                         busy: busy,
                       ),
@@ -356,7 +413,7 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
           actions: [
             ui.IconButton(
               tooltip: labels.refresh,
-              onPressed: loading ? null : _refresh,
+              onPressed: _fetching ? null : _refresh,
               icon: const ui.GlyphIcon(flapp.AppGlyphs.refresh),
             ),
             ..._actions(current),
@@ -521,7 +578,6 @@ class _LibraryGameDetailPageState extends State<LibraryGameDetailPage> {
                 if (_manifestFailed) labels.gameLocalManifestError,
                 if (_pinsFailed) labels.gameLocalPinsError,
                 if (_fetchFailed) labels.gameLocalMetadataError,
-                if (_fetchFailed && _cached) labels.gameLocalCached,
               ].join(' · '),
               style: ui.AppTextStyle.footnote.of(context),
             ),

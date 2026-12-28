@@ -8,6 +8,7 @@ import '../../app/feedback.dart' as appui;
 import '../../app/presentation/dialogs.dart' as appui;
 import '../../core/task_center.dart';
 import '../../l10n/localization.dart';
+import '../multiplayer/multiplayer_service.dart';
 
 Future<void> confirmAndPurifySteam(
   BuildContext context,
@@ -23,6 +24,10 @@ Future<void> confirmAndPurifySteam(
       destructive: true,
     );
     if (confirmed != true || !context.mounted) return;
+    if (services.tools.multiplayer.phase != RoomPhase.idle) {
+      appui.showAppFeedback(context, texts.mpEndBeforeMaintenance);
+      return;
+    }
     final result = await services.tasks.run(
       texts.steamPurification,
       (task) => services.steamPurification.run(context: task),
@@ -81,6 +86,7 @@ class _SteamPurificationRowState extends State<SteamPurificationRow> {
       widget.services.tasks,
       widget.services.settings,
       widget.services.kernelSetup,
+      widget.services.tools.multiplayer,
     ]),
     builder: (context, _) {
       final services = widget.services;
@@ -91,6 +97,7 @@ class _SteamPurificationRowState extends State<SteamPurificationRow> {
           !busy &&
           !services.kernelSetup.busy &&
           services.tasks.runningCount == 0 &&
+          services.tools.multiplayer.phase == RoomPhase.idle &&
           services.settings.steamPath.isNotEmpty;
       if (widget.actionBuilder case final builder?) {
         return builder(context, enabled ? _run : null, busy);

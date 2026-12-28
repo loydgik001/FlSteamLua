@@ -6,7 +6,8 @@ param(
     [switch]$Commit,
     [string]$CommitMessage,
     [switch]$SkipBuild,
-    [switch]$SkipChecks
+    [switch]$SkipChecks,
+    [switch]$KeepPreviousAttachments
 )
 
 $ErrorActionPreference = 'Stop'
@@ -107,7 +108,7 @@ try {
     Invoke-Git push --atomic $Remote "HEAD:refs/heads/$branch" "refs/tags/$tag" | Out-Host
     $notesPath = Join-Path $dist "release-notes-$version.md"
     [IO.File]::WriteAllText($notesPath, "$notes`n", [Text.UTF8Encoding]::new($false))
-    & (Join-Path $PSScriptRoot 'publish-gitee-release.ps1') -Repository $repository -Tag $tag -NotesPath $notesPath -Files $files
+    & (Join-Path $PSScriptRoot 'publish-gitee-release.ps1') -Repository $repository -Tag $tag -NotesPath $notesPath -Files $files -KeepPreviousAttachments:$KeepPreviousAttachments
 } finally {
     Pop-Location
 }

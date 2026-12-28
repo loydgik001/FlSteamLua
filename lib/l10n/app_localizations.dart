@@ -1552,6 +1552,102 @@ abstract class AppLocalizations {
   /// **'Online launch (-onlinefix -realappid)'**
   String get onlineFixWithRealAppId;
 
+  /// No description provided for @otherLaunchMethods.
+  ///
+  /// In en, this message translates to:
+  /// **'Other launch methods'**
+  String get otherLaunchMethods;
+
+  /// No description provided for @gameLaunchModes.
+  ///
+  /// In en, this message translates to:
+  /// **'Launch methods'**
+  String get gameLaunchModes;
+
+  /// No description provided for @defaultGameLaunchMethod.
+  ///
+  /// In en, this message translates to:
+  /// **'Default game launch method'**
+  String get defaultGameLaunchMethod;
+
+  /// No description provided for @gameLaunchModeSteam.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam launch'**
+  String get gameLaunchModeSteam;
+
+  /// No description provided for @gameLaunchModeSteamReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam ready, then launch program'**
+  String get gameLaunchModeSteamReady;
+
+  /// No description provided for @gameLaunchModeExecutableOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Program only'**
+  String get gameLaunchModeExecutableOnly;
+
+  /// No description provided for @gameLaunchModeGoldbergLan.
+  ///
+  /// In en, this message translates to:
+  /// **'Goldberg LAN play'**
+  String get gameLaunchModeGoldbergLan;
+
+  /// No description provided for @gameLaunchModeGoldbergLanDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Restores files on game exit'**
+  String get gameLaunchModeGoldbergLanDescription;
+
+  /// No description provided for @gameLaunchLanRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the temporary Goldberg patch. Close the game and check the files before launching again.'**
+  String get gameLaunchLanRestoreFailed;
+
+  /// No description provided for @gameLaunchModeSteamDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Let Steam queue the launch and pass its configured arguments.'**
+  String get gameLaunchModeSteamDescription;
+
+  /// No description provided for @gameLaunchModeSteamReadyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Start Steam, wait for the client to become ready, then run the game program directly.'**
+  String get gameLaunchModeSteamReadyDescription;
+
+  /// No description provided for @gameLaunchModeExecutableOnlyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the game program directly without starting or checking Steam.'**
+  String get gameLaunchModeExecutableOnlyDescription;
+
+  /// No description provided for @steamNotReady.
+  ///
+  /// In en, this message translates to:
+  /// **'Steam did not finish starting or signing in within the time limit.'**
+  String get steamNotReady;
+
+  /// No description provided for @gameExecutableMissing.
+  ///
+  /// In en, this message translates to:
+  /// **'The game executable could not be found for direct launch.'**
+  String get gameExecutableMissing;
+
+  /// No description provided for @gameLaunchInvalidExecutable.
+  ///
+  /// In en, this message translates to:
+  /// **'The launch option contains an invalid executable path.'**
+  String get gameLaunchInvalidExecutable;
+
+  /// No description provided for @gameLaunchInvalidArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'The launch option contains invalid command-line arguments.'**
+  String get gameLaunchInvalidArguments;
+
   /// No description provided for @installWithSteam.
   ///
   /// In en, this message translates to:
@@ -7196,12 +7292,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Download and install'**
   String get patchDownloadAndInstall;
-
-  /// No description provided for @patchAutomaticPlacementFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'The patch could not be matched to a unique folder in this game. The download is saved in Local patches; check the package and game version before installing.'**
-  String get patchAutomaticPlacementFailed;
 
   /// No description provided for @spacewar480Multiplayer.
   ///
@@ -17069,6 +17159,18 @@ abstract class AppLocalizations {
   /// **'LAN multiplayer · Steam API'**
   String get offlinePatchBuildLan;
 
+  /// No description provided for @offlinePatchBuildOnlineFix.
+  ///
+  /// In en, this message translates to:
+  /// **'LAN multiplayer · OnlineFix compatible'**
+  String get offlinePatchBuildOnlineFix;
+
+  /// No description provided for @offlinePatchBuildOnlineFixHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Allows multiplayer patches to reach external sign-in services and enables GBE LAN networking and the overlay for friend invitations in games supporting Steam invitation APIs.'**
+  String get offlinePatchBuildOnlineFixHelp;
+
   /// No description provided for @offlinePatchBuildClient.
   ///
   /// In en, this message translates to:
@@ -17582,8 +17684,20 @@ abstract class AppLocalizations {
   /// No description provided for @mpPickerLimit.
   ///
   /// In en, this message translates to:
-  /// **'You can add up to 128 ports and track up to 32 applications.'**
+  /// **'You can track up to 32 applications.'**
   String get mpPickerLimit;
+
+  /// No description provided for @mpPickerOnePort.
+  ///
+  /// In en, this message translates to:
+  /// **'Only one port can be shared. Choosing a port or tracking an app replaces your current selection.'**
+  String get mpPickerOnePort;
+
+  /// No description provided for @mpPickerUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Selected and remove ports that use unsupported protocols.'**
+  String get mpPickerUnsupported;
 
   /// No description provided for @mpPickerInvalid.
   ///
@@ -17630,7 +17744,7 @@ abstract class AppLocalizations {
   /// No description provided for @mpPickerTrackHelp.
   ///
   /// In en, this message translates to:
-  /// **'Tracking uses the full executable path to share ports as they open and stop sharing them as they close. Filters only affect this list.'**
+  /// **'Tracking uses the full executable path to find listening ports. Filters only affect this list.'**
   String get mpPickerTrackHelp;
 
   /// No description provided for @mpPickerExclude.
@@ -17771,11 +17885,65 @@ abstract class AppLocalizations {
   /// **'Connection settings'**
   String get mpSettings;
 
+  /// No description provided for @mpPickPng.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PNG image'**
+  String get mpPickPng;
+
+  /// No description provided for @mpImagePathInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a PNG image with a file path of at most 4,096 bytes.'**
+  String get mpImagePathInvalid;
+
   /// No description provided for @mpPorts.
   ///
   /// In en, this message translates to:
   /// **'Game ports'**
   String get mpPorts;
+
+  /// No description provided for @mpPortsRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose at least one port to share.'**
+  String get mpPortsRequired;
+
+  /// No description provided for @mpPortsLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'This plugin can share up to {count, plural, =1{1 port} other{{count} ports}}. Choose ports manually or adjust tracking.'**
+  String mpPortsLimit(int count);
+
+  /// No description provided for @mpPortsFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared ports are locked when you create the room.'**
+  String get mpPortsFixed;
+
+  /// No description provided for @mpPrimaryConflict.
+  ///
+  /// In en, this message translates to:
+  /// **'The primary port already uses this service or mapped port. Choose another port.'**
+  String get mpPrimaryConflict;
+
+  /// No description provided for @mpPrimaryFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'The primary port locks when you create the room. You can add extra ports from the lobby.'**
+  String get mpPrimaryFixed;
+
+  /// No description provided for @mpWaitingForPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Wait for the game to open a port or choose one manually.'**
+  String get mpWaitingForPort;
+
+  /// No description provided for @mpResolvedPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 matching port} other{{count} matching ports}}'**
+  String mpResolvedPorts(int count);
 
   /// No description provided for @mpPortCount.
   ///
@@ -17788,6 +17956,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared ports'**
   String get mpShared;
+
+  /// No description provided for @mpSharedFixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked shared ports'**
+  String get mpSharedFixed;
 
   /// No description provided for @mpWaiting.
   ///
@@ -17962,6 +18136,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Multiplayer account'**
   String get mpAccount;
+
+  /// No description provided for @mpPlayerProfile.
+  ///
+  /// In en, this message translates to:
+  /// **'Player profile'**
+  String get mpPlayerProfile;
+
+  /// No description provided for @mpSignedIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in'**
+  String get mpSignedIn;
+
+  /// No description provided for @mpCheckingAccount.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking sign-in status'**
+  String get mpCheckingAccount;
+
+  /// No description provided for @mpAccountUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in status unknown'**
+  String get mpAccountUnknown;
+
+  /// No description provided for @mpPlayerNameInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a valid nickname of up to 256 bytes.'**
+  String get mpPlayerNameInvalid;
 
   /// No description provided for @mpCheck.
   ///
@@ -18341,6 +18545,18 @@ abstract class AppLocalizations {
   /// **'Member details'**
   String get mpMemberDetails;
 
+  /// No description provided for @mpMemberCanChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports room chat'**
+  String get mpMemberCanChat;
+
+  /// No description provided for @mpMemberNoChat.
+  ///
+  /// In en, this message translates to:
+  /// **'Room chat unavailable'**
+  String get mpMemberNoChat;
+
   /// No description provided for @mpGuest.
   ///
   /// In en, this message translates to:
@@ -18431,11 +18647,83 @@ abstract class AppLocalizations {
   /// **'The host has banned you from this room.'**
   String get mpBanned;
 
+  /// No description provided for @mpLinkRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection type'**
+  String get mpLinkRoute;
+
+  /// No description provided for @mpLinkDirect.
+  ///
+  /// In en, this message translates to:
+  /// **'Direct P2P'**
+  String get mpLinkDirect;
+
+  /// No description provided for @mpLinkRelay.
+  ///
+  /// In en, this message translates to:
+  /// **'Relay'**
+  String get mpLinkRelay;
+
+  /// No description provided for @mpLinkViaHost.
+  ///
+  /// In en, this message translates to:
+  /// **'Via host'**
+  String get mpLinkViaHost;
+
+  /// No description provided for @mpLinkUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown route'**
+  String get mpLinkUnknown;
+
   /// No description provided for @mpLinkPing.
   ///
   /// In en, this message translates to:
-  /// **'Round-trip latency'**
+  /// **'Transport ping'**
   String get mpLinkPing;
+
+  /// No description provided for @mpEndToEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End-to-end RTT'**
+  String get mpEndToEnd;
+
+  /// No description provided for @mpProbeAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Test latency to all members'**
+  String get mpProbeAll;
+
+  /// No description provided for @mpProbe.
+  ///
+  /// In en, this message translates to:
+  /// **'Test latency'**
+  String get mpProbe;
+
+  /// No description provided for @mpProbing.
+  ///
+  /// In en, this message translates to:
+  /// **'Testing…'**
+  String get mpProbing;
+
+  /// No description provided for @mpProbeTimeout.
+  ///
+  /// In en, this message translates to:
+  /// **'Test timed out'**
+  String get mpProbeTimeout;
+
+  /// No description provided for @mpPingMs.
+  ///
+  /// In en, this message translates to:
+  /// **'Ping {ms} ms'**
+  String mpPingMs(int ms);
+
+  /// No description provided for @mpProbeMs.
+  ///
+  /// In en, this message translates to:
+  /// **'End-to-end {ms} ms'**
+  String mpProbeMs(int ms);
 
   /// No description provided for @mpLinkLocal.
   ///
@@ -18556,6 +18844,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Configure ports'**
   String get mpEditPorts;
+
+  /// No description provided for @mpExtraPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Extra ports'**
+  String get mpExtraPorts;
+
+  /// No description provided for @mpEditExtraPorts.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure extra ports'**
+  String get mpEditExtraPorts;
 
   /// No description provided for @mpHistoryDisabled.
   ///
@@ -18742,6 +19042,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Session ended'**
   String get mpSessionEnded;
+
+  /// No description provided for @mpEndBeforeMaintenance.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the multiplayer room before continuing.'**
+  String get mpEndBeforeMaintenance;
+
+  /// No description provided for @mpCopyInvite.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy invite code'**
+  String get mpCopyInvite;
 
   /// No description provided for @mpPortChanges.
   ///

@@ -202,8 +202,12 @@ class LiveActivityCard extends StatelessWidget {
     required this.body,
     required this.actionLabel,
     required this.onAction,
+    this.fillHero = false,
+    this.primaryAction,
   }) : super(key: key);
   final Widget hero;
+  final bool fillHero;
+  final ({String label, VoidCallback onPressed})? primaryAction;
   final Color tint;
   final String title;
   final String body;
@@ -215,6 +219,30 @@ class LiveActivityCard extends StatelessWidget {
     final colors = context.colorScheme;
     final neutral = SurfaceLevel.floatingOf(colors).next.colorOf(colors);
     const inset = 8.0;
+    final shape = AppShape.all(AppCorner.alert - inset);
+    Widget action(
+      String label,
+      VoidCallback? onPressed, {
+      bool primary = false,
+    }) => Expanded(
+      child: FilledButton(
+        onPressed: onPressed,
+        style: ButtonStyle.from(
+          backgroundColor: primary ? colors.primary : neutral,
+          foregroundColor: primary ? colors.onPrimary : colors.onSurface,
+          padding: primaryAction == null
+              ? null
+              : const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size.fromHeight(44),
+          tapTargetSize: TapTargetSize.shrinkWrap,
+          shape: AppShape.full,
+        ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label, maxLines: 1),
+        ),
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.all(inset),
       child: Column(
@@ -222,13 +250,15 @@ class LiveActivityCard extends StatelessWidget {
         children: [
           Expanded(
             child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: tint,
-                shape: AppShape.all(AppCorner.alert - inset),
-              ),
-              child: Center(
-                child: FittedBox(fit: BoxFit.scaleDown, child: hero),
-              ),
+              decoration: ShapeDecoration(color: tint, shape: shape),
+              child: fillHero
+                  ? ClipPath(
+                      clipper: ShapeBorderClipper(shape: shape),
+                      child: hero,
+                    )
+                  : Center(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: hero),
+                    ),
             ),
           ),
           Padding(
@@ -255,20 +285,13 @@ class LiveActivityCard extends StatelessWidget {
                       ),
                 ),
                 const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: onAction,
-                  style: ButtonStyle.from(
-                    backgroundColor: neutral,
-                    foregroundColor: colors.onSurface,
-                    minimumSize: const Size.fromHeight(44),
-                    tapTargetSize: TapTargetSize.shrinkWrap,
-                    shape: AppShape.full,
-                  ),
-                  child: Text(
-                    actionLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
+                Row(
+                  spacing: 8,
+                  children: [
+                    if (primaryAction case final open?)
+                      action(open.label, open.onPressed, primary: true),
+                    action(actionLabel, onAction),
+                  ],
                 ),
               ],
             ),

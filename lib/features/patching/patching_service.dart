@@ -3,17 +3,23 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+
 import '../../core/app_paths.dart';
 import '../../core/game_entry.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 import '../library/kv1.dart';
+import 'offline_patch_backup.dart'
+    show PatchDirectoryLock, OfflinePatchBackupException;
 import 'online_fix_config.dart';
 import 'v38_config.dart';
+
+part 'temporary_goldberg_patch.dart';
 
 const managedPatchManifestFileName = '.flsteamlua-patches.json';
 
@@ -293,20 +299,16 @@ class PatchRecoveryRequiredException implements Exception {
   String toString() => 'An interrupted patch operation needs recovery.';
 }
 
-class PatchPlacementException implements Exception {
-  const PatchPlacementException();
-  @override
-  String toString() =>
-      'A unique patch installation folder could not be matched.';
-}
-
-typedef PatchFileWriter =
-    Future<void> Function(File destination, List<int> bytes);
+typedef PatchFileWriter = Future<void> Function(
+  File destination,
+  List<int> bytes,
+);
 
 enum PatchTransactionPhase { beforeCommit, afterCommit, beforeCleanup }
 
-typedef PatchTransactionHook =
-    Future<void> Function(PatchTransactionPhase phase);
+typedef PatchTransactionHook = Future<void> Function(
+  PatchTransactionPhase phase,
+);
 
 class PatchingService extends ChangeNotifier {
   PatchingService({
@@ -319,9 +321,8 @@ class PatchingService extends ChangeNotifier {
   final SettingsStore settings;
   final PatchFileWriter _write;
   final PatchTransactionHook? transactionHook;
-  static final Set<String> _activeDirectories = {};
   bool isOperating(PatchTarget target) =>
-      _activeDirectories.contains(_identity(p.absolute(target.directory)));
+      PatchDirectoryLock.held(target.directory);
   static int _sequence = 0;
   static String _newId() =>
       '${DateTime.now().toUtc().microsecondsSinceEpoch}-${_sequence++}';
@@ -391,7 +392,6 @@ class PatchingService extends ChangeNotifier {
     String? password,
     String? archiveRoot,
     String? label,
-    bool matchGameFiles = false,
   }) async {
     var selectedRoot =
         archiveRoot == null || archiveRoot.isEmpty || archiveRoot == '.'
@@ -405,24 +405,36 @@ class PatchingService extends ChangeNotifier {
     );
     var files = payload.files;
     var digests = payload.digests;
-    String? destinationRoot;
-    if (matchGameFiles) {
-      final placement = await _matchGameFiles(target.directory, files.keys);
-      if (placement.sourceRoot.isNotEmpty) {
-        selectedRoot = p.join(selectedRoot ?? '', placement.sourceRoot);
-      }
-      destinationRoot = placement.destinationRoot.isEmpty
-          ? null
-          : placement.destinationRoot;
-      files = {
-        for (final entry in files.entries)
-          placement.map(entry.key): entry.value,
-      };
-      digests = {
-        for (final entry in payload.files.entries)
-          _identity(placement.map(entry.key)): digests[_identity(entry.key)]!,
-      };
+    final manifest = await _readManifest(target.directory, appId: target.appId);
+    final previousAdditions = {
+      if (manifest != null)
+        for (final installation in manifest.installations)
+          if (installation.downloadId == downloadId)
+            for (final path in installation.deployed.keys)
+              if (manifest.originals[path]!.digest == null) path,
+    };
+    final placement = await _matchGameFiles(
+      target.directory,
+      files.keys,
+      previousAdditions,
+    );
+    if (placement.sourceRoot.isNotEmpty &&
+        files.keys.every(
+          (path) =>
+              p.isWithin(_identity(placement.sourceRoot), _identity(path)),
+        )) {
+      selectedRoot = p.join(selectedRoot ?? '', placement.sourceRoot);
     }
+    final destinationRoot = placement.destinationRoot.isEmpty
+        ? null
+        : placement.destinationRoot;
+    files = {
+      for (final entry in files.entries) placement.map(entry.key): entry.value,
+    };
+    digests = {
+      for (final entry in payload.files.entries)
+        _identity(placement.map(entry.key)): digests[_identity(entry.key)]!,
+    };
     return _prepare(
       target,
       files,
@@ -1390,14 +1402,13 @@ class PatchingService extends ChangeNotifier {
     PatchTarget target,
     Future<T> Function() operation,
   ) async {
-    final key = _identity(p.absolute(target.directory));
-    if (!_activeDirectories.add(key)) {
+    if (!PatchDirectoryLock.acquire(target.directory)) {
       throw StateError('Another patch operation is running for this game');
     }
     try {
       return await operation();
     } finally {
-      _activeDirectories.remove(key);
+      PatchDirectoryLock.release(target.directory);
     }
   }
 
@@ -1819,46 +1830,57 @@ class _PatchPlacement {
   const _PatchPlacement(this.sourceRoot, this.destinationRoot);
   final String sourceRoot, destinationRoot;
 
-  String map(String path) => p.join(
-    destinationRoot,
-    sourceRoot.isEmpty ? path : p.relative(path, from: sourceRoot),
-  );
+  String map(String path) {
+    if (sourceRoot.isNotEmpty &&
+        !p.isWithin(_identity(sourceRoot), _identity(path))) {
+      return path;
+    }
+    return p.join(
+      destinationRoot,
+      sourceRoot.isEmpty ? path : p.relative(path, from: sourceRoot),
+    );
+  }
 }
 
 Future<_PatchPlacement> _matchGameFiles(
   String directory,
   Iterable<String> archivePaths,
+  Set<String> previousAdditions,
 ) async {
   final paths = archivePaths.toList();
-  final anchors = paths
+  var anchors = paths
       .where(
         (path) => {'.dll', '.exe'}.contains(p.extension(path).toLowerCase()),
       )
       .toList();
-  final names = anchors.map((path) => p.basename(path).toLowerCase()).toSet();
+  final names = paths.map((path) => p.basename(path).toLowerCase()).toSet();
   final installed = <String, List<String>>{};
   await for (final entity in Directory(
     directory,
   ).list(recursive: true, followLinks: false)) {
     if (entity is! File) continue;
     final name = p.basename(entity.path).toLowerCase();
-    if (names.contains(name)) {
-      installed
-          .putIfAbsent(name, () => [])
-          .add(p.relative(entity.path, from: directory));
+    final relative = p.relative(entity.path, from: directory);
+    if (names.contains(name) &&
+        !previousAdditions.contains(_identity(relative))) {
+      installed.putIfAbsent(name, () => []).add(relative);
     }
   }
+  if (!anchors.any(
+    (path) => installed.containsKey(p.basename(path).toLowerCase()),
+  )) {
+    anchors = paths
+        .where((path) => installed.containsKey(p.basename(path).toLowerCase()))
+        .toList();
+  }
+  if (anchors.isEmpty) return const _PatchPlacement('', '');
   final existing = installed.values
       .expand((paths) => paths)
       .map(_identity)
       .toSet();
-  if (anchors.any((path) => existing.contains(_identity(path)))) {
-    return const _PatchPlacement('', '');
-  }
-
-  var common = p.split(p.dirname(paths.first));
+  var common = p.split(p.dirname(anchors.first));
   if (common.singleOrNull == '.') common = [];
-  for (final path in paths.skip(1)) {
+  for (final path in anchors.skip(1)) {
     final parts = p.split(p.dirname(path));
     var shared = 0;
     while (shared < common.length &&
@@ -1868,7 +1890,9 @@ Future<_PatchPlacement> _matchGameFiles(
     }
     common = common.take(shared).toList();
   }
-  final placements = <String, _PatchPlacement>{};
+  final placements = <String, _PatchPlacement>{
+    paths.map(_identity).join('\n'): const _PatchPlacement('', ''),
+  };
   for (var depth = 0; depth <= common.length; depth++) {
     final sourceRoot = depth == 0 ? '' : p.joinAll(common.take(depth));
     for (final anchor in anchors) {
@@ -1894,9 +1918,22 @@ Future<_PatchPlacement> _matchGameFiles(
             ? ''
             : p.joinAll(parts.take(prefixLength));
         final placement = _PatchPlacement(sourceRoot, destinationRoot);
-        final identity = paths
+        final mapped = paths
             .map((path) => _identity(placement.map(path)))
-            .join('\n');
+            .toList();
+        final identities = mapped.toSet();
+        if (identities.length != paths.length ||
+            mapped.any((path) {
+              var parent = p.dirname(path);
+              while (parent != '.') {
+                if (identities.contains(parent)) return true;
+                parent = p.dirname(parent);
+              }
+              return false;
+            })) {
+          continue;
+        }
+        final identity = mapped.join('\n');
         placements.putIfAbsent(identity, () => placement);
       }
     }
@@ -1913,7 +1950,9 @@ Future<_PatchPlacement> _matchGameFiles(
     }
     if (score == bestScore) best.add(placement);
   }
-  if (best.length != 1) throw const PatchPlacementException();
+  if (bestScore == 0 || best.length != 1) {
+    return const _PatchPlacement('', '');
+  }
   return best.single;
 }
 

@@ -11,6 +11,25 @@ String _memberRole(AppLocalizations text, JsonObject member) => [
   if (member['anonymous'] == true) text.mpAnonymous,
 ].join(' · ');
 
+String _linkRoute(AppLocalizations text, LinkRoute? route) => switch (route) {
+  LinkRoute.direct => text.mpLinkDirect,
+  LinkRoute.relay => text.mpLinkRelay,
+  LinkRoute.viaHost => text.mpLinkViaHost,
+  null => text.mpLinkUnknown,
+};
+
+String? _probeReading(
+  AppLocalizations text,
+  MemberProbe? probe, {
+  bool compact = false,
+}) => switch (probe) {
+  MemberProbe(pending: true) => text.mpProbing,
+  MemberProbe(timedOut: true) => text.mpProbeTimeout,
+  MemberProbe(ms: final ms?) =>
+    compact ? text.mpProbeMs(ms) : text.mpLinkMs(ms),
+  _ => null,
+};
+
 _PlayerAvatar _memberAvatar(MultiplayerService service, JsonObject member) =>
     _PlayerAvatar(
       name: member['name'] as String,
@@ -24,12 +43,14 @@ class _MemberPlate extends StatelessWidget {
     required this.name,
     required this.subtitle,
     required this.avatar,
+    this.connection = const [],
     this.appearance,
     this.onPressed,
   });
   final String name;
   final String subtitle;
   final Widget avatar;
+  final List<String> connection;
   final _RoomAppearance? appearance;
   final VoidCallback? onPressed;
 
@@ -128,7 +149,13 @@ class _MemberPlate extends StatelessWidget {
                   .of(context)
                   .copyWith(color: nameColor),
             ),
-            subtitle: ui.TooltipLabel(subtitle),
+            subtitle: Wrap(
+              spacing: 8,
+              children: [
+                ui.TooltipLabel(subtitle),
+                for (final label in connection) ui.TooltipLabel(label),
+              ],
+            ),
           ),
         ],
       ),
@@ -150,7 +177,9 @@ class _RoomMember extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = context.l10n;
     final id = member['id'] as String;
-    final ping = service.links[id]?.ping;
+    final self = member['isSelf'] == true;
+    final link = service.links[id];
+    final probe = service.probeFor(id);
     void open(_MemberAction action) {
       AppDialogs.show<void>(
         context,
@@ -170,6 +199,12 @@ class _RoomMember extends StatelessWidget {
           label: text.mpMemberDetails,
           onPressed: () => open(_MemberAction.details),
         ),
+        if (probe != null)
+          ui.PopupMenuItem(
+            glyph: flapp.AppGlyphs.speed,
+            label: probe.pending ? text.mpProbing : text.mpProbe,
+            onPressed: service.canProbe(id) ? () => service.probe(id) : null,
+          ),
         if (_canRemove(service, member)) ...[
           ui.PopupMenuItem(
             glyph: flapp.AppGlyphs.removeCircle,
@@ -187,11 +222,15 @@ class _RoomMember extends StatelessWidget {
       child: _MemberPlate(
         name: member['name'] as String,
         avatar: _memberAvatar(service, member),
-        appearance: member['isSelf'] == true ? appearance : null,
-        subtitle: [
-          _memberRole(text, member),
-          if (ping != null) text.mpLinkMs(ping),
-        ].join(' · '),
+        appearance: self ? appearance : null,
+        subtitle: _memberRole(text, member),
+        connection: [
+          if (!self) ...[
+            _linkRoute(text, link?.route),
+            if (link?.ping case final ms?) text.mpPingMs(ms),
+            ?_probeReading(text, probe, compact: true),
+          ],
+        ],
         onPressed: () => open(_MemberAction.details),
       ),
     );
@@ -239,10 +278,15 @@ class _MemberDialogState extends State<_MemberDialog> {
 
   Widget _details(JsonObject member) {
     final text = context.l10n;
-    final link = service.links[widget.id];
+    final self = member['isSelf'] == true;
+    final link = self ? null : service.links[widget.id];
+    final probe = service.probeFor(widget.id);
     final fields = [
       if (member['version'] case final String version)
         (text.mpPluginVersion, version),
+      if (!self) (text.mpLinkRoute, _linkRoute(text, link?.route)),
+      if (probe != null)
+        (text.mpEndToEnd, _probeReading(text, probe) ?? text.mpNoPing),
       if (link?.ping case final ms?) (text.mpLinkPing, text.mpLinkMs(ms)),
       if (link?.localQuality case final quality?)
         (text.mpLinkLocal, text.mpLinkQuality(quality)),
@@ -260,12 +304,16 @@ class _MemberDialogState extends State<_MemberDialog> {
             name: member['name'] as String,
             subtitle: _memberRole(text, member),
             avatar: _memberAvatar(service, member),
-            appearance: member['isSelf'] == true
-                ? _RoomAppearance.read(service.settings)
-                : null,
+            connection: [
+              if (member['canChat'] case final bool canChat)
+                canChat && service.room.chat
+                    ? text.mpMemberCanChat
+                    : text.mpMemberNoChat,
+            ],
+            appearance: self ? _RoomAppearance.read(service.settings) : null,
           ),
         ),
-        if (member['isSelf'] == true)
+        if (self)
           Align(
             alignment: Alignment.centerLeft,
             child: ui.TextButton.icon(
@@ -359,6 +407,13 @@ class _MemberDialogState extends State<_MemberDialog> {
         title: confirm ? action : text.mpMemberDetails,
         destructive: confirm,
         actions: [
+          if (present && !confirm && service.probeFor(widget.id) != null)
+            ui.TextButton(
+              onPressed: service.canProbe(widget.id)
+                  ? () => service.probe(widget.id)
+                  : null,
+              child: Text(text.mpProbe),
+            ),
           ui.TextButton(
             onPressed: () {
               if (confirm && widget.action == _MemberAction.details) {

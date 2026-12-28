@@ -108,9 +108,14 @@ class _DashboardPageState extends State<DashboardPage> {
     context,
     () => services.tasks.run(
       game.isRunning ? context.l10n.stopGame2 : context.l10n.launchGame,
-      (_) => game.isRunning
-          ? services.library.stop(game.appId)
-          : services.library.launch(game.appId),
+      (task) async {
+        task.checkCancelled();
+        if (game.isRunning) {
+          await services.library.stop(game.appId);
+        } else {
+          await services.library.launch(game.appId, task: task);
+        }
+      },
       appId: game.appId,
     ),
   );

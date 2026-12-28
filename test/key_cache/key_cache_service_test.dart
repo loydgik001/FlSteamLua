@@ -62,6 +62,8 @@ void main() {
 
   KeyCacheService service({
     KeyCacheMetadataLoader? loader,
+    PicsAppInfoLoader? picsLoader,
+    DateTime Function()? now,
     ManifestScriptRunner? dynamicRunner,
   }) {
     final value = KeyCacheService(
@@ -71,6 +73,8 @@ void main() {
       unprotect: unprotect,
       dynamicScriptRunner: dynamicRunner,
       metadataLoader: loader,
+      picsLoader: picsLoader,
+      now: now,
       httpClient: MockClient((request) async {
         networkCalls++;
         return http.Response(
@@ -212,9 +216,8 @@ async function download(ctx) {
     final cache = service();
     await cache.upsert(custom);
     expect(cache.subscriptions.last.name, 'Fixture source');
-    final config = await File(
-      paths.file('data/key-cache-subscriptions.json'),
-    ).readAsString();
+    final config = await File(paths.file('data/key-cache-subscriptions.json'))
+        .readAsString();
     expect(config, isNot(contains('token=secret')));
     await cache.update(custom.id);
     final active = await cache.readCache(custom.id);
@@ -815,45 +818,195 @@ async function download(ctx) {
     },
   );
 
+  test('explicit public metadata refresh updates cache and preserves it on failure', () async {
+    var calls = 0;
+    var name = 'Original';
+    var fail = false;
+    final cache = service(
+      loader: (id, token) async {
+        calls++;
+        expect(token, isNull);
+        if (fail) throw const FormatException('Fixture unavailable');
+        return SteamAppInfo.fromData(id, {
+          'common': {'name': name},
+          'depots': <String, dynamic>{},
+        });
+      },
+    );
+    expect((await cache.loadPublicAppMetadata(10)).name, 'Original');
+    name = 'Updated';
+    expect((await cache.loadPublicAppMetadata(10)).name, 'Original');
+    expect(calls, 1);
+    expect(
+      (await cache.loadPublicAppMetadata(10, forceRefresh: true)).name,
+      'Updated',
+    );
+    expect(calls, 2);
+    cache.clearMemoryCache();
+    expect((await cache.loadPublicAppMetadata(10)).name, 'Updated');
+    expect(calls, 2);
+
+    fail = true;
+    await expectLater(
+      cache.loadPublicAppMetadata(10, forceRefresh: true),
+      throwsFormatException,
+    );
+    expect(calls, 3);
+    cache.clearMemoryCache();
+    expect((await cache.loadPublicAppMetadata(10)).name, 'Updated');
+    expect(calls, 3);
+  });
+
   test(
-    'explicit public metadata refresh updates cache and preserves it on failure',
+    'public metadata uses PICS first and persists complete data with freshness',
     () async {
-      var calls = 0;
-      var name = 'Original';
-      var fail = false;
+      var now = DateTime.utc(2026, 1, 1);
+      var picsCalls = 0;
+      var fallbackCalls = 0;
+      final data = <String, dynamic>{
+        'common': {'name': 'PICS game'},
+        'config': {
+          'launch': {
+            '0': {'executable': 'Game.exe', 'type': 'default'},
+          },
+        },
+        'depots': {
+          '11': {
+            'manifests': {
+              'public': {'gid': '123'},
+            },
+          },
+        },
+        'ufs': {'maxnumfiles': '20'},
+      };
       final cache = service(
-        loader: (id, token) async {
-          calls++;
+        picsLoader: (id, token, task) async {
+          picsCalls++;
           expect(token, isNull);
-          if (fail) throw const FormatException('Fixture unavailable');
+          return SteamAppInfo.fromData(id, data);
+        },
+        loader: (id, token) async {
+          fallbackCalls++;
+          throw StateError('PICS success must not use SteamCMD');
+        },
+        now: () => now,
+      );
+      await cache.loadPublicAppMetadata(10, localAppInfoStamp: 'first');
+      cache.clearMemoryCache();
+      final first = (await cache.cachedPublicAppMetadataRecord(10))!;
+      expect(first.source, SteamAppInfoSource.pics);
+      expect(first.localAppInfoStamp, 'first');
+      expect(first.info.data, data);
+      expect(first.info.depots.single.manifestGid, BigInt.from(123));
+      expect(first.isFresh(now, SteamAppInfoCacheRecord.ttl), isTrue);
+      now = now.add(SteamAppInfoCacheRecord.ttl);
+      expect(first.isFresh(now, SteamAppInfoCacheRecord.ttl), isFalse);
+      expect(
+        first.isFresh(
+          first.updatedAt.subtract(const Duration(seconds: 1)),
+          SteamAppInfoCacheRecord.ttl,
+        ),
+        isFalse,
+      );
+      await cache.loadPublicAppMetadata(
+        10,
+        forceRefresh: true,
+        localAppInfoStamp: 'second',
+      );
+      final refreshed = (await cache.cachedPublicAppMetadataRecord(10))!;
+      expect(refreshed.localAppInfoStamp, 'second');
+      expect(refreshed.updatedAt, now);
+      expect(picsCalls, 2);
+      expect(fallbackCalls, 0);
+      expect(networkCalls, 0);
+    },
+  );
+
+  test(
+    'public metadata falls back from PICS and remains available offline',
+    () async {
+      final calls = <String>[];
+      var offline = false;
+      final cache = service(
+        picsLoader: (id, token, task) async {
+          calls.add('pics');
+          throw const FormatException('PICS unavailable');
+        },
+        loader: (id, token) async {
+          calls.add('steamcmd');
+          if (offline) throw const FormatException('SteamCMD unavailable');
           return SteamAppInfo.fromData(id, {
-            'common': {'name': name},
-            'depots': <String, dynamic>{},
+            'common': {'name': 'Fallback game'},
           });
         },
       );
-      expect((await cache.loadPublicAppMetadata(10)).name, 'Original');
-      name = 'Updated';
-      expect((await cache.loadPublicAppMetadata(10)).name, 'Original');
-      expect(calls, 1);
-      expect(
-        (await cache.loadPublicAppMetadata(10, forceRefresh: true)).name,
-        'Updated',
-      );
-      expect(calls, 2);
-      cache.clearMemoryCache();
-      expect((await cache.loadPublicAppMetadata(10)).name, 'Updated');
-      expect(calls, 2);
-
-      fail = true;
+      expect((await cache.loadPublicAppMetadata(10)).name, 'Fallback game');
+      expect(calls, ['pics', 'steamcmd']);
+      final record = (await cache.cachedPublicAppMetadataRecord(10))!;
+      expect(record.source, SteamAppInfoSource.steamCmd);
+      offline = true;
       await expectLater(
         cache.loadPublicAppMetadata(10, forceRefresh: true),
         throwsFormatException,
       );
-      expect(calls, 3);
       cache.clearMemoryCache();
-      expect((await cache.loadPublicAppMetadata(10)).name, 'Updated');
-      expect(calls, 3);
+      final restored = (await cache.cachedPublicAppMetadataRecord(10))!;
+      expect(restored.info.name, 'Fallback game');
+      expect(restored.updatedAt, record.updatedAt);
+      expect(restored.source, SteamAppInfoSource.steamCmd);
+      expect((await cache.loadPublicAppMetadata(10)).name, 'Fallback game');
+      expect(calls, ['pics', 'steamcmd', 'pics', 'steamcmd']);
+    },
+  );
+
+  test(
+    'invalid public metadata cache records are misses and refreshable',
+    () async {
+      final info = SteamAppInfo.fromData(10, {
+        'common': {'name': 'Valid data'},
+      });
+      final record = SteamAppInfoCacheRecord(
+        appId: 10,
+        info: info,
+        source: SteamAppInfoSource.pics,
+        updatedAt: DateTime.utc(2026, 1, 1),
+      );
+      final file = File(paths.file('cache/steam-appinfo/10.json'));
+      await file.parent.create(recursive: true);
+      final invalid = <Object?>[
+        {...record.toJson(), 'schema': 2},
+        {...record.toJson(), 'appId': 11},
+        {...record.toJson(), 'source': 'unknown'},
+        {
+          ...record.toJson(),
+          'data': {'common': 'wrong type'},
+        },
+        {
+          ...record.toJson(),
+          'data': {'config': 'wrong type'},
+        },
+        {
+          ...record.toJson(),
+          'data': {'ufs': 'wrong type'},
+        },
+        {...record.toJson(), 'updatedAt': 'invalid'},
+        {...record.toJson()}..remove('schema'),
+      ];
+      var calls = 0;
+      final cache = service(
+        picsLoader: (id, token, task) async {
+          calls++;
+          return info;
+        },
+      );
+      for (final value in invalid) {
+        await file.writeAsString(jsonEncode(value));
+        cache.clearMemoryCache();
+        expect(await cache.cachedPublicAppMetadataRecord(10), isNull);
+        expect((await cache.loadPublicAppMetadata(10)).name, 'Valid data');
+      }
+      expect(calls, invalid.length);
+      expect(networkCalls, 0);
     },
   );
 
@@ -955,32 +1108,29 @@ async function download(ctx) {
     expect(preview.skippedDlcIds, isEmpty);
   });
 
-  test(
-    'cache parser preserves 64-bit tokens without numeric precision loss',
-    () {
-      final data = parseKeyCache(
-        '{"10":"${key('a')}"}',
-        '{"0":"0","10":"18446744073709551615","11":"'
-            '0000000000000000000000000000000000000000000000000000000000000001"}',
-      );
-      expect(data.appTokens[0], '0');
-      expect(data.appTokens[10], '18446744073709551615');
-      expect(data.appTokens[11], '1');
-      expect(
-        () => parseKeyCache('{"10":"not-a-key"}', '{}'),
-        throwsFormatException,
-      );
-      expect(
-        () => parseKeyCache('{}', '{"10":"18446744073709551616"}'),
-        throwsFormatException,
-      );
-      expect(() => parseKeyCache('{}', '{"10":123}'), throwsFormatException);
-      expect(
-        () => parseKeyCache('{"0":"${key('a')}"}', '{}'),
-        throwsFormatException,
-      );
-    },
-  );
+  test('cache parser preserves 64-bit tokens without numeric precision loss', () {
+    final data = parseKeyCache(
+      '{"10":"${key('a')}"}',
+      '{"0":"0","10":"18446744073709551615","11":"'
+          '0000000000000000000000000000000000000000000000000000000000000001"}',
+    );
+    expect(data.appTokens[0], '0');
+    expect(data.appTokens[10], '18446744073709551615');
+    expect(data.appTokens[11], '1');
+    expect(
+      () => parseKeyCache('{"10":"not-a-key"}', '{}'),
+      throwsFormatException,
+    );
+    expect(
+      () => parseKeyCache('{}', '{"10":"18446744073709551616"}'),
+      throwsFormatException,
+    );
+    expect(() => parseKeyCache('{}', '{"10":123}'), throwsFormatException);
+    expect(
+      () => parseKeyCache('{"0":"${key('a')}"}', '{}'),
+      throwsFormatException,
+    );
+  });
 
   test('explicit sources keep keys, metadata and tokens independent', () async {
     final tokens = <String?>[];
@@ -1048,15 +1198,12 @@ async function download(ctx) {
     await cache.remove('default');
     await cache.remove('steam-toolbox');
     await cache.upsert(custom);
-    final persisted =
-        jsonDecode(
-              unprotect(
-                await File(
-                  paths.file('data/key-cache-subscriptions.json'),
-                ).readAsString(),
-              ),
-            )
-            as Map;
+    final persisted = jsonDecode(
+      unprotect(
+        await File(paths.file('data/key-cache-subscriptions.json'))
+            .readAsString(),
+      ),
+    ) as Map;
     expect(persisted.containsKey('activeId'), isFalse);
     await cache.update(custom.id);
     expect((await cache.readCache(custom.id)).appTokens[10], isNotNull);

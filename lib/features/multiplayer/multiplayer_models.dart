@@ -4,9 +4,57 @@ typedef JsonObject = Map<String, dynamic>;
 
 enum RoomPhase { idle, starting, active, stopping }
 
-enum FieldKind { text, secret, file, port, choice, toggle, integer, relay }
+enum LinkRoute { direct, relay, viaHost }
+
+typedef MemberLink = ({
+  LinkRoute? route,
+  int? ping,
+  int? localQuality,
+  int? remoteQuality,
+});
+
+class MemberProbe {
+  const MemberProbe({this.pending = false}) : ms = null, timedOut = false;
+  const MemberProbe.result(this.ms) : pending = false, timedOut = ms == null;
+
+  final bool pending, timedOut;
+  final int? ms;
+}
+
+enum FieldKind {
+  text,
+  secret,
+  file,
+  image,
+  port,
+  choice,
+  toggle,
+  integer,
+  relay,
+}
 
 enum AccountMode { profile, client, managed }
+
+Uint8List _decodeAvatar(String hex) => Uint8List.fromList([
+  for (int i = 0; i < hex.length; i += 2)
+    int.parse(hex.substring(i, i + 2), radix: 16),
+]);
+
+class MultiplayerIdentity {
+  MultiplayerIdentity.fromJson(JsonObject event)
+    : online = event['online'] as bool,
+      name = event['name'] as String,
+      rgba = switch (event['avatar']) {
+        {'rgba': final String hex} => _decodeAvatar(hex),
+        _ => null,
+      },
+      avatarUrl = event['avatar']?['url'] as String?;
+
+  final bool online;
+  final String name;
+  final Uint8List? rgba;
+  final String? avatarUrl;
+}
 
 class PluginLabel {
   PluginLabel(JsonObject value) : _translations = value.cast<String, String>();
@@ -55,11 +103,90 @@ class AccountProvider {
       mode = AccountMode.values.byName(data['mode'] as String),
       name = PluginLabel(data['name'] as JsonObject),
       field = data['field'] as String?,
+      avatar = data['avatar'] as String?,
       anonymous = data['anonymous'] as String?;
   final String id;
   final AccountMode mode;
   final PluginLabel name;
-  final String? field, anonymous;
+  final String? field, avatar, anonymous;
+
+  bool owns(String key) => key == field || key == avatar || key == anonymous;
+}
+
+enum PortSelection { deferred, required, fixed }
+
+class Forwarding {
+  const Forwarding({
+    this.protocols = const {},
+    this.approvals = false,
+    this.remapping = false,
+    this.extraPorts = false,
+    this.portSelection = PortSelection.deferred,
+    this.maxPorts = PortPlan.maxPorts,
+  });
+
+  Forwarding.fromJson(JsonObject data)
+    : this(
+        protocols: {
+          if (data['tcp'] == true) 'tcp',
+          if (data['udp'] == true) 'udp',
+        },
+        approvals: data['approval'] == true,
+        remapping: data['remapping'] == true,
+        extraPorts: data['extra_ports'] == true,
+        portSelection: PortSelection.values.byName(
+          data['port_selection'] as String? ?? 'deferred',
+        ),
+        maxPorts: data['max_ports'] as int? ?? PortPlan.maxPorts,
+      );
+  final Set<String> protocols;
+  final bool approvals, remapping, extraPorts;
+  final PortSelection portSelection;
+  final int maxPorts;
+}
+
+class RoomCapabilities {
+  const RoomCapabilities({
+    this.chat = false,
+    this.members = false,
+    this.latency = false,
+    this.moderation = false,
+    this.password = false,
+  });
+  RoomCapabilities.fromJson(JsonObject data)
+    : this(
+        chat: data['chat'] == true,
+        members: data['members'] == true,
+        latency: data['latency'] == true,
+        moderation: data['moderation'] == true,
+        password: data['password'] == true,
+      );
+  final bool chat, members, latency, moderation, password;
+}
+
+// The engine validates overrides and applies the same first-match order on start.
+class _Capabilities<T> {
+  _Capabilities(JsonObject data, T Function(JsonObject) parse)
+    : base = parse(data),
+      variants = [
+        for (final rule
+            in (data['overrides'] as List<dynamic>? ?? const [])
+                .cast<JsonObject>())
+          (
+            when: (rule['when'] as JsonObject).cast<String, String>(),
+            value: parse({...data, ...rule}),
+          ),
+      ];
+  final T base;
+  final List<({Map<String, String> when, T value})> variants;
+  T resolve(Map<String, String> options) {
+    for (final variant in variants) {
+      if (variant.when.entries.every((e) => options[e.key] == e.value)) {
+        return variant.value;
+      }
+    }
+    return base;
+  }
 }
 
 class MultiplayerPlugin {
@@ -80,19 +207,22 @@ class MultiplayerPlugin {
       errors = (data['errors'] as JsonObject).map(
         (k, v) => MapEntry(k, PluginLabel(v as JsonObject)),
       ),
-      chat = data['room']['chat'] == true,
-      members = data['room']['members'] == true,
-      moderation = data['room']['moderation'] == true,
+      _room = _Capabilities(
+        data['room'] as JsonObject,
+        RoomCapabilities.fromJson,
+      ),
+      _forwarding = _Capabilities(
+        data['forwarding'] as JsonObject,
+        Forwarding.fromJson,
+      ),
+      _invitePrefixes = (data['invite_prefixes'] as JsonObject? ?? {}).map(
+        (prefix, patch) =>
+            MapEntry(prefix, (patch as JsonObject).cast<String, String>()),
+      ),
       browse = data['capabilities']['lobby_browser'] == true,
       coreAdapter = data['lan']?['implementation'] == 'core',
       defaultMtu = data['lan']?['default_mtu'] as int?,
-      lanWhen = (data['lan']?['when'] as JsonObject?)?.cast<String, String>(),
-      protocols = {
-        if (data['forwarding']['tcp'] == true) 'tcp',
-        if (data['forwarding']['udp'] == true) 'udp',
-      },
-      approvals = data['forwarding']['approval'] == true,
-      remapping = data['forwarding']['remapping'] == true;
+      lanWhen = (data['lan']?['when'] as JsonObject?)?.cast<String, String>();
   final String path, id, entryType, entryPath;
   final String? version;
   final Uint8List? icon;
@@ -100,22 +230,39 @@ class MultiplayerPlugin {
   final List<PluginField> fields;
   final Map<String, PluginLabel> errors;
   final AccountProvider? account;
-  final bool chat, members, moderation, browse, approvals, remapping;
-  final Set<String> protocols;
+  late final List<PluginField> playerFields = fields
+      .where((field) => account?.owns(field.key) == true)
+      .toList();
+  final bool browse;
+  final _Capabilities<RoomCapabilities> _room;
+  final _Capabilities<Forwarding> _forwarding;
+  final Map<String, Map<String, String>> _invitePrefixes;
+  late final PluginField? roomProtocol = fields
+      .where((field) => field.purpose == 'room_protocol')
+      .firstOrNull;
+
+  Map<String, String>? inviteOptions(String code) {
+    String? longest;
+    for (final prefix in _invitePrefixes.keys) {
+      if (code.trim().startsWith(prefix) &&
+          (longest == null || prefix.length > longest.length)) {
+        longest = prefix;
+      }
+    }
+    return _invitePrefixes[longest];
+  }
+
   final bool coreAdapter;
   final int? defaultMtu;
   final Map<String, String>? lanWhen;
   late final PluginField? networkMode = fields
       .where((field) => lanWhen?.containsKey(field.key) == true)
       .firstOrNull;
-  bool get supportsPorts => protocols.isNotEmpty;
-  bool usesLan(Map<String, String> values) =>
-      lanWhen?.entries.every(
-        (condition) => values[condition.key] == condition.value,
-      ) ==
-      true;
-  bool sharesPorts(Map<String, String> values) =>
-      supportsPorts && !usesLan(values);
+  bool get supportsPorts =>
+      _forwarding.base.protocols.isNotEmpty ||
+      _forwarding.variants.any((rule) => rule.value.protocols.isNotEmpty);
+  bool usesLan(Map<String, String> options) =>
+      lanWhen?.entries.every((e) => options[e.key] == e.value) == true;
   String? get inviteKey =>
       fields.where((f) => f.purpose == 'invite_code').firstOrNull?.key;
   String? get roomNameKey =>

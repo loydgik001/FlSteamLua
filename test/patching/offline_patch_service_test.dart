@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -7,6 +8,9 @@ import 'package:crypto/crypto.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
+import 'package:fl_steam_lua/features/library/kv1.dart';
+import 'package:fl_steam_lua/features/library/library_service.dart';
+import 'package:fl_steam_lua/features/library/process_observer.dart';
 import 'package:fl_steam_lua/features/patching/offline_patch_backup.dart';
 import 'package:fl_steam_lua/features/patching/offline_patch_config.dart';
 import 'package:fl_steam_lua/features/patching/offline_patch_service.dart';
@@ -27,6 +31,18 @@ class _TicketRegistry extends Fake implements TicketRegistry {
     reads.add(appId);
     return {'ETicket': tickets[appId]};
   }
+}
+
+class _GameProcess extends Fake implements Process {
+  final exited = Completer<int>();
+  @override
+  int get pid => 57;
+  @override
+  Future<int> get exitCode => exited.future;
+  @override
+  Stream<List<int>> get stdout => const Stream.empty();
+  @override
+  Stream<List<int>> get stderr => const Stream.empty();
 }
 
 void main() {
@@ -338,7 +354,7 @@ void main() {
         ),
       );
     }
-    Future<void> checkBuildPreset({required bool singlePlayer}) async {
+    Future<void> checkBuildPreset(OfflinePatchBuild build) async {
       for (final location in settingsLocations) {
         final main = await File(p.join(game.path, location, 'configs.main.ini'))
             .readAsString();
@@ -362,16 +378,26 @@ void main() {
         );
         expect(userText, contains('# Preserve user settings.'));
         expect(userText, contains('[custom]\nvalue=keep'));
+        final mainEntries = readPatchIniEntries(main);
+        String connectivity(String key) => mainEntries
+            .singleWhere(
+              (entry) =>
+                  entry.section == 'main::connectivity' && entry.key == key,
+            )
+            .value;
         expect(
-          readPatchIniEntries(main)
-              .singleWhere(
-                (entry) =>
-                    entry.section == 'main::connectivity' &&
-                    entry.key == 'disable_networking',
-              )
-              .value,
-          singlePlayer ? '1' : '0',
+          connectivity('disable_networking'),
+          build == OfflinePatchBuild.regular ? '1' : '0',
         );
+        if (build != OfflinePatchBuild.regular) {
+          expect(
+            connectivity('disable_lan_only'),
+            build == OfflinePatchBuild.onlineFix ? '1' : '0',
+          );
+        }
+        if (build == OfflinePatchBuild.onlineFix) {
+          expect(connectivity('offline'), '0');
+        }
         expect(
           readPatchIniEntries(overlay)
               .singleWhere(
@@ -380,7 +406,7 @@ void main() {
                     entry.key == 'enable_experimental_overlay',
               )
               .value,
-          singlePlayer ? '0' : '1',
+          build == OfflinePatchBuild.regular ? '0' : '1',
         );
         expect(main, contains('# Preserve advanced settings.'));
         expect(main, contains('allow_unknown_stats=1'));
@@ -403,7 +429,7 @@ void main() {
       appId: '728880',
       executable: exe.path,
     );
-    await checkBuildPreset(singlePlayer: true);
+    await checkBuildPreset(OfflinePatchBuild.regular);
     expect(ticketRegistry.reads, [728880]);
     expect(await first.readAsBytes(), _pe(x64: false, marker: 'regular-v1'));
     expect(await nested.readAsBytes(), _pe(x64: true, marker: 'regular-v1'));
@@ -454,7 +480,7 @@ void main() {
       appId: '728880',
       executable: exe.path,
     );
-    await checkBuildPreset(singlePlayer: false);
+    await checkBuildPreset(OfflinePatchBuild.experimental);
     expect(ticketRegistry.reads, [728880, 728880]);
     expect(
       await first.readAsBytes(),
@@ -469,12 +495,40 @@ void main() {
     expect((await service.inspectGame(game.path))!.version, 'v2');
     await service.deploy(
       game.path,
+      config..build = OfflinePatchBuild.onlineFix,
+      appId: '728880',
+      executable: exe.path,
+    );
+    await checkBuildPreset(OfflinePatchBuild.onlineFix);
+    expect(ticketRegistry.reads, [728880, 728880, 728880]);
+    expect(
+      await first.readAsBytes(),
+      _pe(x64: false, marker: 'experimental-v2'),
+    );
+    expect(
+      await nested.readAsBytes(),
+      _pe(x64: true, marker: 'experimental-v2'),
+    );
+    expect(
+      (await service.inspectGame(game.path))!.build,
+      OfflinePatchBuild.onlineFix,
+    );
+    await service.deploy(
+      game.path,
+      config..build = OfflinePatchBuild.experimental,
+      appId: '728880',
+      executable: exe.path,
+    );
+    await checkBuildPreset(OfflinePatchBuild.experimental);
+    expect(ticketRegistry.reads, [728880, 728880, 728880, 728880]);
+    await service.deploy(
+      game.path,
       config..build = OfflinePatchBuild.regular,
       appId: '728880',
       executable: exe.path,
     );
-    await checkBuildPreset(singlePlayer: true);
-    expect(ticketRegistry.reads, [728880, 728880, 728880]);
+    await checkBuildPreset(OfflinePatchBuild.regular);
+    expect(ticketRegistry.reads, [728880, 728880, 728880, 728880, 728880]);
   });
 
   for (final emptyTicket in [false, true]) {
@@ -711,6 +765,191 @@ void main() {
       expect(await File('${another.path}.bak').exists(), isFalse);
       expect(await Directory(p.join(game.path, 'new')).exists(), isFalse);
       expect(await File(store.manifestPath).exists(), isFalse);
+    },
+  );
+
+  test('Goldberg LAN overlays a permanent install and restores it after the last game process exits', () async {
+    await install('v1');
+    final steam = Directory(p.join(temporary.path, 'steam'));
+    await service.settings.set('steamPath', steam.path);
+    game = await Directory(p.join(steam.path, 'steamapps', 'common', 'coop'))
+        .create(recursive: true);
+    await File(p.join(steam.path, 'steamapps', 'appmanifest_123.acf'))
+        .writeAsString(
+          Kv1.stringify({
+            'AppState': {
+              'appid': '123',
+              'installdir': 'coop',
+              'name': 'Co-op',
+              'StateFlags': '4',
+            },
+          }),
+        );
+    final exe = await gameFile('game.exe', _pe(x64: true));
+    final api = await gameFile(
+      'bin/steam_api64.dll',
+      _pe(x64: true, marker: 'SteamClient020'),
+    );
+    final originalId = await gameFile('steam_appid.txt', utf8.encode('480'));
+    await service.deploy(
+      game.path,
+      OfflinePatchConfig(accountName: 'Alice'),
+      appId: '123',
+      executable: exe.path,
+    );
+    await originalId.writeAsString('480');
+    final backup = File('${api.path}.bak');
+    final manifest = File(OfflinePatchBackupStore(game.path).manifestPath);
+    final main = File(
+      p.join(game.path, 'bin', 'steam_settings', 'configs.main.ini'),
+    );
+    final before = {
+      for (final file in [api, backup, main, originalId, manifest])
+        file: await file.readAsBytes(),
+    };
+    final process = _GameProcess();
+    final child = RunningProcess(
+      pid: 58,
+      executablePath: p.join(game.path, 'bin', 'game-win64.exe'),
+    );
+    var processes = <RunningProcess>[];
+    var failStart = true;
+    final library = LibraryService(
+      paths: paths,
+      settings: service.settings,
+      offlinePatch: service,
+      processSnapshotReader: () async => processes,
+      gameStarter:
+          (
+            executable,
+            arguments, {
+            environment,
+            workingDirectory,
+            bool runInShell = false,
+          }) async {
+            expect(executable, exe.path);
+            expect(environment, {'SteamAppId': '123', 'SteamGameId': '123'});
+            expect(
+              await api.readAsBytes(),
+              _pe(x64: true, marker: 'experimental-v1'),
+            );
+            final current = await main.readAsString();
+            expect(current, contains('disable_networking=0'));
+            expect(current, contains('disable_lan_only=1'));
+            expect(current, contains('offline=0'));
+            expect(await originalId.readAsString(), '123');
+            if (failStart) throw ProcessException(executable, const []);
+            return process;
+          },
+    );
+    addTearDown(library.dispose);
+    await library.scan();
+    await expectLater(
+      library.launchGoldbergLan(123),
+      throwsA(isA<ProcessException>()),
+    );
+    for (final entry in before.entries) {
+      expect(await entry.key.readAsBytes(), entry.value);
+    }
+    // Reopen while the game is still running after the previous app exited.
+    final interrupted = await service.prepareGoldbergLan(
+      game.path,
+      appId: 123,
+      executable: exe.path,
+    );
+    interrupted.release();
+    processes = [child];
+    await library.scan();
+    expect(library.games.single.isRunning, isTrue);
+    expect(await originalId.readAsString(), '123');
+    processes = [];
+    await library.refreshRunningProcesses();
+    expect(await interrupted.pending, isFalse);
+    expect(await originalId.readAsString(), '480');
+    failStart = false;
+    await library.launchGoldbergLan(123);
+    expect(library.games.single.isRunning, isTrue);
+    await expectLater(library.launch(123), throwsStateError);
+    await expectLater(
+      service.restore(game.path),
+      throwsA(isA<OfflinePatchBackupException>()),
+    );
+    final observed = Completer<void>();
+    library.addListener(() {
+      if (library.runningExecutables[123] == child.executablePath &&
+          !observed.isCompleted) {
+        observed.complete();
+      }
+    });
+    processes = [child];
+    process.exited.complete(0);
+    await observed.future.timeout(const Duration(seconds: 5));
+    expect(await originalId.readAsString(), '123');
+    processes = [];
+    await library.refreshRunningProcesses();
+    expect(library.games.single.isRunning, isFalse);
+    expect(library.warnings, isEmpty);
+    for (final entry in before.entries) {
+      expect(await entry.key.readAsBytes(), entry.value);
+    }
+  });
+
+  test(
+    'cancellation and LAN cleanup remove only the temporary files',
+    () async {
+      await install('v1');
+      final exe = await gameFile('Coop.exe', _pe(x64: false));
+      final original = _pe(x64: false, marker: 'SteamClient020');
+      final api = await gameFile('steam_api.dll', original);
+      final progress = TaskProgress('test', 'Launch');
+      final task = TaskContext(
+        progress,
+        () => progress.cancellationRequested = true,
+      );
+      await expectLater(
+        service.prepareGoldbergLan(
+          game.path,
+          appId: 123,
+          executable: exe.path,
+          task: task,
+        ),
+        throwsA(isA<TaskCancelled>()),
+      );
+      expect(await api.readAsBytes(), original);
+      expect(await File('${api.path}.bak').exists(), isFalse);
+      final patch = await service.prepareGoldbergLan(
+        game.path,
+        appId: 123,
+        executable: exe.path,
+      );
+      final settings = Directory(p.join(game.path, 'steam_settings'));
+      expect(await settings.exists(), isTrue);
+      final save = await gameFile('steam_settings/saves/save.dat', [42]);
+      final edited = await gameFile(
+        'steam_settings/configs.user.ini',
+        utf8.encode('custom'),
+      );
+      await expectLater(
+        patch.restore(),
+        throwsA(isA<OfflinePatchBackupException>()),
+      );
+      expect(await patch.pending, isTrue);
+      expect(await edited.readAsString(), 'custom');
+      expect(await api.readAsBytes(), original);
+      await edited.rename('${edited.path}.custom');
+      patch.acquire();
+      await patch.restore();
+      expect(await save.readAsBytes(), [42]);
+      expect(await api.readAsBytes(), original);
+      expect(
+        await File(p.join(settings.path, 'configs.main.ini')).exists(),
+        isFalse,
+      );
+      expect(
+        await File(p.join(game.path, 'steam_appid.txt')).exists(),
+        isFalse,
+      );
+      expect(await patch.pending, isFalse);
     },
   );
 

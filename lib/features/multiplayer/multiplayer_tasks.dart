@@ -12,19 +12,66 @@ extension _MultiplayerTasks on MultiplayerService {
     }
   }
 
+  String _operationInfo(MultiplayerPlugin method, String action) {
+    final mode = visibleMode;
+    final option = action == 'start' && mode != null
+        ? mode.choices[config[mode.key]]
+        : null;
+    return [
+      method.id,
+      ?method.version,
+      action,
+      if (option != null) option.get(_text.localeName),
+    ].join(' · ');
+  }
+
+  TaskContext _beginRoomTask(String action) =>
+      tasks.begin('$action · ${plugin!.name.get(_text.localeName)}');
+
+  void _logRoomEvent(
+    JsonObject event,
+    int? previousCount,
+    TaskContext? opening,
+  ) {
+    final message = switch (event['event']) {
+      'members' ||
+      'peers' when peerCount != previousCount => _text.mpPeers(peerCount!),
+      'primary' ||
+      'sharing' => _text.mpPortChanges(primaryPorts.length + shared.length),
+      'bindings' => '${_text.mpLocal} ${bindings.length}',
+      'notice' => _diagnostic(error!),
+      'configured' =>
+        event['error'] == null
+            ? _text.mpSaved
+            : _diagnostic(event['error'] as String),
+      'offers' when error == 'bind' => _diagnostic('bind'),
+      'invited' when event['sent'] == false => _text.mpSendFailed,
+      _ => null,
+    };
+    if (message == null) return;
+    if (opening != null) {
+      opening.log(message);
+    } else {
+      applicationLog?.record(
+        event['event'] == 'notice' ? LogLevel.warning : LogLevel.info,
+        'multiplayer:${plugin!.id}',
+        message,
+      );
+    }
+  }
+
   Future<T> _runTask<T>(
     String action,
     _EngineCall operation,
     Future<T> Function(_EngineCall, TaskContext) run, {
     MultiplayerPlugin? method,
-    bool room = false,
   }) {
     final selected = method ?? plugin!;
     final title = '$action · ${selected.name.get(_text.localeName)}';
     return tasks.run(title, (task) async {
       void cancel() {
         if (task.isCancelled && !operation.cancelled) {
-          operation.cancel(graceful: room);
+          operation.cancel();
           _publish();
         }
       }
@@ -32,20 +79,9 @@ extension _MultiplayerTasks on MultiplayerService {
       tasks.addListener(cancel);
       try {
         task.checkCancelled();
-        final mode = selected.networkMode;
-        final option = room && mode != null
-            ? mode.choices[config[mode.key]]
-            : null;
-        task.log(
-          [
-            selected.id,
-            ?selected.version,
-            operation.arguments.first,
-            if (option != null) option.get(_text.localeName),
-          ].join(' · '),
-        );
+        task.log(_operationInfo(selected, operation.arguments.first));
         final result = await run(operation, task);
-        if (operation.cancelled && !(room && started != null)) {
+        if (operation.cancelled) {
           throw const TaskCancelled();
         }
         task.checkCancelled();
@@ -63,6 +99,6 @@ extension _MultiplayerTasks on MultiplayerService {
       } finally {
         tasks.removeListener(cancel);
       }
-    }, appId: room ? game?.appId : null);
+    });
   }
 }

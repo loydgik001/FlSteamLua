@@ -419,6 +419,85 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('scrolled task cards do not paint above the top fade', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(900, 650);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    final tasks = TaskCenter();
+    addTearDown(tasks.dispose);
+    for (var index = 0; index < 10; index++) {
+      tasks.complete(tasks.begin('Finished task $index'));
+    }
+    final task = tasks.begin('Scrolled task');
+    for (var index = 0; index < 80; index++) {
+      task.log('Log line $index');
+    }
+    tasks.complete(task);
+    final boundaryKey = GlobalKey();
+    await tester.pumpWidget(
+      TestApp(
+        theme: appui.buildAppTheme(seedColor: const Color(0xff0000ff)),
+        home: RepaintBoundary(
+          key: boundaryKey,
+          child: ColoredBox(
+            color: const Color(0xff000000),
+            child: TaskPanel(tasks: tasks),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Show logs'));
+    await tester.pumpAndSettle();
+    final list = find
+        .descendant(
+          of: find.byType(TaskPanel),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    tester.state<ScrollableState>(list).position.jumpTo(240);
+    await tester.pumpAndSettle();
+
+    final pixelCounts = await tester.runAsync(() async {
+      final boundary =
+          boundaryKey.currentContext!.findRenderObject()!
+              as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1);
+      try {
+        final bytes = (await image.toByteData(
+          format: ImageByteFormat.rawRgba,
+        ))!;
+        int brightPixels(int top, int bottom) {
+          var count = 0;
+          for (var y = top; y < bottom; y++) {
+            for (var x = 430; x < 600; x++) {
+              final offset = (y * image.width + x) * 4;
+              if (bytes.getUint8(offset) > 220 &&
+                  bytes.getUint8(offset + 1) > 220 &&
+                  bytes.getUint8(offset + 2) > 220) {
+                count++;
+              }
+            }
+          }
+          return count;
+        }
+
+        return (
+          aboveFade: brightPixels(0, 20),
+          belowFade: brightPixels(80, 110),
+        );
+      } finally {
+        image.dispose();
+      }
+    });
+    expect(pixelCounts!.aboveFade, 0);
+    expect(pixelCounts.belowFade, greaterThan(50));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'running tasks rebound after a swipe and cancel only from their card',
     (tester) async {

@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/async_setting.dart';
+import '../../core/game_launch_mode.dart';
 import '../../core/resource_coordinator.dart';
 import '../../core/settings_store.dart';
 
@@ -102,6 +103,12 @@ class SettingsController extends ChangeNotifier {
     'taskPanelStyle',
     'stacked',
     read: (store) => store.taskPanelStyle,
+  );
+  AsyncSetting<GameLaunchMode> get gameLaunchMode => setting(
+    'gameLaunchMode',
+    GameLaunchMode.steamReadyExecutable,
+    read: (store) => store.gameLaunchMode,
+    encode: (value) => value.name,
   );
   AsyncSetting<int> get expandedActivityCount => setting(
     'expandedActivityCount',

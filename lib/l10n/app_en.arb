@@ -411,6 +411,22 @@
   "onlineLaunchOptions": "Online launch options",
   "onlineFixOnly": "Online launch (-onlinefix)",
   "onlineFixWithRealAppId": "Online launch (-onlinefix -realappid)",
+  "otherLaunchMethods": "Other launch methods",
+  "gameLaunchModes": "Launch methods",
+  "defaultGameLaunchMethod": "Default game launch method",
+  "gameLaunchModeSteam": "Steam launch",
+  "gameLaunchModeSteamReady": "Steam ready, then launch program",
+  "gameLaunchModeExecutableOnly": "Program only",
+  "gameLaunchModeGoldbergLan": "Goldberg LAN play",
+  "gameLaunchModeGoldbergLanDescription": "Restores files on game exit",
+  "gameLaunchLanRestoreFailed": "Could not restore the temporary Goldberg patch. Close the game and check the files before launching again.",
+  "gameLaunchModeSteamDescription": "Let Steam queue the launch and pass its configured arguments.",
+  "gameLaunchModeSteamReadyDescription": "Start Steam, wait for the client to become ready, then run the game program directly.",
+  "gameLaunchModeExecutableOnlyDescription": "Run the game program directly without starting or checking Steam.",
+  "steamNotReady": "Steam did not finish starting or signing in within the time limit.",
+  "gameExecutableMissing": "The game executable could not be found for direct launch.",
+  "gameLaunchInvalidExecutable": "The launch option contains an invalid executable path.",
+  "gameLaunchInvalidArguments": "The launch option contains invalid command-line arguments.",
   "installWithSteam": "Install with Steam",
   "getLuaManifests": "Get Lua / manifests",
   "addToLibrary": "Add to Lua library",
@@ -2050,7 +2066,6 @@
   "backToResults": "Back to results",
   "searchOnlineFixes": "Search online fixes",
   "patchDownloadAndInstall": "Download and install",
-  "patchAutomaticPlacementFailed": "The patch could not be matched to a unique folder in this game. The download is saved in Local patches; check the package and game version before installing.",
   "spacewar480Multiplayer": "Spacewar (480) multiplayer",
   "withAKernelThatSupportsOst480MultiplayerLaunchOptionsMapTheGameToSpacewarBothPlayersM": "With a kernel that supports OST 480 multiplayer, launch options map the game to Spacewar. Both players must use the same multiplayer method.",
   "setup": "Setup",
@@ -4903,6 +4918,8 @@
   "offlinePatchBuildMode": "Deployment mode",
   "offlinePatchBuildSingle": "Single player · Standard Steam API",
   "offlinePatchBuildLan": "LAN multiplayer · Steam API",
+  "offlinePatchBuildOnlineFix": "LAN multiplayer · OnlineFix compatible",
+  "offlinePatchBuildOnlineFixHelp": "Allows multiplayer patches to reach external sign-in services and enables GBE LAN networking and the overlay for friend invitations in games supporting Steam invitation APIs.",
   "offlinePatchBuildClient": "LAN multiplayer · SteamClient injection",
   "offlinePatchGameExecutable": "Game executable",
   "offlinePatchSteamSavePath": "Use Steam save location",
@@ -5034,7 +5051,9 @@
   "mpPickerMap": "Map to a different port",
   "mpPickerExposed": "Mapped port",
   "mpPickerConflict": "This protocol already uses that mapped port. Remove the conflicting entry or choose another port.",
-  "mpPickerLimit": "You can add up to 128 ports and track up to 32 applications.",
+  "mpPickerLimit": "You can track up to 32 applications.",
+  "mpPickerOnePort": "Only one port can be shared. Choosing a port or tracking an app replaces your current selection.",
+  "mpPickerUnsupported": "Open Selected and remove ports that use unsupported protocols.",
   "mpPickerInvalid": "The saved port settings are invalid. Choose ports again.",
   "mpPickerProcesses": "Local processes",
   "mpPickerSearch": "Search by process name or port",
@@ -5049,7 +5068,7 @@
   },
   "mpPickerAddAll": "Add all visible ports for this process",
   "mpPickerTrack": "Track",
-  "mpPickerTrackHelp": "Tracking uses the full executable path to share ports as they open and stop sharing them as they close. Filters only affect this list.",
+  "mpPickerTrackHelp": "Tracking uses the full executable path to find listening ports. Filters only affect this list.",
   "mpPickerExclude": "Exclude from tracking",
   "mpPickerExcludeInvalid": "Separate ports or ranges with commas, for example 80,443,9000-9010.",
   "mpPickerNoPorts": "No matching listening ports",
@@ -5080,7 +5099,30 @@
     }
   },
   "mpSettings": "Connection settings",
+  "mpPickPng": "Choose a PNG image",
+  "mpImagePathInvalid": "Choose a PNG image with a file path of at most 4,096 bytes.",
   "mpPorts": "Game ports",
+  "mpPortsRequired": "Choose at least one port to share.",
+  "mpPortsLimit": "This plugin can share up to {count, plural, =1{1 port} other{{count} ports}}. Choose ports manually or adjust tracking.",
+  "@mpPortsLimit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "mpPortsFixed": "Shared ports are locked when you create the room.",
+  "mpPrimaryConflict": "The primary port already uses this service or mapped port. Choose another port.",
+  "mpPrimaryFixed": "The primary port locks when you create the room. You can add extra ports from the lobby.",
+  "mpWaitingForPort": "Wait for the game to open a port or choose one manually.",
+  "mpResolvedPorts": "{count, plural, =1{1 matching port} other{{count} matching ports}}",
+  "@mpResolvedPorts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "mpPortCount": "{ports} manual ports, {apps} tracked apps",
   "@mpPortCount": {
     "placeholders": {
@@ -5093,6 +5135,7 @@
     }
   },
   "mpShared": "Shared ports",
+  "mpSharedFixed": "Locked shared ports",
   "mpWaiting": "Waiting for the game to open ports",
   "mpNoSharedPorts": "No ports shared yet",
   "mpWaitingForHost": "Waiting for the host to share ports",
@@ -5129,6 +5172,11 @@
   "mpSent": "Sent",
   "mpSendFailed": "Could not send the invitation. Try again.",
   "mpAccount": "Multiplayer account",
+  "mpPlayerProfile": "Player profile",
+  "mpSignedIn": "Signed in",
+  "mpCheckingAccount": "Checking sign-in status",
+  "mpAccountUnknown": "Sign-in status unknown",
+  "mpPlayerNameInvalid": "Enter a valid nickname of up to 256 bytes.",
   "mpCheck": "Check sign-in status",
   "mpSignedOut": "Signed out",
   "mpLoginWait": "Complete authorization in your browser",
@@ -5223,6 +5271,8 @@
   "mpMembers": "Members",
   "mpOwner": "Host",
   "mpMemberDetails": "Member details",
+  "mpMemberCanChat": "Supports room chat",
+  "mpMemberNoChat": "Room chat unavailable",
   "mpGuest": "Guest",
   "mpSelf": "You",
   "mpMemberGone": "This player has left the room.",
@@ -5252,7 +5302,33 @@
   },
   "mpKicked": "The host removed you from the room.",
   "mpBanned": "The host has banned you from this room.",
-  "mpLinkPing": "Round-trip latency",
+  "mpLinkRoute": "Connection type",
+  "mpLinkDirect": "Direct P2P",
+  "mpLinkRelay": "Relay",
+  "mpLinkViaHost": "Via host",
+  "mpLinkUnknown": "Unknown route",
+  "mpLinkPing": "Transport ping",
+  "mpEndToEnd": "End-to-end RTT",
+  "mpProbeAll": "Test latency to all members",
+  "mpProbe": "Test latency",
+  "mpProbing": "Testing…",
+  "mpProbeTimeout": "Test timed out",
+  "mpPingMs": "Ping {ms} ms",
+  "@mpPingMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
+  "mpProbeMs": "End-to-end {ms} ms",
+  "@mpProbeMs": {
+    "placeholders": {
+      "ms": {
+        "type": "int"
+      }
+    }
+  },
   "mpLinkLocal": "Incoming quality",
   "mpLinkRemote": "Outgoing quality",
   "mpLinkMs": "{ms} ms",
@@ -5287,6 +5363,8 @@
   "mpRoomUnavailable": "This plugin is disabled or missing.",
   "mpJoinHint": "Enter invite code",
   "mpEditPorts": "Configure ports",
+  "mpExtraPorts": "Extra ports",
+  "mpEditExtraPorts": "Configure extra ports",
   "mpHistoryDisabled": "History is off",
   "mpClearHistory": "Clear session history",
   "mpPreset": "Room presets",
@@ -5325,6 +5403,8 @@
   "mpCheckingPackage": "Checking the plugin package",
   "mpConfirmInstall": "Waiting for installation confirmation",
   "mpSessionEnded": "Session ended",
+  "mpEndBeforeMaintenance": "Leave the multiplayer room before continuing.",
+  "mpCopyInvite": "Copy invite code",
   "mpPortChanges": "Sharing {count} ports",
   "@mpPortChanges": {
     "placeholders": {

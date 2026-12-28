@@ -172,15 +172,21 @@ class _AppearanceSheetState extends State<_AppearanceSheet> {
         .where((m) => m['isSelf'] == true)
         .firstOrNull;
     final text = context.l10n;
-    final name =
-        member?['name'] as String? ??
-        (service.anonymous ? text.mpAnonymous : service.identity?.name) ??
-        text.mpSelf;
+    if (member == null && service.plugin?.account != null) {
+      final player = _PlayerDisplay(context, service, service.playerDraft);
+      return _MemberPlate(
+        name: player.name,
+        subtitle: player.status,
+        avatar: player.avatar(),
+        appearance: draft,
+      );
+    }
+    final name = member?['name'] as String? ?? text.mpSelf;
     return _MemberPlate(
       name: name,
       subtitle: member == null ? text.mpNameplate : _memberRole(text, member),
       avatar: member == null
-          ? _PlayerAvatar(name: name, rgba: null)
+          ? _PlayerAvatar(name: name)
           : _memberAvatar(service, member),
       appearance: draft,
     );

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
@@ -30,7 +31,10 @@ void main() {
     await file.writeAsString(text);
   }
 
-  Future<PatchInstallPlan> prepare(Map<String, String> contents) async {
+  Future<PatchInstallPlan> prepare(
+    Map<String, String> contents, {
+    String? archiveRoot,
+  }) async {
     final archive = Archive();
     for (final entry in contents.entries) {
       archive.addFile(ArchiveFile.string(entry.key, entry.value));
@@ -43,7 +47,7 @@ void main() {
       downloadId: 'online-fix',
       archiveSha256: (await sha256.bind(file.openRead()).first).toString(),
       kind: 'fix',
-      matchGameFiles: true,
+      archiveRoot: archiveRoot,
     );
   }
 
@@ -68,15 +72,13 @@ void main() {
       expect(plan.destinationRoot, p.join('Binaries', 'Win64'));
       final result = await patching.executeInstall(plan);
       expect(
-        await File(
-          p.join(game.path, 'Binaries', 'Win64', 'steam_api64.dll'),
-        ).readAsString(),
+        await File(p.join(game.path, 'Binaries', 'Win64', 'steam_api64.dll'))
+            .readAsString(),
         'patched',
       );
       expect(
-        await File(
-          p.join(game.path, 'Binaries', 'Win64', 'game.exe'),
-        ).readAsString(),
+        await File(p.join(game.path, 'Binaries', 'Win64', 'game.exe'))
+            .readAsString(),
         'game',
       );
       expect(await File(p.join(game.path, 'OnlineFix.ini')).exists(), isFalse);
@@ -85,15 +87,13 @@ void main() {
         await patching.prepareUninstall(target, result.installation.id),
       );
       expect(
-        await File(
-          p.join(game.path, 'Binaries', 'Win64', 'steam_api64.dll'),
-        ).readAsString(),
+        await File(p.join(game.path, 'Binaries', 'Win64', 'steam_api64.dll'))
+            .readAsString(),
         'original',
       );
       expect(
-        await File(
-          p.join(game.path, 'Binaries', 'Win64', 'OnlineFix.ini'),
-        ).exists(),
+        await File(p.join(game.path, 'Binaries', 'Win64', 'OnlineFix.ini'))
+            .exists(),
         isFalse,
       );
     },
@@ -134,22 +134,114 @@ void main() {
   );
 
   test(
-    'ambiguous and unmatched destinations do not write game files',
+    'archive aligns a wrapped game payload alongside root documentation',
+    () async {
+      final apiPath = p.join(
+        'Raft_Data',
+        'Plugins',
+        'x86_64',
+        'steam_api64.dll',
+      );
+      final executable = File(p.join(game.path, 'Raft.exe'));
+      final api = File(p.join(game.path, apiPath));
+      await existing('Raft.exe', 'original executable');
+      await existing(apiPath, 'original api');
+      const contents = {
+        'Raft局域网补丁/Raft.exe': 'patched executable',
+        'Raft局域网补丁/Raft_Data/Plugins/x86_64/steam_api64.dll': 'patched api',
+        'Raft局域网补丁/winmm.dll': 'loader',
+        '使用教程.txt': 'instructions',
+      };
+      final plan = await prepare(contents);
+      expect(
+        plan.preview.replacedFiles,
+        unorderedEquals(['Raft.exe', apiPath]),
+      );
+      expect(
+        plan.preview.addedFiles,
+        unorderedEquals(['winmm.dll', '使用教程.txt']),
+      );
+      expect(plan.archiveRoot, isNull);
+      final installed = await patching.executeInstall(plan);
+      expect(await executable.readAsString(), 'patched executable');
+      expect(await api.readAsString(), 'patched api');
+      expect(
+        await File(p.join(game.path, 'winmm.dll')).readAsString(),
+        'loader',
+      );
+      expect(await Directory(p.join(game.path, 'Raft局域网补丁')).exists(), isFalse);
+      final repeated = await prepare(
+        contents,
+        archiveRoot: installed.installation.archiveRoot,
+      );
+      expect(repeated.isNoOp, isTrue);
+      await patching.executeUninstall(
+        await patching.prepareUninstall(target, installed.installation.id),
+      );
+      expect(await executable.readAsString(), 'original executable');
+      expect(await api.readAsString(), 'original api');
+      expect(await File(p.join(game.path, 'winmm.dll')).exists(), isFalse);
+    },
+  );
+
+  test(
+    'archive realigns files previously added under a packaging wrapper',
+    () async {
+      await existing('api.dll', 'original');
+      const contents = {'Fix/api.dll': 'patch', 'Fix/helper.dll': 'helper'};
+      await patching.executeInstall(
+        await patching.prepareFiles(
+          target,
+          {
+            for (final entry in contents.entries)
+              entry.key: Uint8List.fromList(utf8.encode(entry.value)),
+          },
+          downloadId: 'online-fix',
+          kind: 'fix',
+        ),
+      );
+      final plan = await prepare(contents);
+      expect(plan.preview.replacedFiles, ['api.dll']);
+      expect(plan.preview.addedFiles, ['helper.dll']);
+      final installed = await patching.executeInstall(plan);
+      expect(await File(p.join(game.path, 'api.dll')).readAsString(), 'patch');
+      expect(await File(p.join(game.path, 'Fix', 'api.dll')).exists(), isFalse);
+      expect(
+        await File(p.join(game.path, 'helper.dll')).readAsString(),
+        'helper',
+      );
+      await patching.executeUninstall(
+        await patching.prepareUninstall(target, installed.installation.id),
+      );
+      expect(
+        await File(p.join(game.path, 'api.dll')).readAsString(),
+        'original',
+      );
+    },
+  );
+
+  test(
+    'ambiguous and unmatched destinations retain the package structure',
     () async {
       await existing('first/steam_api64.dll', 'first');
       await existing('second/steam_api64.dll', 'second');
-      await expectLater(
-        prepare({'steam_api64.dll': 'patched'}),
-        throwsA(isA<PatchPlacementException>()),
-      );
-      await expectLater(
-        prepare({'unrelated.dll': 'patched'}),
-        throwsA(isA<PatchPlacementException>()),
-      );
+      final ambiguous = await prepare({'steam_api64.dll': 'patched'});
+      expect(ambiguous.destinationRoot, isNull);
+      expect(ambiguous.preview.addedFiles, ['steam_api64.dll']);
+      final installed = await patching.executeInstall(ambiguous);
       expect(
-        await File(
-          p.join(game.path, 'first', 'steam_api64.dll'),
-        ).readAsString(),
+        await File(p.join(game.path, 'steam_api64.dll')).readAsString(),
+        'patched',
+      );
+      await patching.executeUninstall(
+        await patching.prepareUninstall(target, installed.installation.id),
+      );
+      final unmatched = await prepare({'unrelated.dll': 'patched'});
+      expect(unmatched.destinationRoot, isNull);
+      expect(unmatched.preview.addedFiles, ['unrelated.dll']);
+      expect(
+        await File(p.join(game.path, 'first', 'steam_api64.dll'))
+            .readAsString(),
         'first',
       );
       expect(
@@ -158,6 +250,50 @@ void main() {
       );
     },
   );
+
+  test(
+    'alignment preserves distinct files when mapped paths collide',
+    () async {
+      await existing('steam_api64.dll', 'original');
+      final plan = await prepare({
+        'Fix/steam_api64.dll': 'patched',
+        'Fix/settings.ini': 'inside',
+        'settings.ini': 'outside',
+      });
+      expect(plan.archiveRoot, isNull);
+      expect(plan.preview.replacedFiles, isEmpty);
+      final installed = await patching.executeInstall(plan);
+      expect(
+        await File(p.join(game.path, 'Fix', 'settings.ini')).readAsString(),
+        'inside',
+      );
+      expect(
+        await File(p.join(game.path, 'settings.ini')).readAsString(),
+        'outside',
+      );
+      await patching.executeUninstall(
+        await patching.prepareUninstall(target, installed.installation.id),
+      );
+      expect(
+        await File(p.join(game.path, 'steam_api64.dll')).readAsString(),
+        'original',
+      );
+    },
+  );
+
+  test('data patches align against existing nonbinary game files', () async {
+    await existing('Data/game.pak', 'original');
+    final plan = await prepare({
+      'Fix/Data/game.pak': 'patched',
+      'Fix/Data/new.pak': 'new',
+      'readme.txt': 'instructions',
+    });
+    expect(plan.preview.replacedFiles, [p.join('Data', 'game.pak')]);
+    expect(
+      plan.preview.addedFiles,
+      unorderedEquals([p.join('Data', 'new.pak'), 'readme.txt']),
+    );
+  });
 
   test(
     'external decoder rejects unsafe paths and duplicates before extraction',

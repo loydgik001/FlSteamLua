@@ -3,6 +3,60 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.47] - 2026-12-29
+
+### 中文
+
+#### 新增
+
+- 可将默认游戏启动方式设为 Steam 启动、Steam 就绪后启动程序或仅启动程序。
+- 游戏详情页和联机房间可在「其他启动方式」中选择适合当前游戏版本的启动项。
+- 可单次启用 Goldberg 局域网联机，游戏退出后自动还原临时补丁。
+- Goldberg 手动部署新增兼容 OnlineFix 的局域网联机预设。
+- 「玩家资料」可按联机插件管理账号、昵称和头像。
+- 房间成员列表显示直连、中继或经房主转发的连接方式。
+- 支持单独或批量测试房间成员的端到端延迟。
+- 可从标题栏的联机实况卡片复制邀请码。
+
+#### 改进
+
+- 使用 EasyTier 或 Tailscale 插件 0.2.0 时，可根据邀请码自动选择联机模式。
+- EasyTier 的 Scaffolding 兼容房间支持为语音模组等服务共享额外端口。
+- 创建和加入房间的任务在房间就绪时完成。
+- 游戏详情页优先显示本地安装信息和缓存图片，后台刷新应用资料。
+- 联机期间执行 Steam 净化前会提示先退出房间。
+
+#### 修复
+
+- 修复部分带外层目录的补丁包安装到错误位置的问题。
+- 修复滚动任务列表时卡片越过面板顶部的问题。
+
+### English
+
+#### Added
+
+- Set the default to launch through Steam, run the game once Steam is ready, or run the game directly.
+- Choose launch options for the installed game version from Other launch methods in game details or a multiplayer room.
+- Enable Goldberg LAN play for a single launch. The app restores the original files when the game exits.
+- Manual Goldberg deployment now offers an OnlineFix-compatible LAN preset.
+- Manage accounts, nicknames and avatars for each multiplayer plugin in Player profile.
+- The member list shows whether connections are direct, relayed or routed through the host.
+- Test end-to-end latency for one room member or everyone at once.
+- Copy the invite code from the multiplayer activity card in the title bar.
+
+#### Improved
+
+- With version 0.2.0 of the EasyTier or Tailscale plugin, invite codes automatically select the multiplayer mode.
+- EasyTier Scaffolding rooms support extra ports for services such as voice chat mods.
+- Tasks for creating or joining a room finish when the room is ready.
+- Game details show local installation data and cached artwork while app information refreshes in the background.
+- Purify Steam prompts you to leave the active multiplayer room first.
+
+#### Fixed
+
+- Fixed incorrect installation paths for some patches packaged inside an extra folder.
+- Fixed task cards scrolling past the top of the panel.
+
 ## [0.1.46] - 2026-12-27
 
 ### 中文

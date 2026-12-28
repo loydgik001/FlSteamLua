@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/icons/icons.dart' as ui;
@@ -114,11 +116,14 @@ class LibraryAppInfo extends StatelessWidget {
         spacing: 14,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (version.headerUrl.isNotEmpty)
+          if (version.headerFile != null || version.headerUrl.isNotEmpty)
             AspectRatio(
               aspectRatio: 460 / 215,
               child: flapp.AppImage(
                 url: version.headerUrl,
+                file: version.headerFile == null
+                    ? null
+                    : File(version.headerFile!),
                 borderRadius: ui.AppRadius.md,
                 previewable: true,
               ),

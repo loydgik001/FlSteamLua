@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/collection_groups.dart';
+import 'package:fl_steam_lua/core/game_launch_mode.dart';
 import 'package:fl_steam_lua/core/resource_coordinator.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,4 +135,12 @@ void main() {
       );
     },
   );
+
+  test('game launch mode defaults safely and follows stored values', () async {
+    expect(store.gameLaunchMode, GameLaunchMode.steamReadyExecutable);
+    await store.set('gameLaunchMode', 'executableOnly');
+    expect(store.gameLaunchMode, GameLaunchMode.executableOnly);
+    await store.set('gameLaunchMode', 'unknown');
+    expect(store.gameLaunchMode, GameLaunchMode.steamReadyExecutable);
+  });
 }

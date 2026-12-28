@@ -10,7 +10,7 @@ Inventory distinguishes catalogue, OnlineFix and local sources, with stable `res
 
 Downloads in an explicit game context can bind to that game; general browsing requires a target at installation. Targets include AppID, directory and installed Build; an article title is not an AppID. OnlineFix search can resolve SteamCMD names without replacing manual queries.
 
-Preparation lists complete package paths and can use an explicit `archiveRoot`. OnlineFix resolves packaging wrappers against existing DLL/EXE paths; ambiguous or unmatched packages remain downloads. Confirmation shows the target, mapping, executable choices and known compatibility. Execution reuses that plan and rechecks game Build, installation records, archive and affected file digests.
+Preparation aligns patches from every source against existing game files, removing matched packaging wrappers while preserving actual game subdirectories and documentation at the package root. If no unique mapping can be established, installation uses the original archive structure. An explicit `archiveRoot` can select the extraction starting point. Confirmation shows the target, aligned file mapping, executable choices and known compatibility. Execution reuses that plan and rechecks game Build, installation records, archive and affected file digests.
 
 Direct installation supports ZIP (including passwords), TAR, TAR.GZ/TGZ, RAR and 7z. RAR/7z use the bundled independent 7-Zip tool. Multi-volume packages and EXE installers can still be downloaded, imported and opened in their folder, but are not deployed directly.
 
@@ -30,11 +30,21 @@ Packages containing `OnlineFix.ini`, including local imports, expose configurati
 
 ## Goldberg deployment and drafts
 
-Goldberg and Steamless install independently from their release histories and are not bundled. Replacing a tool version changes only its directory. The deployment form accepts game directory, AppID, account, language and save path, with `regular`, `experimental` or `steamClient` layouts.
+### Temporary LAN play
 
-The service checks PE architecture, installs matching Steam API DLLs or loader, reads original interface versions and records actual `steam_settings` locations and digests. `regular` and `experimental` deploy settings beside each actual Steam API DLL; `steamClient` uses the configuration for the root loader. `regular` is FlSteamLua's single-player preset, restricting LAN/overlay categories; this does not imply every upstream regular binary lacks LAN support.
+Download Goldberg from **Patch tools → Offline patch → Goldberg versions**. On the game details page or in a ready room, open **Other launch methods** and choose **Goldberg LAN play** for this session. This mode requires a game that uses the Steam API and supports the relevant multiplayer interfaces.
 
-All three GBE layouts read the `REG_BINARY` value `ETicket` from `HKCU\Software\Valve\Steam\Apps\<AppID>` for the game's AppID during each deployment. The service Base64-encodes the complete bytes and writes `ticket` under `[user::general]` in every actual `steam_settings/configs.user.ini`. Deployments with a missing or empty registry value use the existing `ticket`. The SteamID uses the value selected in the deployment form.
+FlSteamLua uses the OnlineFix compatibility preset, matches each Steam API DLL’s architecture and starts the game executable directly. If deployment is cancelled, startup fails or all processes in the game directory exit, it restores the DLLs, AppID files and settings changed for this launch. Existing patches and saves remain available. If FlSteamLua exits first, the next library scan checks for pending restoration and waits for the game to exit.
+
+If another program edits a temporary file, FlSteamLua skips that file and displays a library warning. The original file digests and relative paths are in `backups/goldberg-lan/<AppID>/launch.json` under the data directory. Move the conflicting file to a separate location and launch the game again to retry restoration.
+
+### Manual deployment
+
+Goldberg and Steamless install independently from their release histories and are not bundled. Replacing a tool version changes only its directory. The deployment form accepts game directory, AppID, account, language and save path, with `regular`, `experimental`, `onlineFix` or `steamClient` layouts.
+
+The service checks PE architecture, installs matching Steam API DLLs or loader, reads original interface versions and records actual `steam_settings` locations and digests. `regular` and `experimental` deploy settings beside each actual Steam API DLL; `steamClient` uses the configuration for the root loader. `regular` is FlSteamLua's single-player preset, restricting LAN/overlay categories; this does not imply every upstream regular binary lacks LAN support. `onlineFix` uses the `experimental` binaries with `disable_lan_only=1`, `disable_networking=0` and `offline=0` preset. It enables the GBE experimental overlay by default for LAN friend invitations in games supporting Steam invitation APIs, while allowing multiplayer patches to access external sign-in services. `experimental` and `steamClient` explicitly write `disable_lan_only=0`.
+
+All four GBE deployment modes read the `REG_BINARY` value `ETicket` from `HKCU\Software\Valve\Steam\Apps\<AppID>` for the game's AppID during each deployment. The service Base64-encodes the complete bytes and writes `ticket` under `[user::general]` in every actual `steam_settings/configs.user.ini`. Deployments with a missing or empty registry value use the existing `ticket`. The SteamID uses the value selected in the deployment form.
 
 The get icon on the editor's encrypted app ticket row opens a side sheet for dropping or selecting a TXT/CW authorization file, or finding a registry ticket for the current game's AppID. Filling updates the draft at the selected configuration location, and Save writes it with the currently edited account value.
 

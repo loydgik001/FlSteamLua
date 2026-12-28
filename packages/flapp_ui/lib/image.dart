@@ -13,7 +13,7 @@ import 'side_sheet.dart';
 
 const _defaultHeaders = <String, String>{};
 
-/// Shared network image surface with one placeholder, cache identity and
+/// Shared image surface with one placeholder, cache identity and
 /// optional full-size preview.
 class AppImage extends StatelessWidget {
   const AppImage({
@@ -69,6 +69,8 @@ class AppImage extends StatelessWidget {
   final int previewIndex;
   final VoidCallback? onTap;
 
+  bool get _hasImage => url.isNotEmpty || file != null || provider != null;
+
   Widget _placeholder(BuildContext context, {bool error = false}) =>
       placeholder ??
       AppImagePlaceholder(
@@ -116,7 +118,7 @@ class AppImage extends StatelessWidget {
   }
 
   Widget _buildImage(BuildContext context, BoxConstraints constraints) {
-    if (url.isEmpty) return _placeholder(context);
+    if (!_hasImage) return _placeholder(context);
     return Image(
       image: _provider(context, constraints),
       width: width,
@@ -151,7 +153,7 @@ class AppImage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = url.isEmpty
+    final content = !_hasImage
         ? _placeholder(context)
         : SizedBox(
             width: width,
@@ -171,7 +173,7 @@ class AppImage extends StatelessWidget {
         : ClipRRect(borderRadius: borderRadius!, child: content);
     final preview =
         onTap ??
-        (previewable && url.isNotEmpty
+        (previewable && _hasImage
             ? () => showImagePreview(
                 context,
                 urls: previewUrls ?? [url],
@@ -295,14 +297,16 @@ class AppImagePreview extends StatefulWidget {
     required this.urls,
     this.initialIndex = 0,
     this.headers,
+    this.providers,
     this.initialFile,
     this.initialProvider,
     this.sheetKey,
-  });
+  }) : assert(providers == null || providers.length == urls.length);
 
   final List<String> urls;
   final int initialIndex;
   final Map<String, String>? headers;
+  final List<ImageProvider<Object>>? providers;
   final File? initialFile;
   final ImageProvider<Object>? initialProvider;
   final Key? sheetKey;
@@ -360,9 +364,11 @@ class _AppImagePreviewState extends State<AppImagePreview> {
                       height: constraints.maxHeight,
                       child: AppImage(
                         url: urls[_index],
-                        provider: _index == widget.initialIndex
-                            ? widget.initialProvider
-                            : null,
+                        provider:
+                            widget.providers?[_index] ??
+                            (_index == widget.initialIndex
+                                ? widget.initialProvider
+                                : null),
                         file: _index == widget.initialIndex
                             ? widget.initialFile
                             : null,
@@ -388,9 +394,11 @@ class _AppImagePreviewState extends State<AppImagePreview> {
                     height: 72,
                     child: AppImage(
                       url: urls[index],
-                      provider: index == widget.initialIndex
-                          ? widget.initialProvider
-                          : null,
+                      provider:
+                          widget.providers?[index] ??
+                          (index == widget.initialIndex
+                              ? widget.initialProvider
+                              : null),
                       file: index == widget.initialIndex
                           ? widget.initialFile
                           : null,
@@ -414,9 +422,13 @@ Future<void> showImagePreview(
   required List<String> urls,
   int initialIndex = 0,
   Map<String, String>? headers,
+  List<ImageProvider<Object>>? providers,
   File? initialFile,
   ImageProvider<Object>? initialProvider,
 }) {
+  if (providers != null && providers.length != urls.length) {
+    throw ArgumentError.value(providers, 'providers', 'Must match URLs length');
+  }
   if (urls.isEmpty) return Future.value();
   return showModalSideSheet<void>(
     context: context,
@@ -424,6 +436,7 @@ Future<void> showImagePreview(
       urls: urls,
       initialIndex: initialIndex,
       headers: headers,
+      providers: providers,
       initialFile: initialFile,
       initialProvider: initialProvider,
     ),

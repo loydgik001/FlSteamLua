@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
@@ -164,6 +165,7 @@ class _Background extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final banner = version?.heroUrl ?? '';
+    final hasBanner = version?.heroFile != null || banner.isNotEmpty;
     final cover = game.coverUrl ?? '';
     return Stack(
       fit: StackFit.expand,
@@ -177,14 +179,15 @@ class _Background extends StatelessWidget {
             ),
           ),
         ),
-        if (banner.isNotEmpty || cover.isNotEmpty)
+        if (hasBanner || cover.isNotEmpty)
           flapp.AppImage(
             key: const ValueKey('library-game-background'),
-            url: banner.isNotEmpty ? banner : cover,
+            url: hasBanner ? banner : cover,
+            file: version?.heroFile == null ? null : File(version!.heroFile!),
             fit: BoxFit.cover,
             placeholder: const SizedBox.shrink(),
           ),
-        if (banner.isEmpty) const ColoredBox(color: Color(0x77000000)),
+        if (!hasBanner) const ColoredBox(color: Color(0x77000000)),
         const DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -219,7 +222,7 @@ class _Wordmark extends StatelessWidget {
             shadows: const [Shadow(blurRadius: 12, color: ui.Colors.black54)],
           ),
     );
-    if (art == null || art.logoUrl.isEmpty) {
+    if (art == null || (art.logoFile == null && art.logoUrl.isEmpty)) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(32, 72, 32, 30),
         child: Align(alignment: Alignment.bottomLeft, child: name),
@@ -253,6 +256,7 @@ class _Wordmark extends StatelessWidget {
           child: flapp.AppImage(
             key: const ValueKey('library-game-logo'),
             url: art.logoUrl,
+            file: art.logoFile == null ? null : File(art.logoFile!),
             fit: BoxFit.contain,
             alignment: alignment,
             placeholder: const SizedBox.shrink(),

@@ -28,6 +28,7 @@ import '../features/logs/app_log_service.dart';
 import '../features/logs/log_entry.dart';
 import '../features/logs/log_service.dart';
 import '../features/manifests/manifest_source_service.dart';
+import '../features/multiplayer/multiplayer_service.dart';
 import '../features/network/network_preferences.dart';
 import '../features/network/network_proxy.dart';
 import '../features/patching/offline_patch_service.dart';
@@ -76,9 +77,11 @@ class AppServices extends ChangeNotifier {
     dedicatedSteamShortcut = dedicatedShortcut ?? DedicatedSteamShortcut();
     this.storeExtensions =
         storeExtensions ?? StoreExtensionInstaller(paths: paths);
+    offlinePatch = OfflinePatchService(paths: paths, settings: settings);
     library = LibraryService(
       paths: paths,
       settings: settings,
+      offlinePatch: offlinePatch,
       dedicatedLauncher: dedicatedSteamLauncher,
       processRunner: libraryProcessRunner,
       processSnapshotReader: libraryProcessSnapshotReader,
@@ -100,7 +103,13 @@ class AppServices extends ChangeNotifier {
       extractTickets: achievements.extractTickets,
     );
     manifests = ManifestSourceService(paths: paths, settings: settings);
-    keyCache = KeyCacheService(paths: paths, settings: settings);
+    steam = SteamProtocolService(paths: paths, settings: settings);
+    keyCache = KeyCacheService(
+      paths: paths,
+      settings: settings,
+      picsLoader: (appId, accessToken, task) =>
+          steam.getAppInfo(appId, accessToken: accessToken),
+    );
     contentSources = ContentSourceRegistry(
       manifests: manifests,
       keyCache: keyCache,
@@ -171,7 +180,6 @@ class AppServices extends ChangeNotifier {
           ? p.join(Platform.environment['APPDATA']!, 'Stool')
           : null,
     );
-    steam = SteamProtocolService(paths: paths, settings: settings);
     lanTransfer = LanTransferService(
       paths: paths,
       settings: settings,
@@ -179,7 +187,9 @@ class AppServices extends ChangeNotifier {
       tasks: tasks,
       engineFactory: lanEngineFactory,
     );
+    applicationLog = AppLogService(paths: paths)..attachTasks(tasks);
     tools = ToolsController(
+      applicationLog: applicationLog,
       library: library,
       contentSources: contentSources,
       steam: steam,
@@ -190,7 +200,6 @@ class AppServices extends ChangeNotifier {
     );
     patching = PatchingService(paths: paths, settings: settings);
     patches = PatchLibrary(paths: paths, onlineFix: tools.onlineFix);
-    offlinePatch = OfflinePatchService(paths: paths, settings: settings);
     goldbergGameInfo = GoldbergGameInfoService(
       settings: settings,
       steam: steam,
@@ -230,7 +239,6 @@ class AppServices extends ChangeNotifier {
       },
     );
     settings.addListener(_settingsChanged);
-    applicationLog = AppLogService(paths: paths)..attachTasks(tasks);
     logs = LogService(
       application: applicationLog,
       kernelRoot: () => kernel.installRoot,
@@ -524,6 +532,11 @@ class AppServices extends ChangeNotifier {
   }
 
   Future<void> _pauseStorage() async {
+    if (tools.multiplayer.phase != RoomPhase.idle) {
+      throw StateError(
+        localizationsFor(settings.language).mpEndBeforeMaintenance,
+      );
+    }
     if (lanTransfer.activeSessions.isNotEmpty) {
       throw StateError(
         localizationsFor(settings.language).storageChangeBlockedByTasks,

@@ -77,7 +77,12 @@ class SteamPurificationFiles {
     ['config', 'autoexec.lua'],
     ['package', 'beta'],
   ];
-  static const _appCacheTargets = {'httpcache', 'appinfo', 'appinfo.vdf'};
+  static const _appCacheTargets = {
+    'httpcache',
+    'appinfo',
+    'appinfo.vdf',
+    'librarycache',
+  };
 
   Future<SteamPurificationPlan> prepare({
     required String steamPath,

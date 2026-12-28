@@ -811,10 +811,17 @@ class _OfflinePatchPageState extends State<OfflinePatchPage> {
                           texts.offlinePatchBuildLan,
                         ),
                         (
+                          OfflinePatchBuild.onlineFix,
+                          texts.offlinePatchBuildOnlineFix,
+                        ),
+                        (
                           OfflinePatchBuild.steamClient,
                           texts.offlinePatchBuildClient,
                         ),
                       ],
+                      help: _config.build == OfflinePatchBuild.onlineFix
+                          ? texts.offlinePatchBuildOnlineFixHelp
+                          : null,
                       onChanged: (build) =>
                           setState(() => _config.build = build!),
                     ),
