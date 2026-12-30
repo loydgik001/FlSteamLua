@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_steam_lua/core/app_paths.dart';
@@ -9,6 +10,8 @@ import 'package:fl_steam_lua/features/manifests/manifest_script_parser.dart';
 import 'package:fl_steam_lua/features/manifests/manifest_script_runner.dart';
 import 'package:fl_steam_lua/features/manifests/manifest_source_service.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 class _Secrets implements SecretValueStore {
   final values = <String, String>{};
@@ -32,6 +35,8 @@ class _Runner implements ManifestScriptRunner {
     required void Function(String) log,
     Map<String, Object?> environment = const {},
     TaskContext? task,
+    ManifestHostHandler? host,
+    ScriptDatabaseContext? database,
   }) async {
     if (function == 'authorization') return {'authorized': false};
     this.params = params;
@@ -39,13 +44,32 @@ class _Runner implements ManifestScriptRunner {
   }
 }
 
+const _databaseScript = '''
+// @id imported
+// @type database
+// @name Imported database
+// @provides lua
+// @param endpoint type=text default="https://fixtures.invalid/data"
+async function update(ctx) { return {}; }
+async function query(ctx) { return {}; }
+async function download(ctx) { return {}; }
+''';
+
+const _queryScript = '''
+// @id imported
+// @type query
+// @name Imported query
+// @provides lua
+async function download(ctx) { return {}; }
+''';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
     'capability declarations distinguish Lua, IDs, files, codes and defaults',
     () {
-      const prefix = '// @id fixture\n';
+      const prefix = '// @id fixture\n// @type query\n';
       expect(ManifestScriptParser.parse(prefix).capabilities, {
         ContentCapability.manifestFiles,
       });
@@ -82,6 +106,8 @@ void main() {
   late ManifestSourceService scripts;
   late ContentSourceRegistry registry;
   late _Runner runner;
+  late MockClient client;
+  var downloadedScript = '';
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('fl-content-registry-');
     final paths = AppPaths(directory.path);
@@ -89,27 +115,36 @@ void main() {
     subscriptions = KeyCacheService(
       paths: paths,
       settings: settings,
+      assetLoader: (path) => File(path).readAsString(encoding: utf8),
       protect: (text) => text,
       unprotect: (text) => text,
     );
     runner = _Runner();
+    downloadedScript = '';
+    client = MockClient(
+      (request) async => http.Response(downloadedScript, 200),
+    );
     scripts = ManifestSourceService(
       paths: paths,
       settings: settings,
       runner: runner,
       secrets: _Secrets(),
-      assetLoader: (path) => File(path).readAsString(),
+      client: client,
+      assetLoader: (path) => File(path).readAsString(encoding: utf8),
     );
     registry = ContentSourceRegistry(
       manifests: scripts,
       keyCache: subscriptions,
       settings: settings,
+      assetLoader: (path) => File(path).readAsString(encoding: utf8),
     );
     await registry.initialize();
   });
   tearDown(() async {
     registry.dispose();
     scripts.dispose();
+    client.close();
+    await subscriptions.shutdown();
     subscriptions.dispose();
     settings.dispose();
     await directory.delete(recursive: true);
@@ -118,7 +153,7 @@ void main() {
   test('Liushuile is a built-in Lua source awaiting browser authorization', () {
     final source = registry.source('script:liushuile');
     expect(source.name, '听雨的蛙云清单');
-    expect(source.kind, ContentSourceKind.script);
+    expect(source.kind, ContentSourceKind.query);
     expect(source.builtIn, isTrue);
     expect(source.capabilities, {ContentCapability.lua});
     expect(source.configurationComplete, isFalse);
@@ -138,7 +173,7 @@ void main() {
     };
     for (final entry in capabilities.entries) {
       final source = registry.source('script:${entry.key}');
-      expect(source.kind, ContentSourceKind.script);
+      expect(source.kind, ContentSourceKind.query);
       expect(source.builtIn, isTrue);
       expect(source.name, isNotEmpty);
       expect(source.capabilities, entry.value);
@@ -157,17 +192,131 @@ void main() {
     });
   });
 
+  test('file and URL imports route both explicit source types', () async {
+    for (final entry in {
+      ContentSourceKind.database: _databaseScript,
+      ContentSourceKind.query: _queryScript,
+    }.entries) {
+      final fixture = File('${directory.path}/${entry.key.name}.js');
+      await fixture.writeAsString(entry.value, encoding: utf8);
+      final imported = await registry.importScriptFile(fixture);
+      final namespace = entry.key == ContentSourceKind.database
+          ? 'subscription'
+          : 'script';
+      expect(imported.id, '$namespace:imported');
+      expect(imported.kind, entry.key);
+      expect(imported.capabilities, {ContentCapability.lua});
+
+      downloadedScript = entry.value.replaceFirst('@id imported', '@id remote');
+      final remote = await registry.importScriptUrl(
+        'https://fixtures.invalid/${entry.key.name}.js',
+      );
+      expect(remote.id, '$namespace:remote');
+      expect(remote.kind, entry.key);
+    }
+    final database = subscriptions.subscriptions.singleWhere(
+      (source) => source.id == 'imported',
+    );
+    expect(database.script, _databaseScript);
+    expect(database.values, isEmpty);
+    expect(subscriptions.parametersFor(database), {
+      'endpoint': 'https://fixtures.invalid/data',
+    });
+    expect(scripts.scriptFor('imported'), _queryScript);
+    expect(await scripts.scriptFileFor('remote').exists(), isTrue);
+  });
+
+  test(
+    'concurrent duplicate imports reject without overwriting either type',
+    () async {
+      final fixture = File('${directory.path}/duplicate.js');
+      for (final script in [_databaseScript, _queryScript]) {
+        await fixture.writeAsString(script, encoding: utf8);
+        final first = registry.importScriptFile(fixture);
+        final duplicate = expectLater(
+          registry.importScriptFile(fixture),
+          throwsFormatException,
+        );
+        await first;
+        await duplicate;
+      }
+      expect(
+        registry.sources.where((source) => source.id.endsWith(':imported')),
+        hasLength(2),
+      );
+      expect(
+        subscriptions.subscriptions
+            .singleWhere((source) => source.id == 'imported')
+            .script,
+        _databaseScript,
+      );
+      expect(scripts.scriptFor('imported'), _queryScript);
+    },
+  );
+
+  test(
+    'blank and configured templates create independent ordinary sources',
+    () async {
+      for (final entry in {
+        'database': ContentSourceKind.database,
+        'query': ContentSourceKind.query,
+        'key_subscription': ContentSourceKind.database,
+        'repository': ContentSourceKind.query,
+      }.entries) {
+        final asset = 'assets/content_source_templates/${entry.key}.js';
+        final first = await registry.createFromTemplate(
+          asset,
+          name: 'Custom ${entry.key}',
+        );
+        final second = await registry.createFromTemplate(asset);
+        expect(first.kind, entry.value);
+        expect(second.kind, entry.value);
+        expect(first.id, isNot(second.id));
+        expect(first.name, 'Custom ${entry.key}');
+        expect(first.builtIn, isFalse);
+        expect(second.builtIn, isFalse);
+        expect(registry.source(first.id).name, first.name);
+        await registry.remove(first.id);
+        expect(
+          registry.sources.any((source) => source.id == first.id),
+          isFalse,
+        );
+        expect(registry.source(second.id).id, second.id);
+      }
+    },
+  );
+
+  test(
+    'template names reject metadata injection without adding a source',
+    () async {
+      final count = registry.sources.length;
+      for (final asset in ['database', 'query']) {
+        await expectLater(
+          registry.createFromTemplate(
+            'assets/content_source_templates/$asset.js',
+            name: 'Injected\n// @type query',
+          ),
+          throwsFormatException,
+        );
+      }
+      expect(registry.sources, hasLength(count));
+    },
+  );
+
   test(
     'source identity is namespaced and script enabled state persists',
     () async {
       final fixture = File('${directory.path}/fixture.js');
-      await fixture.writeAsString('// @id default\n// @provides lua');
+      await fixture.writeAsString(
+        '// @id default\n// @type query\n// @provides lua',
+        encoding: utf8,
+      );
       await scripts.importScript(fixture);
       expect(
         registry.source('subscription:default').kind,
-        ContentSourceKind.subscription,
+        ContentSourceKind.database,
       );
-      expect(registry.source('script:default').kind, ContentSourceKind.script);
+      expect(registry.source('script:default').kind, ContentSourceKind.query);
       await registry.setEnabled('script:default', false);
       expect(registry.source('script:default').enabled, isFalse);
       await settings.load();
@@ -200,62 +349,106 @@ void main() {
     );
     final cache = await registry.readKeyCache('subscription:default');
     expect(cache.depotKeys, isEmpty);
+    expect(await registry.hasKeyCache('subscription:default'), isFalse);
+    final key = List.filled(64, 'a').join();
+    final keyFile = File('${directory.path}/data/key-cache-db-key.dpapi');
+    final keyHex =
+        (jsonDecode(await keyFile.readAsString(encoding: utf8)) as Map)['key']
+            as String;
+    final session = ScriptDatabaseContext(
+      path: '${directory.path}/cache/key-subscriptions/content.sqlite',
+      keyHex: keyHex,
+      sourceId: 'default',
+      updatedAt: DateTime.utc(2026, 12, 1),
+    ).open();
+    const changes = {
+      'total': 2,
+      'added': 0,
+      'removed': 0,
+      'changed': 0,
+      'skipped': 0,
+    };
+    try {
+      session.finish({
+        'data': {
+          'depotKeys': {'101': key, '102': key},
+          'appTokens': {'100': '123', '200': '456'},
+        },
+        'statistics': {'depotKeys': changes, 'appTokens': changes},
+      });
+    } finally {
+      session.close();
+    }
+    expect(await registry.hasKeyCache('subscription:default'), isTrue);
+    final depots = await registry.readKeyCache(
+      'subscription:default',
+      depotIds: [101],
+    );
+    expect(depots.depotKeys, {101: key});
+    expect(depots.appTokens, isEmpty);
+    final tokens = await registry.readKeyCache(
+      'subscription:default',
+      appIds: [200],
+    );
+    expect(tokens.depotKeys, isEmpty);
+    expect(tokens.appTokens, {200: '456'});
+    final full = await registry.readKeyCache('subscription:default');
+    expect(full.depotKeys, {101: key, 102: key});
+    expect(full.appTokens, {100: '123', 200: '456'});
     expect(() => registry.readKeyCache('script:luatools'), throwsArgumentError);
+    expect(() => registry.hasKeyCache('script:luatools'), throwsArgumentError);
   });
 
-  test(
-    'structured pins retain exact 64-bit IDs and requested capabilities reach scripts',
-    () async {
-      final fixture = File('${directory.path}/fixture.js');
-      await fixture.writeAsString(
-        '// @id ids\n// @provides manifest\n// @manifest-types ids',
-      );
-      await scripts.importScript(fixture);
-      runner.output = {
-        'manifestPins': [
-          {'depotId': 441, 'manifestId': '18446744073709551615'},
-        ],
-      };
-      final payload = await registry.fetch(
+  test('structured pins retain exact 64-bit IDs and requested capabilities reach scripts', () async {
+    final fixture = File('${directory.path}/fixture.js');
+    await fixture.writeAsString(
+      '// @id ids\n// @type query\n// @provides manifest\n// @manifest-types ids',
+    );
+    await scripts.importScript(fixture);
+    runner.output = {
+      'manifestPins': [
+        {'depotId': 441, 'manifestId': '18446744073709551615'},
+      ],
+    };
+    final payload = await registry.fetch(
+      'script:ids',
+      440,
+      requestedCapabilities: {ContentCapability.manifestIds},
+    );
+    expect(payload.pins.single.manifestId, '18446744073709551615');
+    expect(payload.pins.single.sourceId, 'script:ids');
+    expect(runner.params!['requestedCapabilities'], ['manifestIds']);
+    await expectLater(
+      registry.fetch(
         'script:ids',
         440,
-        requestedCapabilities: {ContentCapability.manifestIds},
-      );
-      expect(payload.pins.single.manifestId, '18446744073709551615');
-      expect(payload.pins.single.sourceId, 'script:ids');
-      expect(runner.params!['requestedCapabilities'], ['manifestIds']);
+        requestedCapabilities: {ContentCapability.lua},
+      ),
+      throwsStateError,
+    );
+    for (final invalid in [42, '18446744073709551616', '-1', '0']) {
+      runner.output = {
+        'manifestPins': [
+          {'depotId': 441, 'manifestId': invalid},
+        ],
+      };
       await expectLater(
         registry.fetch(
           'script:ids',
           440,
-          requestedCapabilities: {ContentCapability.lua},
+          requestedCapabilities: {ContentCapability.manifestIds},
         ),
-        throwsStateError,
+        throwsA(isA<ManifestSourceException>()),
       );
-      for (final invalid in [42, '18446744073709551616', '-1', '0']) {
-        runner.output = {
-          'manifestPins': [
-            {'depotId': 441, 'manifestId': invalid},
-          ],
-        };
-        await expectLater(
-          registry.fetch(
-            'script:ids',
-            440,
-            requestedCapabilities: {ContentCapability.manifestIds},
-          ),
-          throwsA(isA<ManifestSourceException>()),
-        );
-      }
-    },
-  );
+    }
+  });
 
   test(
     'manifest files receive exact target IDs in the script context',
     () async {
       final fixture = File('${directory.path}/files.js');
       await fixture.writeAsString(
-        '// @id files\n// @provides manifest\n// @manifest-types files',
+        '// @id files\n// @type query\n// @provides manifest\n// @manifest-types files',
       );
       await scripts.importScript(fixture);
       runner.output = {
@@ -296,6 +489,7 @@ void main() {
     final fixture = File('${directory.path}/request-codes.js');
     await fixture.writeAsString(
       '// @id request-codes\n'
+      '// @type query\n'
       '// @provides manifest\n'
       '// @manifest-types codes',
     );
@@ -325,7 +519,7 @@ void main() {
     () async {
       final fixture = File('${directory.path}/fixture.js');
       await fixture.writeAsString(
-        '// @id combined\n// @provides lua,manifest\n// @manifest-types files',
+        '// @id combined\n// @type query\n// @provides lua,manifest\n// @manifest-types files',
       );
       await scripts.importScript(fixture);
       runner.output = {

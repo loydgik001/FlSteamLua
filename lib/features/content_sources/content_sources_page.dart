@@ -5,6 +5,7 @@ import 'package:fl_steam_lua/app/feedback.dart' as appui;
 import 'package:fl_steam_lua/app/presentation/routes.dart' as appui;
 
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/widgets.dart';
@@ -26,33 +27,18 @@ import '../manifests/manifest_script_parser.dart';
 import 'content_source_registry.dart';
 import 'content_source_authorization.dart';
 import 'content_source_authorization_form.dart';
+import 'database_source_details_sheet.dart';
 import 'script_source_editor_page.dart';
-
-const _dynamicSubscriptionScriptExample = r'''async function download(ctx) {
-  const response = await ctx.http.get("https://example.com/addresses.txt", {
-    responseType: "text",
-    timeout: 30,
-    allowNonSuccess: true
-  });
-  if (!response.ok) throw new Error("HTTP " + response.status);
-  return {
-    depotKeysUrl: "https://example.com/depotkeys.json",
-    tokenKeysUrl: "https://example.com/appaccesstokens.json"
-  };
-}
-''';
 
 class ContentSourcesPage extends StatefulWidget {
   const ContentSourcesPage({
     super.key,
     required this.registry,
     required this.tasks,
-    this.onImportLocal,
     this.initialSourceId,
   });
   final ContentSourceRegistry registry;
   final TaskCenter tasks;
-  final VoidCallback? onImportLocal;
   final String? initialSourceId;
 
   @override
@@ -86,56 +72,54 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
     });
   }
 
-  Future<void> _run(Future<void> Function() action) async {
-    setState(() {
-      _busy = true;
-    });
+  Future<bool> _run(Future<void> Function() action) async {
+    if (mounted) setState(() => _busy = true);
     try {
       await action();
+      return true;
     } catch (error) {
       if (mounted) {
         appui.showAppError(context, error);
       }
+      return false;
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _edit([ContentSourceDefinition? source]) async {
-    final authorization = source == null
-        ? null
-        : widget.registry.authorizationFor(source.id);
-    final script = source != null && source.kind == ContentSourceKind.script
+  Future<bool> _edit(ContentSourceDefinition source) async {
+    final authorization = widget.registry.authorizationFor(source.id);
+    final script = source.kind == ContentSourceKind.query
         ? widget.registry.manifests.sources
-              .where((definition) => definition.id == _scriptId(source))
+              .where((definition) => definition.id == _nativeId(source))
               .firstOrNull
         : null;
     if (authorization != null &&
+        source.builtIn &&
         (script == null ||
             script.parameters.every((parameter) => parameter.isAppId))) {
       await ui.showFormSheet<void>(
         context: context,
         builder: (_) => ContentSourceAuthorizationForm(
-          name: source!.name,
+          name: source.name,
           authorization: authorization,
         ),
       );
-    } else if (source == null ||
-        source.kind == ContentSourceKind.subscription) {
-      final id = source?.id.substring('subscription:'.length);
-      final existing = id == null
-          ? null
-          : widget.registry.keyCache.subscriptions
-                .where((subscription) => subscription.id == id)
-                .firstOrNull;
-      if (id != null && existing == null) {
+      return authorization.authorized;
+    }
+    final id = _nativeId(source);
+    if (source.kind == ContentSourceKind.database) {
+      final existing = widget.registry.keyCache.subscriptions
+          .where((subscription) => subscription.id == id)
+          .firstOrNull;
+      if (existing == null) {
         if (mounted) {
           appui.showAppError(
             context,
             StateError(context.l10n.sourceDefinitionNotFound(id)),
           );
         }
-        return;
+        return false;
       }
       final result = await ui.showFormSheet<KeyCacheSubscription>(
         context: context,
@@ -144,46 +128,62 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
           settings: widget.registry.settings,
         ),
       );
-      if (result != null) {
-        await _run(() async {
-          await widget.registry.keyCache.upsert(result);
-          await widget.registry.initialize();
-        });
-      }
-    } else if (source.kind == ContentSourceKind.script) {
-      final id = source.id.substring('script:'.length);
-      final definition = script;
-      if (definition == null) {
-        if (mounted) {
-          appui.showAppError(
-            context,
-            StateError(context.l10n.sourceDefinitionNotFound(id)),
-          );
-        }
-        return;
-      }
-      await ui.showFormSheet<void>(
-        context: context,
-        builder: (_) => ScriptSourceEditor(
-          service: widget.registry.manifests,
-          source: definition,
-          authorization: authorization,
-        ),
-      );
-      await _run(() => widget.registry.initialize());
+      if (result == null) return false;
+      final saved = await _run(() => widget.registry.keyCache.upsert(result));
+      if (saved) await _run(() => widget.registry.initialize());
+      return saved;
     }
+    if (script == null) {
+      if (mounted) {
+        appui.showAppError(
+          context,
+          StateError(context.l10n.sourceDefinitionNotFound(id)),
+        );
+      }
+      return false;
+    }
+    final saved = await ui.showFormSheet<bool>(
+      context: context,
+      builder: (_) => ScriptSourceEditor(
+        service: widget.registry.manifests,
+        source: script,
+        authorization: authorization,
+      ),
+    );
+    await _run(() => widget.registry.initialize());
+    return saved == true;
   }
 
-  String _scriptId(ContentSourceDefinition source) =>
-      source.id.substring('script:'.length);
+  String _nativeId(ContentSourceDefinition source) =>
+      source.id.substring(source.id.indexOf(':') + 1);
 
   Future<void> _editScript(ContentSourceDefinition source) async {
+    if (source.kind == ContentSourceKind.database) {
+      final existing = widget.registry.keyCache.subscriptions.singleWhere(
+        (value) => value.id == _nativeId(source),
+      );
+      final script = await Navigator.of(context).push<String>(
+        appui.buildAppPageRoute<String>(
+          context: context,
+          builder: (_) =>
+              DynamicSubscriptionScriptPage(script: existing.script),
+        ),
+      );
+      if (script != null) {
+        await _run(
+          () => widget.registry.keyCache.upsert(
+            existing.copyWith(script: script),
+          ),
+        );
+      }
+      return;
+    }
     await Navigator.of(context).push(
       appui.buildAppPageRoute<void>(
         context: context,
         builder: (_) => ScriptSourceEditorPage(
           service: widget.registry.manifests,
-          sourceId: _scriptId(source),
+          sourceId: _nativeId(source),
           title: source.name,
         ),
       ),
@@ -194,9 +194,17 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
   void _validateScript(ContentSourceDefinition source) {
     try {
       final definition = ManifestScriptParser.parse(
-        widget.registry.manifests.scriptFor(_scriptId(source)),
+        source.kind == ContentSourceKind.database
+            ? widget.registry.keyCache.subscriptions
+                  .singleWhere((value) => value.id == _nativeId(source))
+                  .script
+            : widget.registry.manifests.scriptFor(_nativeId(source)),
       );
-      if (definition.id != _scriptId(source)) {
+      if (definition.kind != source.kind) {
+        throw FormatException('Script type changed to ${definition.kind.name}');
+      }
+      if (source.kind == ContentSourceKind.query &&
+          definition.id != _nativeId(source)) {
         throw FormatException('Script ID changed to ${definition.id}');
       }
       appui.showAppSuccess(context, context.l10n.scriptIsValid);
@@ -226,24 +234,72 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
       ),
     );
     if (accepted == true) {
-      await _run(
-        () => widget.registry.manifests.restoreBuiltInScript(_scriptId(source)),
-      );
-      await _run(() => widget.registry.initialize());
+      await _run(() async {
+        if (source.kind == ContentSourceKind.database) {
+          await widget.registry.keyCache.restoreBuiltInScript(
+            _nativeId(source),
+          );
+        } else {
+          await widget.registry.manifests.restoreBuiltInScript(
+            _nativeId(source),
+          );
+        }
+        await widget.registry.initialize();
+      });
     }
   }
 
-  Future<void> _importScript() async {
+  Future<void> _importScriptFile() async {
     final selection = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['js'],
     );
     final path = selection?.files.single.path;
     if (path != null) {
-      await _run(() async {
-        await widget.registry.manifests.importScript(File(path));
-        await widget.registry.initialize();
-      });
+      await _importSource(() => widget.registry.importScriptFile(File(path)));
+    }
+  }
+
+  Future<void> _importScriptUrl() async {
+    final url = await ui.showFormSheet<String>(
+      context: context,
+      builder: (_) => const _ScriptUrlImportForm(),
+    );
+    if (url != null) {
+      await _importSource(() => widget.registry.importScriptUrl(url));
+    }
+  }
+
+  Future<void> _importSource(
+    Future<ContentSourceDefinition> Function() importSource,
+  ) async {
+    ContentSourceDefinition? imported;
+    await _run(() async {
+      imported = await importSource();
+    });
+    if (imported != null && mounted) await _edit(imported!);
+  }
+
+  Future<void> _createFromTemplate(String asset) async {
+    ContentSourceDefinition? created;
+    await _run(() async {
+      created = await widget.registry.createFromTemplate(asset);
+    });
+    final definition = created;
+    if (definition == null) return;
+    var saved = false;
+    try {
+      if (mounted) {
+        saved = await _edit(definition);
+      }
+    } finally {
+      if (!saved) {
+        if (mounted) {
+          await _run(() => widget.registry.remove(definition.id));
+        } else {
+          await widget.registry.remove(definition.id);
+        }
+      }
     }
   }
 
@@ -272,40 +328,43 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
 
   List<ui.PopupMenuItem> _actions(ContentSourceDefinition source) => [
     ?membershipItem(source.id),
-    if (source.kind == ContentSourceKind.script) ...[
+    if (source.kind == ContentSourceKind.database)
       ui.PopupMenuItem(
-        glyph: flapp.AppGlyphs.code,
-        label: context.l10n.editScript,
-        onPressed: () => _editScript(source),
+        glyph: flapp.AppGlyphs.drive,
+        label: context.l10n.databaseDetails,
+        onPressed: () => showDatabaseSourceDetailsSheet(
+          context,
+          service: widget.registry.keyCache,
+          sourceId: _nativeId(source),
+        ),
       ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.code,
+      label: context.l10n.editScript,
+      onPressed: () => _editScript(source),
+    ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.settings,
+      label: context.l10n.configureSource,
+      onPressed: () => _edit(source),
+    ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.verified,
+      label: context.l10n.validateScript,
+      onPressed: () => _validateScript(source),
+    ),
+    if (source.builtIn)
       ui.PopupMenuItem(
-        glyph: flapp.AppGlyphs.settings,
-        label: context.l10n.configureSource,
-        onPressed: () => _edit(source),
+        glyph: flapp.AppGlyphs.undo,
+        label: context.l10n.restoreBuiltInScript,
+        onPressed: () => _restoreScript(source),
       ),
+    if (source.kind == ContentSourceKind.database ||
+        (source.kind == ContentSourceKind.query &&
+            widget.registry.manifests.supportsTest(_nativeId(source))))
       ui.PopupMenuItem(
         glyph: flapp.AppGlyphs.verified,
-        label: context.l10n.validateScript,
-        onPressed: () => _validateScript(source),
-      ),
-      if (source.builtIn)
-        ui.PopupMenuItem(
-          glyph: flapp.AppGlyphs.undo,
-          label: context.l10n.restoreBuiltInScript,
-          onPressed: () => _restoreScript(source),
-        ),
-    ],
-    if (source.kind != ContentSourceKind.script)
-      ui.PopupMenuItem(
-        glyph: flapp.AppGlyphs.edit,
-        label: context.l10n.editSource,
-        onPressed: () => _edit(source),
-      ),
-    if (source.kind == ContentSourceKind.subscription ||
-        (source.kind == ContentSourceKind.script &&
-            widget.registry.manifests.supportsTest(_scriptId(source))))
-      ui.PopupMenuItem(
-        label: source.kind == ContentSourceKind.subscription
+        label: source.kind == ContentSourceKind.database
             ? context.l10n.testAndUpdateSubscription
             : context.l10n.testSource,
         onPressed: () => _run(() async {
@@ -325,8 +384,9 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
           }
         }),
       ),
-    if (source.kind == ContentSourceKind.subscription)
+    if (source.kind == ContentSourceKind.database)
       ui.PopupMenuItem(
+        glyph: flapp.AppGlyphs.refresh,
         label: context.l10n.updateSource,
         onPressed: () => _run(() async {
           await widget.tasks.run(
@@ -336,6 +396,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
         }),
       ),
     ui.PopupMenuItem(
+      glyph: source.enabled ? flapp.AppGlyphs.toggleOn : flapp.AppGlyphs.toggle,
       label: source.enabled
           ? context.l10n.disableSource
           : context.l10n.enableSource,
@@ -344,23 +405,13 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
     ),
     if (!source.builtIn)
       ui.PopupMenuItem(
+        glyph: flapp.AppGlyphs.delete,
         label: context.l10n.deleteSource,
         danger: true,
         onPressed: () => _delete(source),
       ),
   ];
 
-  String _kind(ContentSourceKind kind) => switch (kind) {
-    ContentSourceKind.subscription => context.l10n.subscriptionSource,
-    ContentSourceKind.script => context.l10n.scriptSource,
-    ContentSourceKind.local => context.l10n.localSource,
-  };
-  String _capability(ContentCapability capability) => switch (capability) {
-    ContentCapability.lua => 'Lua',
-    ContentCapability.manifestIds => context.l10n.manifestIds,
-    ContentCapability.manifestFiles => context.l10n.manifestFiles,
-    ContentCapability.manifestRequestCodes => context.l10n.manifestRequestCodes,
-  };
   bool _matches(ContentSourceDefinition source) {
     if (!matchesGroup(source.id)) return false;
     final query = _search.trim().toLowerCase();
@@ -369,6 +420,8 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
         '${source.name} ${source.description}'.toLowerCase().contains(query);
     return matchesSearch &&
         switch (_filter) {
+          'database' => source.kind == ContentSourceKind.database,
+          'query' => source.kind == ContentSourceKind.query,
           'lua' => source.capabilities.contains(ContentCapability.lua),
           'manifest' => source.providesManifests,
           'enabled' => source.enabled,
@@ -377,59 +430,66 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
         };
   }
 
-  Widget? _statusIcon(BuildContext context, ContentSourceDefinition source) {
-    if (source.enabled &&
-        source.configurationComplete &&
-        source.lastTestSucceeded == null &&
-        source.kind != ContentSourceKind.subscription) {
-      return null;
-    }
-    final (glyph, color, message) = !source.enabled
-        ? (
-            flapp.AppGlyphs.block,
-            context.colorScheme.onSurfaceVariant,
-            context.l10n.disabled2,
-          )
-        : !source.configurationComplete
-        ? (
-            flapp.AppGlyphs.warning,
-            context.colorScheme.error,
-            context.l10n.sourceConfigurationRequired,
-          )
-        : source.lastTestSucceeded == false
-        ? (
-            flapp.AppGlyphs.error,
-            context.colorScheme.error,
-            source.lastTestMessage ?? context.l10n.failed,
-          )
-        : source.lastTestSucceeded == true
-        ? (
-            flapp.AppGlyphs.checkCircle,
-            context.colorScheme.primary,
-            source.lastTestMessage ?? context.l10n.sourceConfigured,
-          )
-        : source.lastUpdated == null
-        ? (
-            flapp.AppGlyphs.clock,
-            context.colorScheme.onSurfaceVariant,
-            context.l10n.sourceNeverUpdated,
-          )
-        : (
-            flapp.AppGlyphs.checkCircle,
-            context.colorScheme.primary,
-            source.lastTestMessage ?? context.l10n.sourceConfigured,
-          );
-    return Tooltip(
-      message: message,
-      child: ui.GlyphIcon(glyph, size: 16, color: color),
-    );
-  }
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.registry,
     builder: (_, _) => _page(),
   );
+
+  List<ui.PopupMenuItem> get _newSourceItems => [
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.drive,
+      label: context.l10n.newDatabaseSource,
+      onPressed: () =>
+          _createFromTemplate('assets/content_source_templates/database.js'),
+    ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.search,
+      label: context.l10n.newQuerySource,
+      onPressed: () =>
+          _createFromTemplate('assets/content_source_templates/query.js'),
+    ),
+  ];
+
+  List<ui.PopupMenuItem> get _addItems => [
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.add,
+      label: context.l10n.newContentSource,
+      subItems: _newSourceItems,
+    ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.rulePresets,
+      label: context.l10n.createSourceFromTemplate,
+      subItems: [
+        ui.PopupMenuItem(
+          glyph: flapp.AppGlyphs.drive,
+          label: context.l10n.databaseTemplate,
+          onPressed: () => _createFromTemplate(
+            'assets/content_source_templates/key_subscription.js',
+          ),
+        ),
+        ui.PopupMenuItem(
+          glyph: flapp.AppGlyphs.branch,
+          label: context.l10n.repositoryContentSource,
+          onPressed: () => _createFromTemplate(
+            'assets/content_source_templates/repository.js',
+          ),
+        ),
+      ],
+    ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.importFile,
+      label: context.l10n.importScriptSource,
+      section: const ui.PopupMenuSection(),
+      onPressed: _importScriptFile,
+    ),
+    ui.PopupMenuItem(
+      glyph: flapp.AppGlyphs.link,
+      label: context.l10n.importScriptFromUrl,
+      onPressed: _importScriptUrl,
+    ),
+    createGroupItem,
+  ];
 
   Widget _page() => flapp.AppScaffold(
     title: context.l10n.contentSources,
@@ -443,24 +503,7 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
         tooltip: context.l10n.addContentSource,
         onPressed: _busy ? null : open,
       ),
-      popupBuilder: (_) => ui.PopupMenu(
-        items: [
-          ui.PopupMenuItem(
-            label: context.l10n.addSubscriptionSource,
-            onPressed: _edit,
-          ),
-          ui.PopupMenuItem(
-            label: context.l10n.importScriptSource,
-            onPressed: _importScript,
-          ),
-          if (widget.onImportLocal != null)
-            ui.PopupMenuItem(
-              label: context.l10n.importLocalContent,
-              onPressed: widget.onImportLocal,
-            ),
-          createGroupItem,
-        ],
-      ),
+      popupBuilder: (_) => ui.PopupMenu(items: _addItems),
     ),
     actionGroups: [
       [
@@ -482,6 +525,8 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
             items: [
               for (final item in [
                 ('all', context.l10n.allSources),
+                ('database', context.l10n.databaseSource),
+                ('query', context.l10n.querySource),
                 ('lua', context.l10n.luaSources),
                 ('manifest', context.l10n.manifestSources),
                 ('enabled', context.l10n.enabledSources),
@@ -520,462 +565,511 @@ class _ContentSourcesPageState extends State<ContentSourcesPage>
         ),
       ],
     ],
-    body: Builder(
-      builder: (context) {
-        final sources = widget.registry.sources.where(_matches).toList();
-        final gap = switch (_density) {
-          'comfortable' => 16.0,
-          'compact' => 8.0,
-          _ => 10.0,
-        };
-        final descriptionLines = switch (_density) {
-          'comfortable' => 3,
-          'compact' => 1,
-          _ => 2,
-        };
-        final topPadding = context.contentTopPadding;
-        return Column(
+    body: ui.WidthBuilder(builder: _grid),
+  );
+
+  Widget _grid(BuildContext context, double width) {
+    final sources = widget.registry.sources.where(_matches).toList();
+    final (minWidth, gap, lines) = switch (_density) {
+      'comfortable' => (440.0, 24.0, 3),
+      'compact' => (280.0, 8.0, 1),
+      _ => (360.0, 16.0, 2),
+    };
+    final padding = ui.Scrollbar.pageContentPadding(
+      context,
+      top: context.contentTopPadding,
+      bottom: 24,
+    );
+    final measure = ui.MeasureScope.of(context);
+    final scale = math.max(
+      1.0,
+      measure.textHeight(ui.AppTextStyle.caption1) /
+          ui.AppTextStyle.caption1.leading,
+    );
+    final available =
+        width - padding.horizontal - ui.Scrollbar.gutterOf(context);
+    final columns = math.max(
+      1,
+      ((available + gap) / (minWidth * scale + gap)).floor(),
+    );
+    return ui.NullStatusSwitcher(
+      isEmpty: sources.isEmpty,
+      isSearching: _search.trim().isNotEmpty || _filter != 'all',
+      nullStatus: ui.NullStatus(
+        label: groupSelected
+            ? context.l10n.emptyGroup
+            : context.l10n.noContentSources,
+        illustration: flapp.AppIllustration.data,
+        action: groupSelected
+            ? null
+            : ui.PopupAnchor(
+                targetBuilder: (open) => FilledButton.icon(
+                  onPressed: _busy ? null : open,
+                  icon: const ui.GlyphIcon(flapp.AppGlyphs.addCircle, size: 18),
+                  label: Text(context.l10n.newContentSource),
+                ),
+                popupBuilder: (_) => ui.PopupMenu(items: _newSourceItems),
+              ),
+      ),
+      searchStatus: ui.NullStatus(
+        label: context.l10n.noSearchResults,
+        illustration: flapp.AppIllustration.search,
+      ),
+      child: GridView.builder(
+        padding: padding,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          mainAxisExtent: _SourceCard.height(measure, lines),
+          crossAxisSpacing: gap,
+          mainAxisSpacing: gap,
+        ),
+        itemCount: sources.length,
+        itemBuilder: (context, index) {
+          final source = sources[index];
+          return ui.ContextMenuRegion(
+            key: ValueKey(source.id),
+            menuBuilder: (_) => _actions(source),
+            child: _SourceCard(
+              source: source,
+              authorized: widget.registry
+                  .authorizationFor(source.id)
+                  ?.authorized,
+              descriptionLines: lines,
+              onPressed: () => _edit(source),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SourceCard extends StatelessWidget {
+  const _SourceCard({
+    required this.source,
+    required this.authorized,
+    required this.descriptionLines,
+    required this.onPressed,
+  });
+
+  final ContentSourceDefinition source;
+  final bool? authorized;
+  final int descriptionLines;
+  final VoidCallback onPressed;
+
+  static const _inset = 10.0;
+  static const _gap = 6.0;
+  static const _chipHeight = 24.0;
+  static const _detailInset = 4.0;
+
+  bool get _compact => descriptionLines == 1;
+
+  static double height(ui.Measure measure, int lines) =>
+      2 * (_inset + _detailInset) +
+      measure.cardHeaderHeight +
+      2 * _gap +
+      _chipHeight +
+      lines * measure.textHeight(ui.AppTextStyle.caption1);
+
+  Widget _type(BuildContext context) {
+    final colors = context.colorScheme;
+    final labels = context.l10n;
+    final (glyph, label) = switch (source.kind) {
+      ContentSourceKind.database => (
+        flapp.AppGlyphs.drive,
+        labels.databaseSource,
+      ),
+      ContentSourceKind.query => (flapp.AppGlyphs.search, labels.querySource),
+    };
+    final foreground = source.enabled
+        ? colors.onPrimaryContainer
+        : colors.onSurfaceVariant;
+    final icon = ui.GlyphIcon(
+      glyph,
+      size: 28,
+      color: source.enabled && colors.brightness == Brightness.light
+          ? colors.primary
+          : foreground,
+    );
+    return ui.Surface(
+      shape: ui.AppShape.all(ui.AppCorner.listGroup - _inset),
+      color: source.enabled
+          ? colors.primaryContainer.withValues(alpha: .48)
+          : ui.SurfaceLevel.block.colorOf(colors),
+      child: SizedBox(
+        width: _compact ? 52 : MediaQuery.textScalerOf(context).scale(84),
+        child: _compact
+            ? ui.Tooltip(
+                message: label,
+                child: Center(child: icon),
+              )
+            : Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 6,
+                children: [
+                  icon,
+                  Text(
+                    label,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: ui.AppTextStyle.caption1
+                        .of(context, emphasized: true)
+                        .copyWith(color: foreground),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget? _status(AppLocalizations labels) {
+    if (!source.enabled) return flapp.DashboardChip(label: labels.disabled2);
+    if (!source.configurationComplete) {
+      return flapp.DashboardChip(
+        label: authorized == false
+            ? labels.sourceAuthorizationRequired
+            : labels.sourceConfigurationRequired,
+        tone: flapp.DashboardChipTone.warn,
+        dot: true,
+      );
+    }
+    if (source.lastTestSucceeded case final passed?) {
+      final chip = flapp.DashboardChip(
+        label: passed ? labels.sourceTestSucceeded : labels.sourceTestFailed,
+        tone: passed
+            ? flapp.DashboardChipTone.ok
+            : flapp.DashboardChipTone.warn,
+        dot: true,
+      );
+      final message = source.lastTestMessage;
+      return message == null ? chip : ui.Tooltip(message: message, child: chip);
+    }
+    if (source.kind == ContentSourceKind.database) {
+      if (source.lastUpdated == null) {
+        return flapp.DashboardChip(label: labels.sourceNeverUpdated);
+      }
+      return flapp.DashboardChip(
+        label: labels.sourceUpdateComplete,
+        tone: flapp.DashboardChipTone.ok,
+        dot: true,
+      );
+    }
+    if (authorized == true) {
+      return flapp.DashboardChip(
+        label: labels.sourceAuthorized,
+        tone: flapp.DashboardChipTone.ok,
+        dot: true,
+      );
+    }
+    return null;
+  }
+
+  Widget _title(BuildContext context) {
+    final updated = source.lastUpdated;
+    final style = ui.AppTextStyle.headline.of(context, emphasized: true);
+    final title = ui.TooltipLabel(source.name, maxLines: 1, style: style);
+    if (source.kind != ContentSourceKind.database || updated == null) {
+      return title;
+    }
+    final locale = context.l10n.localeName;
+    final date = _compact ? DateFormat.yMd(locale) : DateFormat.yMMMd(locale);
+    final color = context.colorScheme.onSurfaceVariant;
+    return Row(
+      spacing: 6,
+      children: [
+        Expanded(child: title),
+        ui.GlyphIcon(
+          flapp.AppGlyphs.clock,
+          size: ui.footnoteGlyphSize,
+          color: color,
+        ),
+        Text(
+          date.format(updated.toLocal()),
+          style: ui.AppTextStyle.caption1.of(context).copyWith(color: color),
+        ),
+      ],
+    );
+  }
+
+  Widget _tags(BuildContext context) {
+    final labels = context.l10n;
+    final capabilities = source.capabilities
+        .map(
+          (capability) => switch (capability) {
+            ContentCapability.lua => 'Lua',
+            ContentCapability.manifestIds => labels.manifestIds,
+            ContentCapability.manifestFiles => labels.manifestFiles,
+            ContentCapability.manifestRequestCodes =>
+              labels.manifestRequestCodes,
+          },
+        )
+        .join(' · ');
+    return Row(
+      spacing: _gap,
+      children: [
+        ?_status(labels),
+        if (capabilities.isNotEmpty)
+          Flexible(
+            child: ui.HoverTooltip(
+              message: capabilities,
+              child: flapp.DashboardChip(label: capabilities),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final description =
+        source.description.isEmpty && source.kind == ContentSourceKind.database
+        ? context.l10n.dynamicSubscriptionSource
+        : source.description;
+    return ui.Card(
+      key: ValueKey('content-source-${source.id}'),
+      radius: ui.AppCorner.listGroup,
+      enterActionsOnRight: true,
+      onPressed: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.all(_inset),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
           children: [
+            _type(context),
             Expanded(
-              child: ui.NullStatusSwitcher(
-                isEmpty: sources.isEmpty,
-                isSearching: _search.trim().isNotEmpty || _filter != 'all',
-                nullStatus: ui.NullStatus(
-                  label: groupSelected
-                      ? context.l10n.emptyGroup
-                      : context.l10n.noContentSources,
-                  illustration: flapp.AppIllustration.data,
-                  action: groupSelected
-                      ? null
-                      : FilledButton.icon(
-                          onPressed: _busy ? null : _edit,
-                          icon: const ui.GlyphIcon(
-                            flapp.AppGlyphs.addCircle,
-                            size: 18,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: _gap,
+                children: [
+                  _title(context),
+                  _tags(context),
+                  if (description.isNotEmpty)
+                    ui.TooltipLabel(
+                      description,
+                      maxLines: descriptionLines,
+                      style: ui.AppTextStyle.caption1
+                          .of(context)
+                          .copyWith(
+                            color: context.colorScheme.onSurfaceVariant,
                           ),
-                          label: Text(context.l10n.addContentSource),
-                        ),
-                ),
-                searchStatus: ui.NullStatus(
-                  label: context.l10n.noSearchResults,
-                  illustration: flapp.AppIllustration.search,
-                ),
-                child: GridView.builder(
-                  padding: ui.Scrollbar.pageContentPadding(
-                    context,
-                    top: topPadding,
-                    bottom: 24,
-                  ),
-                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 500,
-                    mainAxisExtent: switch (_density) {
-                      'comfortable' => 148,
-                      'compact' => 110,
-                      _ => 130,
-                    },
-                    crossAxisSpacing: gap,
-                    mainAxisSpacing: gap,
-                  ),
-                  itemCount: sources.length,
-                  itemBuilder: (context, index) {
-                    final source = sources[index];
-                    final description = source.description.isNotEmpty
-                        ? source.description
-                        : source.kind == ContentSourceKind.subscription
-                        ? context.l10n.dynamicSubscriptionSource
-                        : '';
-                    return ui.ContextMenuRegion(
-                      menuBuilder: (_) => _actions(source),
-                      child: ui.Card(
-                        key: ValueKey('content-source-${source.id}'),
-                        padding: ui.figureCardPadding,
-                        radius: ui.AppCorner.xl,
-                        enterActionsOnRight: true,
-                        onPressed: () => _edit(source),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                DecoratedBox(
-                                  decoration: ShapeDecoration(
-                                    color: context.colorScheme.primaryContainer
-                                        .withValues(alpha: .42),
-                                    shape: ui.AppShape.md,
-                                  ),
-                                  child: SizedBox.square(
-                                    dimension: 38,
-                                    child: Center(
-                                      child: ui.GlyphIcon(switch (source.kind) {
-                                        ContentSourceKind.subscription =>
-                                          flapp.AppGlyphs.key,
-                                        ContentSourceKind.script =>
-                                          flapp.AppGlyphs.code,
-                                        ContentSourceKind.local =>
-                                          flapp.AppGlyphs.resources,
-                                      }, size: ui.commonCardIconSize),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        source.name,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: ui.AppTextStyle.headline.of(
-                                          context,
-                                          emphasized: true,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Wrap(
-                                        spacing: 5,
-                                        runSpacing: 5,
-                                        children: [
-                                          ui.MetaChip(
-                                            label: _kind(source.kind),
-                                          ),
-                                          for (final capability
-                                              in source.capabilities)
-                                            ui.MetaChip(
-                                              label: _capability(capability),
-                                            ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (_statusIcon(context, source)
-                                    case final status?) ...[
-                                  const SizedBox(width: 8),
-                                  status,
-                                ],
-                              ],
-                            ),
-                            if (description.isNotEmpty)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Text(
-                                  description,
-                                  maxLines: descriptionLines,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: ui.AppTextStyle.caption1
-                                      .of(context)
-                                      .copyWith(
-                                        color: context
-                                            .colorScheme
-                                            .onSurfaceVariant
-                                            .withValues(alpha: .72),
-                                      ),
-                                ),
-                              ),
-                            if (source.kind == ContentSourceKind.subscription)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Row(
-                                  children: [
-                                    ui.GlyphIcon(
-                                      flapp.AppGlyphs.clock,
-                                      size: ui.footnoteGlyphSize,
-                                      color: context
-                                          .colorScheme
-                                          .onSurfaceVariant
-                                          .withValues(alpha: .58),
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      source.lastUpdated == null
-                                          ? context.l10n.sourceNeverUpdated
-                                          : DateFormat.yMMMd(
-                                              context.l10n.localeName,
-                                            ).format(
-                                              source.lastUpdated!.toLocal(),
-                                            ),
-                                      style: ui.AppTextStyle.caption2
-                                          .of(context)
-                                          .copyWith(
-                                            color: context
-                                                .colorScheme
-                                                .onSurfaceVariant
-                                                .withValues(alpha: .62),
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
+                    ),
+                ],
               ),
             ),
           ],
-        );
-      },
-    ),
-  );
+        ),
+      ),
+    );
+  }
 }
 
 class SubscriptionSourceEditor extends StatefulWidget {
-  const SubscriptionSourceEditor({super.key, this.source, this.settings});
+  const SubscriptionSourceEditor({
+    super.key,
+    required this.source,
+    this.settings,
+  });
+
   final SettingsStore? settings;
-  final KeyCacheSubscription? source;
+  final KeyCacheSubscription source;
+
   @override
   State<SubscriptionSourceEditor> createState() =>
       _SubscriptionSourceEditorState();
 }
 
 class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
-  late final _name = TextEditingController(text: widget.source?.name ?? '');
-  late final _depots = TextEditingController(
-    text: widget.source?.depotKeysUrl ?? '',
-  );
-  late final _tokens = TextEditingController(
-    text: widget.source?.tokenKeysUrl ?? '',
-  );
-  late final _dynamic = TextEditingController(
-    text: widget.source?.dynamicScript ?? '',
-  );
+  late final _name = TextEditingController(text: widget.source.name);
   late final _interval = TextEditingController(
-    text: '${widget.source?.intervalHours ?? 24}',
+    text: '${widget.source.intervalHours}',
   );
-  late bool _enabled = widget.source?.enabled ?? true;
-  late KeySubscriptionAddressMode _mode =
-      widget.source?.addressMode ??
-      ((widget.source?.dynamicScript.trim().isNotEmpty ?? false)
-          ? KeySubscriptionAddressMode.script
-          : KeySubscriptionAddressMode.links);
+  final _controllers = <String, TextEditingController>{};
+  final _invalid = <String>{};
+  late String _script;
+  ManifestSourceDefinition? _definition;
+  late bool _enabled = widget.source.enabled;
   var _nameInvalid = false;
-  var _depotsInvalid = false;
-  var _tokensInvalid = false;
-  var _dynamicInvalid = false;
+  var _scriptInvalid = false;
   var _intervalInvalid = false;
-  final _modeKey = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _script = widget.source.script;
+    _readParameters();
+  }
+
+  void _readParameters() {
+    try {
+      final definition = ManifestScriptParser.parse(_script);
+      if (definition.kind != ContentSourceKind.database) {
+        throw const FormatException('This source is not a database source');
+      }
+      _definition = definition;
+      _scriptInvalid = false;
+      for (final parameter in _definition!.parameters.where(
+        (p) => !p.isAppId,
+      )) {
+        _controllers.putIfAbsent(
+          parameter.key,
+          () => TextEditingController(
+            text: widget.source.values[parameter.key] ?? parameter.defaultValue,
+          ),
+        );
+      }
+    } on FormatException {
+      _definition = null;
+      _scriptInvalid = true;
+    }
+  }
 
   @override
   void dispose() {
     _name.dispose();
-    _depots.dispose();
-    _tokens.dispose();
-    _dynamic.dispose();
     _interval.dispose();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
 
-  String? _url(String? value) {
-    final uri = Uri.tryParse(value?.trim() ?? '');
-    return uri == null ||
-            uri.scheme != 'https' ||
-            uri.host.isEmpty ||
-            uri.userInfo.isNotEmpty ||
-            uri.fragment.isNotEmpty
-        ? context.l10n.httpsUrlRequired
-        : null;
-  }
-
-  Future<void> _editDynamicScript() async {
+  Future<void> _editScript() async {
     final value = await ui
         .sheetNavigatorOf(context)
         .push<String>(
           appui.buildAppPageRoute<String>(
             context: context,
-            builder: (_) => DynamicSubscriptionScriptPage(
-              script: _dynamic.text.trim().isEmpty
-                  ? _dynamicSubscriptionScriptExample
-                  : _dynamic.text,
-            ),
+            builder: (_) => DynamicSubscriptionScriptPage(script: _script),
           ),
         );
     if (value == null || !mounted) return;
     setState(() {
-      _dynamic.text = value;
-      _dynamicInvalid = false;
-    });
-  }
-
-  void _setMode(KeySubscriptionAddressMode value) {
-    setState(() {
-      _mode = value;
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _modeKey.currentContext;
-      if (target == null) return;
-      Scrollable.ensureVisible(
-        target,
-        alignment: .25,
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-      );
+      _script = value;
+      _invalid.clear();
+      _readParameters();
     });
   }
 
   void _save() {
     final name = _name.text.trim();
-    final dynamicScript = _dynamic.text.trim();
-    final scriptMode = _mode == KeySubscriptionAddressMode.script;
-    final depotError = scriptMode ? null : _url(_depots.text);
-    final tokenError = scriptMode ? null : _url(_tokens.text);
-    final dynamicInvalid =
-        scriptMode &&
-        !RegExp(r'\bfunction\s+download\s*\(').hasMatch(dynamicScript);
+    final definition = _definition;
+    final scriptInvalid =
+        definition == null ||
+        !['update', 'query', 'download'].every(
+          (entrypoint) =>
+              RegExp('\\bfunction\\s+$entrypoint\\s*\\(').hasMatch(_script),
+        );
+    final invalidParameters = {
+      for (final parameter in definition?.parameters ?? <ManifestParameter>[])
+        if (!parameter.isAppId &&
+            parameter.required &&
+            _controllers[parameter.key]!.text.trim().isEmpty)
+          parameter.key,
+    };
     final interval = int.tryParse(_interval.text.trim());
     final intervalInvalid = interval == null || interval < 0 || interval > 8760;
-    final nameInvalid = name.isEmpty;
-    if (nameInvalid ||
-        depotError != null ||
-        tokenError != null ||
-        dynamicInvalid ||
+    if (name.isEmpty ||
+        definition == null ||
+        scriptInvalid ||
+        invalidParameters.isNotEmpty ||
         intervalInvalid) {
       setState(() {
-        _nameInvalid = nameInvalid;
-        _depotsInvalid = depotError != null;
-        _tokensInvalid = tokenError != null;
-        _dynamicInvalid = dynamicInvalid;
+        _nameInvalid = name.isEmpty;
+        _scriptInvalid = scriptInvalid;
         _intervalInvalid = intervalInvalid;
+        _invalid
+          ..clear()
+          ..addAll(invalidParameters);
       });
       appui.showAppError(
         context,
-        nameInvalid
-            ? context.l10n.requiredField
-            : dynamicInvalid
-            ? context.l10n.dynamicSubscriptionScriptDescription
-            : depotError ?? tokenError ?? context.l10n.invalidUpdateInterval,
+        scriptInvalid
+            ? context.l10n.invalidSubscriptionScript
+            : intervalInvalid
+            ? context.l10n.invalidUpdateInterval
+            : context.l10n.requiredField,
       );
       return;
     }
-    final source = widget.source;
     Navigator.pop(
       context,
-      KeyCacheSubscription(
-        id: source?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+      widget.source.copyWith(
         name: name,
-        depotKeysUrl: scriptMode ? '' : _depots.text.trim(),
-        tokenKeysUrl: scriptMode ? '' : _tokens.text.trim(),
-        dynamicScript: dynamicScript,
-        addressMode: _mode,
+        script: _script.trim(),
+        values: {
+          for (final parameter in definition.parameters.where(
+            (p) => !p.isAppId,
+          ))
+            parameter.key: _controllers[parameter.key]!.text.trim(),
+        },
         intervalHours: interval,
         enabled: _enabled,
-        lastUpdated: source?.lastUpdated,
-        depotCount: source?.depotCount ?? 0,
-        tokenCount: source?.tokenCount ?? 0,
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) => flapp.FormPage(
-    title: widget.source == null
-        ? context.l10n.addSubscriptionSource
-        : context.l10n.editSource,
+    title: context.l10n.configureSource,
     onSave: _save,
     children: [
-      KeyedSubtree(
-        key: _modeKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ui.ListHeader(title: context.l10n.addressSourceMode),
-            Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: ui.segmentedControlOverhangY,
-              ),
-              child: ui.SegmentedControl<KeySubscriptionAddressMode>(
-                value: _mode,
-                segments: [
-                  (
-                    KeySubscriptionAddressMode.links,
-                    context.l10n.useFixedLinks,
-                  ),
-                  (
-                    KeySubscriptionAddressMode.script,
-                    context.l10n.useDynamicScript,
-                  ),
-                ],
-                onChanged: _setMode,
-              ),
-            ),
-            if (_mode == KeySubscriptionAddressMode.script) ...[
-              ui.generateGroup([
-                ui.DecorationListItem(
-                  key: const ValueKey('dynamic-subscription-script-edit'),
-                  leading: const ui.GlyphIcon(flapp.AppGlyphs.code, size: 20),
-                  title: Text(context.l10n.dynamicSubscriptionSource),
-                  subtitle: Text(
-                    _dynamic.text.trim().isEmpty
-                        ? context.l10n.dynamicSubscriptionScriptNotConfigured
-                        : context.l10n.dynamicSubscriptionScriptConfigured,
-                  ),
-                  invalid: _dynamicInvalid,
-                  onPressed: _editDynamicScript,
-                  trailing: const ui.GlyphIcon(
-                    flapp.AppGlyphs.chevronForward,
-                    size: 18,
-                  ),
-                ),
-              ]),
-              ui.ListFooter(
-                text: context.l10n.dynamicSubscriptionScriptDescription,
-              ),
-            ],
-          ],
-        ),
-      ),
       ui.generateSection(
         title: context.l10n.basicInfo,
         items: [
           flapp.FormRow(
+            key: const ValueKey('subscription-source-name'),
             title: context.l10n.sourceName,
             invalid: _nameInvalid,
             trailing: flapp.FormRowTextField(
               controller: _name,
               hintText: context.l10n.requiredField,
               textInputAction: TextInputAction.next,
-              onChanged: (_) => setState(() {
-                _nameInvalid = false;
-              }),
+              onChanged: (_) => setState(() => _nameInvalid = false),
             ),
           ),
-          if (_mode == KeySubscriptionAddressMode.links) ...[
-            flapp.FormRow(
-              title: context.l10n.depotKeysUrl,
-              invalid: _depotsInvalid,
-              trailing: flapp.FormRowTextField(
-                controller: _depots,
-                hintText: 'https://',
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                enableSuggestions: false,
-                onChanged: (_) => setState(() {
-                  _depotsInvalid = false;
-                }),
-              ),
+          ui.DecorationListItem(
+            key: const ValueKey('dynamic-subscription-script-edit'),
+            leading: const ui.GlyphIcon(flapp.AppGlyphs.code, size: 20),
+            title: Text(context.l10n.editScript),
+            subtitle: Text(
+              _definition?.name ??
+                  context.l10n.dynamicSubscriptionScriptNotConfigured,
             ),
-            flapp.FormRow(
-              title: context.l10n.appTokensUrl,
-              invalid: _tokensInvalid,
-              trailing: flapp.FormRowTextField(
-                controller: _tokens,
-                hintText: 'https://',
-                keyboardType: TextInputType.url,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                enableSuggestions: false,
-                onChanged: (_) => setState(() {
-                  _tokensInvalid = false;
-                }),
-              ),
+            invalid: _scriptInvalid,
+            onPressed: _editScript,
+            trailing: const ui.GlyphIcon(
+              flapp.AppGlyphs.chevronForward,
+              size: 18,
             ),
-          ],
+          ),
+          flapp.FormRowSwitch(
+            title: context.l10n.sourceEnabled,
+            value: _enabled,
+            onChanged: (value) => setState(() => _enabled = value),
+          ),
+        ],
+        footer: context.l10n.dynamicSubscriptionScriptDescription,
+      ),
+      for (final parameter
+          in _definition?.parameters.where((p) => !p.isAppId) ??
+              <ManifestParameter>[])
+        _SourceParameterSection(
+          parameter: parameter,
+          controller: _controllers[parameter.key]!,
+          invalid: _invalid.contains(parameter.key),
+          label: switch (parameter.key) {
+            'depotKeysUrl' => context.l10n.depotKeysUrl,
+            'tokenKeysUrl' => context.l10n.appTokensUrl,
+            _ => parameter.label,
+          },
+          description: parameter.description,
+          onChanged: () => setState(() => _invalid.remove(parameter.key)),
+        ),
+      ui.generateSection(
+        items: [
           flapp.FormRow(
             title: context.l10n.sourceUpdateInterval,
             invalid: _intervalInvalid,
@@ -984,9 +1078,7 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
               hintText: '24',
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
-              onChanged: (_) => setState(() {
-                _intervalInvalid = false;
-              }),
+              onChanged: (_) => setState(() => _intervalInvalid = false),
             ),
           ),
           if (widget.settings case final settings?)
@@ -1005,11 +1097,6 @@ class _SubscriptionSourceEditorState extends State<SubscriptionSourceEditor> {
                 },
               ),
             ),
-          flapp.FormRowSwitch(
-            title: context.l10n.sourceEnabled,
-            value: _enabled,
-            onChanged: (value) => setState(() => _enabled = value),
-          ),
         ],
         footer: context.l10n.subscriptionIntervalDescription,
       ),
@@ -1194,36 +1281,81 @@ class ScriptSourceEditor extends StatefulWidget {
 class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
   final _controllers = <String, TextEditingController>{};
   final _invalid = <String>{};
+  late ManifestSourceDefinition _source;
+  late final TextEditingController _name;
+  bool _nameInvalid = false;
   bool _busy = false;
+
+  bool get _nameDirty => _name.text != _source.name;
+
   @override
   void initState() {
     super.initState();
-    final values = widget.service.configFor(widget.source.id).values;
-    for (final parameter in widget.source.parameters.where((p) => !p.isAppId)) {
-      _controllers[parameter.key] = TextEditingController(
-        text: values[parameter.key] ?? parameter.defaultValue,
+    _source = widget.source;
+    _name = TextEditingController(text: _source.name);
+    _readParameters();
+  }
+
+  void _readParameters() {
+    final values = widget.service.configFor(_source.id).values;
+    for (final parameter in _source.parameters.where((p) => !p.isAppId)) {
+      _controllers.putIfAbsent(
+        parameter.key,
+        () => TextEditingController(
+          text: values[parameter.key] ?? parameter.defaultValue,
+        ),
       );
     }
   }
 
   @override
   void dispose() {
+    _name.dispose();
     for (final controller in _controllers.values) {
       controller.dispose();
     }
     super.dispose();
   }
 
+  Future<void> _editScript() async {
+    await ui
+        .sheetNavigatorOf(context)
+        .push(
+          appui.buildAppPageRoute<void>(
+            context: context,
+            builder: (_) => ScriptSourceEditorPage(
+              service: widget.service,
+              sourceId: _source.id,
+              title: _source.name,
+            ),
+          ),
+        );
+    if (!mounted) return;
+    final nameDirty = _nameDirty;
+    setState(() {
+      _source = widget.service.sources.singleWhere(
+        (source) => source.id == _source.id,
+      );
+      if (!nameDirty) _name.text = _source.name;
+      _invalid.clear();
+      _readParameters();
+    });
+  }
+
   Future<void> _save() async {
+    if (_busy) return;
+    final name = _name.text.trim();
+    final nameInvalid = !_source.builtIn && name.isEmpty;
     final invalid = {
-      for (final parameter in widget.source.parameters)
+      for (final parameter in _source.parameters)
         if (!parameter.isAppId &&
             parameter.required &&
             _controllers[parameter.key]!.text.trim().isEmpty)
           parameter.key,
     };
-    if (invalid.isNotEmpty) {
+    if (nameInvalid || invalid.isNotEmpty) {
       setState(() {
+        _nameInvalid = nameInvalid;
         _invalid
           ..clear()
           ..addAll(invalid);
@@ -1235,11 +1367,11 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
       _busy = true;
     });
     try {
-      await widget.service.saveConfig(widget.source.id, {
-        for (final entry in _controllers.entries)
-          entry.key: entry.value.text.trim(),
-      });
-      if (mounted) Navigator.pop(context);
+      await widget.service.saveConfig(_source.id, {
+        for (final parameter in _source.parameters.where((p) => !p.isAppId))
+          parameter.key: _controllers[parameter.key]!.text.trim(),
+      }, name: _source.builtIn ? null : name);
+      if (mounted) Navigator.pop(context, true);
     } catch (error) {
       if (mounted) appui.showAppError(context, error);
     } finally {
@@ -1248,7 +1380,7 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
   }
 
   String _parameterLabel(ManifestParameter parameter) {
-    if (!widget.source.builtIn) return parameter.label;
+    if (!_source.builtIn) return parameter.label;
     return switch (parameter.key) {
       'fileType' => context.l10n.sourceOutputType,
       'source' => context.l10n.manifestContentSource,
@@ -1260,7 +1392,7 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
   }
 
   String _parameterDescription(ManifestParameter parameter) {
-    if (!widget.source.builtIn) return parameter.description;
+    if (!_source.builtIn) return parameter.description;
     return switch (parameter.key) {
       'apiKey' ||
       'apikey' ||
@@ -1275,10 +1407,10 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
   }
 
   List<(String, String)>? _options(ManifestParameter parameter) {
-    if (!widget.source.builtIn) return null;
+    if (!_source.builtIn) return null;
     return switch (parameter.key) {
       'fileType' => [('lua', 'Lua'), ('zip', context.l10n.sourceArchiveOutput)],
-      'source' when widget.source.id == 'luatools' => [
+      'source' when _source.id == 'luatools' => [
         for (final value in [
           'Luie',
           'Ryuu',
@@ -1295,7 +1427,7 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
 
   @override
   Widget build(BuildContext context) => flapp.FormPage(
-    title: widget.source.name,
+    title: _source.name,
     onSave: _save,
     saving: _busy,
     children: [
@@ -1329,7 +1461,7 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
                     : () => ui.showFormSheet<void>(
                         context: context,
                         builder: (_) => ContentSourceAuthorizationForm(
-                          name: widget.source.name,
+                          name: _source.name,
                           authorization: authorization,
                         ),
                       ),
@@ -1337,17 +1469,17 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
             ],
           ),
         ),
-      if (widget.source.homepage.isNotEmpty)
+      if (_source.homepage.isNotEmpty)
         ui.generateSection(
           items: [
             ui.DecorationListItem(
               leading: const ui.GlyphIcon(flapp.AppGlyphs.openExternal),
               title: Text(context.l10n.openSourceWebsite),
-              subtitle: Text(widget.source.homepage),
+              subtitle: Text(_source.homepage),
               onPressed: () async {
                 try {
                   await launchUrl(
-                    Uri.parse(widget.source.homepage),
+                    Uri.parse(_source.homepage),
                     mode: LaunchMode.externalApplication,
                   );
                 } catch (error) {
@@ -1357,72 +1489,186 @@ class _ScriptSourceEditorState extends State<ScriptSourceEditor> {
             ),
           ],
         ),
-      if (widget.source.description.isNotEmpty)
-        ui.ListFooter(text: widget.source.description),
-      ui.ListHeader(title: context.l10n.basicInfo),
-      for (final parameter in widget.source.parameters.where(
+      ui.generateSection(
+        items: [
+          if (!_source.builtIn)
+            flapp.FormRow(
+              key: const ValueKey('query-source-name'),
+              title: context.l10n.sourceName,
+              invalid: _nameInvalid,
+              trailing: flapp.FormRowTextField(
+                controller: _name,
+                hintText: context.l10n.requiredField,
+                enabled: !_busy,
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() => _nameInvalid = false),
+              ),
+            ),
+          ui.DecorationListItem(
+            key: const ValueKey('query-source-script-edit'),
+            leading: const ui.GlyphIcon(flapp.AppGlyphs.code),
+            title: Text(context.l10n.editScript),
+            subtitle: Text(_source.name),
+            onPressed: _busy ? null : _editScript,
+            trailing: const ui.GlyphIcon(
+              flapp.AppGlyphs.chevronForward,
+              size: 18,
+            ),
+          ),
+        ],
+        footer: _source.description.isEmpty ? null : _source.description,
+      ),
+      if (_source.parameters.any((parameter) => !parameter.isAppId))
+        ui.ListHeader(title: context.l10n.basicInfo),
+      for (final parameter in _source.parameters.where(
         (parameter) => !parameter.isAppId,
       ))
-        ui.generateSection(
-          items: [
-            if (_options(parameter) case final options?)
-              flapp.FormRowSelect<String>(
-                title: _parameterLabel(parameter),
-                value: _controllers[parameter.key]!.text,
-                options: options,
-                enabled: !_busy,
-                onChanged: (value) =>
-                    setState(() => _controllers[parameter.key]!.text = value!),
-              )
-            else if (parameter.type == ManifestParameterType.boolean)
-              flapp.FormRowSwitch(
-                title: _parameterLabel(parameter),
-                value: _controllers[parameter.key]!.text == 'true',
-                onChanged: _busy
-                    ? null
-                    : (value) => setState(
-                        () => _controllers[parameter.key]!.text = '$value',
-                      ),
-              )
-            else
-              flapp.FormRow(
-                title: _parameterLabel(parameter),
-                invalid: _invalid.contains(parameter.key),
-                trailing: parameter.isSecret
-                    ? flapp.FormRowSecretTextField(
-                        controller: _controllers[parameter.key]!,
-                        hintText: parameter.required
-                            ? context.l10n.requiredField
-                            : context.l10n.optional,
-                        enabled: !_busy,
-                        keyboardType:
-                            parameter.type == ManifestParameterType.number
-                            ? TextInputType.number
-                            : TextInputType.text,
-                        onChanged: (_) => setState(() {
-                          _invalid.remove(parameter.key);
-                        }),
-                      )
-                    : flapp.FormRowTextField(
-                        controller: _controllers[parameter.key]!,
-                        hintText: parameter.required
-                            ? context.l10n.requiredField
-                            : context.l10n.optional,
-                        enabled: !_busy,
-                        keyboardType:
-                            parameter.type == ManifestParameterType.number
-                            ? TextInputType.number
-                            : TextInputType.text,
-                        onChanged: (_) => setState(() {
-                          _invalid.remove(parameter.key);
-                        }),
-                      ),
-              ),
-          ],
-          footer: _parameterDescription(parameter).isEmpty
-              ? null
-              : _parameterDescription(parameter),
+        _SourceParameterSection(
+          parameter: parameter,
+          controller: _controllers[parameter.key]!,
+          invalid: _invalid.contains(parameter.key),
+          enabled: !_busy,
+          label: _parameterLabel(parameter),
+          description: _parameterDescription(parameter),
+          options: _options(parameter),
+          onChanged: () => setState(() => _invalid.remove(parameter.key)),
         ),
     ],
+  );
+}
+
+class _ScriptUrlImportForm extends StatefulWidget {
+  const _ScriptUrlImportForm();
+
+  @override
+  State<_ScriptUrlImportForm> createState() => _ScriptUrlImportFormState();
+}
+
+class _ScriptUrlImportFormState extends State<_ScriptUrlImportForm> {
+  final _url = TextEditingController();
+  bool _invalid = false;
+
+  @override
+  void dispose() {
+    _url.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final value = _url.text.trim();
+    if (value.isEmpty) {
+      setState(() => _invalid = true);
+      appui.showAppError(context, context.l10n.requiredField);
+      return;
+    }
+    Navigator.pop(context, value);
+  }
+
+  @override
+  Widget build(BuildContext context) => flapp.FormPage(
+    title: context.l10n.importScriptFromUrl,
+    saveLabel: context.l10n.import,
+    onSave: _save,
+    children: [
+      ui.generateSection(
+        items: [
+          flapp.FormRow(
+            title: context.l10n.url,
+            invalid: _invalid,
+            trailing: flapp.FormRowTextField(
+              controller: _url,
+              hintText: context.l10n.requiredField,
+              keyboardType: TextInputType.url,
+              textInputAction: TextInputAction.done,
+              onChanged: (_) => setState(() => _invalid = false),
+            ),
+          ),
+        ],
+      ),
+    ],
+  );
+}
+
+class _SourceParameterSection extends StatelessWidget {
+  const _SourceParameterSection({
+    required this.parameter,
+    required this.controller,
+    required this.invalid,
+    required this.label,
+    required this.description,
+    required this.onChanged,
+    this.enabled = true,
+    this.options,
+  });
+
+  final ManifestParameter parameter;
+  final TextEditingController controller;
+  final bool invalid;
+  final bool enabled;
+  final String label;
+  final String description;
+  final List<(String, String)>? options;
+  final VoidCallback onChanged;
+
+  @override
+  Widget build(BuildContext context) => KeyedSubtree(
+    key: ValueKey('source-parameter-${parameter.key}'),
+    child: ui.generateSection(
+      items: [
+        if (options case final choices?)
+          flapp.FormRowSelect<String>(
+            title: label,
+            value: controller.text,
+            options: choices,
+            enabled: enabled,
+            onChanged: (value) {
+              controller.text = value!;
+              onChanged();
+            },
+          )
+        else if (parameter.type == ManifestParameterType.boolean)
+          flapp.FormRowSwitch(
+            title: label,
+            value:
+                controller.text.toLowerCase() == 'true' ||
+                controller.text == '1',
+            onChanged: enabled
+                ? (value) {
+                    controller.text = '$value';
+                    onChanged();
+                  }
+                : null,
+          )
+        else
+          flapp.FormRow(
+            title: label,
+            invalid: invalid,
+            trailing: parameter.isSecret
+                ? flapp.FormRowSecretTextField(
+                    controller: controller,
+                    hintText: parameter.required
+                        ? context.l10n.requiredField
+                        : context.l10n.optional,
+                    enabled: enabled,
+                    keyboardType: parameter.type == ManifestParameterType.number
+                        ? TextInputType.number
+                        : TextInputType.text,
+                    onChanged: (_) => onChanged(),
+                  )
+                : flapp.FormRowTextField(
+                    controller: controller,
+                    hintText: parameter.required
+                        ? context.l10n.requiredField
+                        : context.l10n.optional,
+                    enabled: enabled,
+                    keyboardType: parameter.type == ManifestParameterType.number
+                        ? TextInputType.number
+                        : TextInputType.text,
+                    onChanged: (_) => onChanged(),
+                  ),
+          ),
+      ],
+      footer: description.isEmpty ? null : description,
+    ),
   );
 }

@@ -106,7 +106,7 @@ extension CloudPluginUpdates on CloudService {
     await _validatePluginPurificationFile(target, allowMissing: true);
     if (!await target.exists() ||
         !listEquals(await target.readAsBytes(), snapshot._bytes)) {
-      await atomicWrite(target, snapshot._bytes);
+      await writeBytesAtomic(target, snapshot._bytes);
     }
     _pluginRevision.value++;
     pluginStatus = await inspectPlugin();
@@ -192,9 +192,30 @@ extension CloudPluginUpdates on CloudService {
     TaskContext? context,
   }) async {
     context?.checkCancelled();
-    final release = repository.host == RepositoryHost.gitee
-        ? await _giteePluginRelease(repository, context: context)
-        : await _githubPluginRelease(repository);
+    final source = await RepositoryReleaseClient(client)
+        .latest(repository, task: context);
+    if (source == null) {
+      throw const FormatException('No CloudRedirect DLL release found');
+    }
+    Uri? assetUrl(String name) => source.assets
+        .where((asset) => asset.name.toLowerCase() == name)
+        .map((asset) => asset.url)
+        .firstOrNull;
+    final dll = assetUrl('cloud_redirect.dll');
+    final checksum = assetUrl('cloud_redirect.dll.sha256');
+    if (dll == null || checksum == null) {
+      throw const FormatException(
+        'CloudRedirect release requires DLL and SHA256',
+      );
+    }
+    final release = CloudPluginRelease(
+      repository: repository,
+      tag: source.tag,
+      dllUrl: dll,
+      checksumUrl: checksum,
+      notes: source.notes,
+      publishedAt: source.publishedAt,
+    );
     context?.checkCancelled();
     if (pluginRepository != repository.value) {
       throw StateError(
@@ -221,140 +242,6 @@ extension CloudPluginUpdates on CloudService {
     return currentVersion == null ||
         sourceChanged ||
         compareVersions(release.tag, currentVersion) > 0;
-  }
-
-  Future<CloudPluginRelease> _githubPluginRelease(
-    ReleaseRepository repository,
-  ) async {
-    final response = await client
-        .get(repository.api('/releases/latest'), headers: repository.headers)
-        .timeout(const Duration(seconds: 30));
-    if (response.statusCode != 200) {
-      throw HttpException(
-        'CloudRedirect release lookup HTTP ${response.statusCode}',
-        uri: repository.api('/releases/latest'),
-      );
-    }
-    final value = jsonDecode(utf8.decode(response.bodyBytes));
-    return _pluginReleaseFromJson(repository, value);
-  }
-
-  // Match OpenSteamTool's Gitee release-page query. Gitee's public pages can
-  // serve release attachments even when anonymous API access is restricted.
-  Future<CloudPluginRelease> _giteePluginRelease(
-    ReleaseRepository repository, {
-    TaskContext? context,
-  }) async {
-    final response = await client
-        .get(
-          repository.releasesPage,
-          headers: const {'User-Agent': 'FlSteamLua', 'Accept': 'text/html'},
-        )
-        .timeout(const Duration(seconds: 30));
-    if (response.statusCode == 200) {
-      final document = html.parse(utf8.decode(response.bodyBytes));
-      final releases = document.querySelectorAll('.release-tag-item');
-      for (final element in releases) {
-        context?.checkCancelled();
-        final tag = element.attributes['data-tag'];
-        if (tag == null || tag.isEmpty) continue;
-        Uri? dll;
-        Uri? checksum;
-        for (final link in element.querySelectorAll(
-          '.releases-download-list .item a[href]',
-        )) {
-          final url = repository.webUrl.resolve(link.attributes['href']!);
-          if (!repository.ownsReleaseAsset(url)) continue;
-          switch (url.pathSegments.last.toLowerCase()) {
-            case 'cloud_redirect.dll':
-              dll = url;
-            case 'cloud_redirect.dll.sha256':
-              checksum = url;
-          }
-        }
-        if (dll != null && checksum != null) {
-          return CloudPluginRelease(
-            repository: repository,
-            tag: tag,
-            dllUrl: dll,
-            checksumUrl: checksum,
-            notes: element.querySelector('textarea')?.text.trim() ?? '',
-          );
-        }
-      }
-      if (releases.isNotEmpty ||
-          document.querySelector('.releases-layout') != null) {
-        throw const FormatException('No CloudRedirect DLL release found');
-      }
-    }
-    final apiResponse = await client
-        .get(repository.releases(), headers: repository.headers)
-        .timeout(const Duration(seconds: 30));
-    if (apiResponse.statusCode != 200) {
-      throw HttpException(
-        'CloudRedirect release lookup HTTP ${apiResponse.statusCode}',
-        uri: repository.releases(),
-      );
-    }
-    final values = jsonDecode(utf8.decode(apiResponse.bodyBytes));
-    if (values is! List) {
-      throw const FormatException('Invalid CloudRedirect release list');
-    }
-    for (final value in values) {
-      if (value is Map<String, dynamic> && value['draft'] != true) {
-        final assets = value['assets'];
-        if (assets is! List ||
-            !assets.any(
-              (asset) => asset is Map && asset['name'] == 'cloud_redirect.dll',
-            )) {
-          continue;
-        }
-        return _pluginReleaseFromJson(repository, value);
-      }
-    }
-    throw const FormatException('No CloudRedirect DLL release found');
-  }
-
-  CloudPluginRelease _pluginReleaseFromJson(
-    ReleaseRepository repository,
-    dynamic value,
-  ) {
-    if (value is! Map<String, dynamic> ||
-        value['tag_name'] is! String ||
-        (value['tag_name'] as String).trim().isEmpty ||
-        value['draft'] == true) {
-      throw const FormatException('Invalid CloudRedirect release response');
-    }
-    final tag = (value['tag_name'] as String).trim();
-    final assets = value['assets'];
-    Uri? assetUrl(String name) {
-      if (assets is! List) return null;
-      for (final asset in assets) {
-        if (asset is! Map || asset['name'] != name) continue;
-        final raw = asset['browser_download_url'];
-        final url = raw is String ? Uri.tryParse(raw) : null;
-        if (url != null && repository.ownsReleaseAsset(url)) return url;
-      }
-      return null;
-    }
-
-    final dll = assetUrl('cloud_redirect.dll');
-    final checksum = assetUrl('cloud_redirect.dll.sha256');
-    if (dll == null || checksum == null) {
-      throw const FormatException(
-        'CloudRedirect release requires DLL and SHA256',
-      );
-    }
-    return CloudPluginRelease(
-      repository: repository,
-      tag: tag,
-      dllUrl: dll,
-      checksumUrl: checksum,
-      notes: value['body'] as String? ?? '',
-      publishedAt: DateTime.tryParse(
-        (value['published_at'] ?? value['created_at']) as String? ?? '',
-      ),
-    );
   }
 
   Future<void> installPlugin({
@@ -419,7 +306,7 @@ extension CloudPluginUpdates on CloudService {
         'cache/cloud-plugin/${candidate.cacheKey(expected)}/cloud_redirect.dll',
       ),
     );
-    await atomicWrite(staged, bytes);
+    await writeBytesAtomic(staged, bytes);
     await validateCandidate?.call(staged.path);
     context?.checkCancelled();
     if (pluginRepository != selected.value) {
@@ -450,7 +337,7 @@ extension CloudPluginUpdates on CloudService {
       var metadataChanged = false;
       try {
         await Directory(syncPath).create(recursive: true);
-        await atomicWrite(target, bytes);
+        await writeBytesAtomic(target, bytes);
         dllChanged = true;
         await _writeConfig({
           'provider': provider,
@@ -458,7 +345,7 @@ extension CloudPluginUpdates on CloudService {
           'auto_update_dll': false,
         });
         configChanged = true;
-        await atomicWrite(
+        await writeBytesAtomic(
           metadata,
           utf8.encode(
             jsonEncode({
@@ -491,7 +378,7 @@ extension CloudPluginUpdates on CloudService {
 
   Future<void> _restorePluginFile(File file, List<int>? previous) async {
     if (previous != null) {
-      await atomicWrite(file, previous);
+      await writeBytesAtomic(file, previous);
     } else if (await file.exists()) {
       await file.delete();
     }

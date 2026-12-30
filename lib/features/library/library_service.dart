@@ -19,6 +19,7 @@ import 'package:win32_registry/win32_registry.dart';
 
 import '../../core/app_paths.dart';
 import '../../core/async_setting.dart';
+import '../../core/atomic_file.dart';
 import '../../core/game_entry.dart';
 import '../../core/game_launch_mode.dart';
 import '../../core/resource_coordinator.dart';
@@ -963,7 +964,7 @@ class LibraryService extends ChangeNotifier {
           appId: appId,
         );
       }
-      await _atomicWrite(file, utf8.encode(after));
+      await writeBytesAtomic(file, utf8.encode(after));
       await refreshLuaApps([appId]);
       return (before, after);
     });
@@ -1096,7 +1097,7 @@ class LibraryService extends ChangeNotifier {
               skipped.add(destination.path);
               return;
             }
-            await _atomicWrite(destination, bytes);
+            await writeBytesAtomic(destination, bytes);
             written.add(destination.path);
           },
         );
@@ -1702,7 +1703,7 @@ class LibraryService extends ChangeNotifier {
         await fileRecovery.capture(target, operation: 'contentImport');
       }
       await target.parent.create(recursive: true);
-      await _atomicWrite(target, bytes);
+      await writeBytesAtomic(target, bytes);
       written.add(target.path);
       if (extension == '.lua') {
         await refreshLuaApps([
@@ -2102,7 +2103,7 @@ class LibraryService extends ChangeNotifier {
           throw StateError('The saved Steam account no longer exists');
         }
         users.remove(account.steamId);
-        await _atomicWrite(file, utf8.encode(Kv1.stringify(parsed)));
+        await writeBytesAtomic(file, utf8.encode(Kv1.stringify(parsed)));
         await refreshAccounts();
         await refreshOfflineMode();
       },
@@ -2180,7 +2181,7 @@ class LibraryService extends ChangeNotifier {
       );
       config[key] = language;
     }
-    await _atomicWrite(file, utf8.encode(Kv1.stringify(manifest)));
+    await writeBytesAtomic(file, utf8.encode(Kv1.stringify(manifest)));
   }
 
   File? _spacewarManifestFile() {
@@ -2296,7 +2297,7 @@ class LibraryService extends ChangeNotifier {
     try {
       if (exists || updated.trim().isNotEmpty) {
         if (exists) await _setFileReadOnly(file, false);
-        await _atomicWrite(file, utf8.encode(updated));
+        await writeBytesAtomic(file, utf8.encode(updated));
         await _setFileReadOnly(
           file,
           value.disableUpdateCheck || value.disableForcedUpdate,
@@ -2375,7 +2376,7 @@ class LibraryService extends ChangeNotifier {
         if (steam != null) {
           steam['AlwaysShowUserChooser'] = '1';
           steam['RememberPassword'] = '0';
-          await _atomicWrite(config, utf8.encode(Kv1.stringify(parsed)));
+          await writeBytesAtomic(config, utf8.encode(Kv1.stringify(parsed)));
         }
       } on FormatException {
         // Steam will still open its own login flow if config.vdf is unreadable.
@@ -2390,7 +2391,7 @@ class LibraryService extends ChangeNotifier {
         value['AutoLogin'] = '0';
         value['MostRecent'] = '0';
       }
-      await _atomicWrite(usersFile, utf8.encode(Kv1.stringify(parsed)));
+      await writeBytesAtomic(usersFile, utf8.encode(Kv1.stringify(parsed)));
     }
     final steamKey = Registry.openPath(
       RegistryHive.currentUser,
@@ -2570,7 +2571,7 @@ class LibraryService extends ChangeNotifier {
             value['SkipOfflineModeWarning'] = offline ? '1' : '0';
           }
         }
-        await _atomicWrite(loginFile, utf8.encode(Kv1.stringify(parsed)));
+        await writeBytesAtomic(loginFile, utf8.encode(Kv1.stringify(parsed)));
         await _writeAutoLogin(accountName);
         _offlineStateFor(_offlineRoot).acceptConfirmed(offline);
         await settings.set('offlineMode', offline);
@@ -2679,7 +2680,7 @@ class LibraryService extends ChangeNotifier {
     if (recent == null) throw StateError('No recently signed-in Steam account');
     recent['WantsOfflineMode'] = offline ? '1' : '0';
     recent['SkipOfflineModeWarning'] = offline ? '1' : '0';
-    await _atomicWrite(file, utf8.encode(Kv1.stringify(parsed)));
+    await writeBytesAtomic(file, utf8.encode(Kv1.stringify(parsed)));
     _offlineStateFor(root).acceptConfirmed(offline);
     await settings.set('offlineMode', offline);
     return offline;
@@ -2777,8 +2778,7 @@ class LibraryService extends ChangeNotifier {
           ? Map<String, dynamic>.from(records['$appId'] as Map)
           : <String, dynamic>{};
       records['$appId'] = {...current, ...changes};
-      await file.parent.create(recursive: true);
-      await _atomicWrite(
+      await writeBytesAtomic(
         file,
         utf8.encode(const JsonEncoder.withIndent('  ').convert(records)),
       );
@@ -2788,18 +2788,6 @@ class LibraryService extends ChangeNotifier {
       onError: (Object error, StackTrace stack) {},
     );
     return write;
-  }
-
-  static Future<void> _atomicWrite(File file, List<int> bytes) async {
-    final temporary = File(
-      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
-    );
-    try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(file.path);
-    } finally {
-      if (await temporary.exists()) await temporary.delete();
-    }
   }
 
   static Future<void> _rejectLinkedParents(String root, String target) async {

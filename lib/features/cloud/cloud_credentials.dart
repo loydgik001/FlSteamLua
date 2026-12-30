@@ -4,6 +4,8 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/atomic_file.dart';
+
 typedef CredentialTransform = Uint8List Function(Uint8List data);
 
 class CredentialCodec {
@@ -48,24 +50,11 @@ class CloudCredentialStore {
     final bytes = codec.protect(
       Uint8List.fromList(utf8.encode(jsonEncode(value))),
     );
-    await atomicWrite(File(path(provider)), bytes);
+    await writeBytesAtomic(File(path(provider)), bytes);
   }
 
   Future<void> signOut(String provider) async {
     final file = File(path(provider));
     if (await file.exists()) await file.delete();
-  }
-}
-
-Future<void> atomicWrite(File file, List<int> bytes) async {
-  await file.parent.create(recursive: true);
-  final temp = File(
-    '${file.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
-  );
-  try {
-    await temp.writeAsBytes(bytes, flush: true);
-    await temp.rename(file.path);
-  } finally {
-    if (await temp.exists()) await temp.delete();
   }
 }

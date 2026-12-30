@@ -2,10 +2,25 @@
 
 Content sources run in an isolated QuickJS environment and return Lua, depot manifests or manifest request codes through host APIs. Configuration and authorization are stored per source. Clicking a source opens its configuration; editing is a separate action. Scripts have no direct filesystem bridge.
 
+## Online query sources and database sources
+
+Online query sources declare `// @type query` and fetch game content by AppID on demand. Repository templates are online query sources. Configure `repository` (`owner/repo`) and the optional password parameter `token` (GitHub Token), then `download(ctx)` fetches Lua or manifests for `ctx.params.appid` and returns the file objects described in this guide. Template scripts own repository URLs, headers, decoding and provider differences.
+
+Online query sources created from templates or imported by you can be renamed in their configuration page. Saving writes the name to the script's `@name` metadata, so it remains available when you reopen the app.
+
+Use a database source declaring `// @type database` when you need a persistent key database, scheduled updates and offline Lua generation. Database sources implement `update`, `query` and `download`; the app protects and saves their databases per source. Their result contract differs from online query sources. See the [database-source guide](editor_subscription_url_en.md).
+
+## Upgrading old query scripts
+
+Custom online query scripts saved by version 0.1.47 or earlier may have no type declaration. Exit the app before upgrading, back up `data/manifest-scripts/*.js` in the current storage directory, and use a text editor to add `// @type query` at the top of each script that lacks a type declaration. Do not add a duplicate declaration.
+
+The new version requires an explicit type. An old script without it prevents online query sources from initializing. Bundled scripts already declare their type. Apply the same steps to built-in scripts you edited. Reconfigure old URL subscriptions using [the database-source guide](editor_subscription_url_en.md#upgrading-from-0147-or-earlier).
+
 ## A complete Lua source
 
 ```javascript
 // @id example-lua
+// @type query
 // @name Example Lua source
 // @version 2.0.0
 // @description Download Lua from your own service
@@ -47,6 +62,8 @@ Metadata uses separate `// @...` comment lines. `@id` is required: 1–64 charac
 
 | Declaration | Purpose |
 | --- | --- |
+| `@type query` | Online query source, fetching game content on demand |
+| `@type database` | Database source, persisting data and updating it on a schedule |
 | `@provides lua` | Returns Lua |
 | `@provides manifest` | Returns manifest data; requires manifest types below |
 | `@provides lua,manifest` | Supplies both content categories |
@@ -54,7 +71,7 @@ Metadata uses separate `// @...` comment lines. `@id` is required: 1–64 charac
 | `@manifest-types ids` | Returns depot/manifest version bindings |
 | `@manifest-types codes` | Returns manifest request codes |
 
-Combine manifest types with commas. `@manifest-types` requires the `manifest` capability. Do not repeat the `@provides` or `@manifest-types` declaration. New scripts should declare capabilities explicitly.
+Declare `@type` explicitly as `database` or `query`, without repeating it. Combine manifest types with commas. `@manifest-types` requires the `manifest` capability. Do not repeat the `@provides` or `@manifest-types` declaration. New scripts should declare capabilities explicitly.
 
 `@param` uses `name attribute=value...`; quote values containing spaces. Names start with a letter or underscore, contain only letters, digits and underscores, and must be unique. Attributes include `type`, `label`, `description` (or `desc`), `required=true` and `default`.
 

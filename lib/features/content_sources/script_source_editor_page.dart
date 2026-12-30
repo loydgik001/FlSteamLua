@@ -95,6 +95,9 @@ class _ScriptSourceEditorPageState extends State<ScriptSourceEditorPage> {
   void _validate() {
     try {
       final definition = ManifestScriptParser.parse(_editor.text);
+      if (definition.kind != ContentSourceKind.query) {
+        throw const FormatException('This source is not a query source');
+      }
       if (definition.id != widget.sourceId) {
         throw FormatException(
           'Script ID changed from ${widget.sourceId} to ${definition.id}',

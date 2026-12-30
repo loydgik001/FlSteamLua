@@ -1,6 +1,7 @@
 // Adapted from Fluent-Steam-Lua (zlib); rewritten for async FlSteamLua host.
 // @name Hubcap
 // @id hubcap
+// @type query
 // @provides lua,manifest
 // @manifest-types files
 // @description 通过 HubcapDB 的 v1 API 下载 AppID 的 Lua 或清单 zip。认证使用网站生成的 API Key（Authorization: Bearer）。

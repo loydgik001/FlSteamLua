@@ -186,6 +186,29 @@ void main() {
         if (request.url.host == 'gitee.com' && giteeOffline) {
           return http.Response('offline', 503);
         }
+        if (request.url.host == 'gitee.com' &&
+            request.url.path.startsWith('/api/v5/')) {
+          return http.Response(
+            jsonEncode([
+              {
+                'tag_name': latestTag,
+                'body': 'fixture release',
+                'assets': [
+                  for (final name in [
+                    'cloud_redirect.dll',
+                    'cloud_redirect.dll.sha256',
+                  ])
+                    {
+                      'name': name,
+                      'browser_download_url':
+                          'https://gitee.com/LoyDgIk/CloudRedirect/releases/download/$latestTag/$name',
+                    },
+                ],
+              },
+            ]),
+            200,
+          );
+        }
         if (request.url.path.endsWith('.sha256')) {
           return http.Response(
             '${sha256.convert(downloadedDll)}  cloud_redirect.dll\n',

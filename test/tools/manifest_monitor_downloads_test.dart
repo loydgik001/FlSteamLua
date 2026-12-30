@@ -108,7 +108,7 @@ void main() {
   }) => ContentSourceDefinition(
     id: id,
     name: id,
-    kind: ContentSourceKind.script,
+    kind: ContentSourceKind.query,
     capabilities: capabilities,
     enabled: enabled,
     configurationComplete: configured,

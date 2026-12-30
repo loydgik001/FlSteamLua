@@ -293,7 +293,7 @@
   "steamPurificationInvalidDirectory": "Choose a regular Steam installation folder containing steam.exe. Linked folders and system roots cannot be purified.",
   "steamPurificationRestoreFailed": "Could not restore the installed core or plugin. Steam has not been restarted. Check the task log before reinstalling the affected component.",
   "githubMirrorSmart": "Smart (default)",
-  "githubMirrorSmartDescription": "Available only when no Windows system proxy or active VPN virtual adapter is detected and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until an actual download is slow, which triggers a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.",
+  "githubMirrorSmartDescription": "Available only when the effective request does not use a proxy (Dart proxy is Direct, or System mode has no enabled Windows system proxy), no active VPN virtual adapter is detected, and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until a failed or slow download clears it for a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.",
   "quickStartSkip": "Skip setup",
   "quickStartBack": "Back",
   "quickStartNext": "Next",
@@ -1929,7 +1929,7 @@
       }
     }
   },
-  "updateKeySubscriptionsAutomatically": "Update key subscriptions automatically",
+  "updateKeySubscriptionsAutomatically": "Update database sources automatically",
   "whenEnabledCheckEnabledSubscriptionsHourlyAndDownloadUpdatesWhenTheirSourceIntervalIs": "When enabled, check enabled subscriptions hourly and download updates when their source interval is due.",
   "newVersion": "New version {version}",
   "@newVersion": {
@@ -2192,14 +2192,60 @@
   "manifestSources": "Manifests",
   "enabledSources": "Enabled",
   "failedSources": "Needs attention",
-  "subscriptionSource": "Key subscription",
-  "scriptSource": "JS script",
-  "localSource": "Local",
+  "databaseSource": "Database source",
+  "databaseDetails": "Database details",
+  "databaseRecordCount": "Total records",
+  "databaseRecordUnit": "{count, plural, one{record} other{records}}",
+  "@databaseRecordUnit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "databaseCollectionCount": "Collections",
+  "databaseValueDataSize": "Value data size",
+  "databaseCollections": "Collections",
+  "databaseCollectionSummary": "{recordCount} records · Value data {valueSize}",
+  "@databaseCollectionSummary": {
+    "placeholders": {
+      "recordCount": { "type": "int", "format": "decimalPattern" },
+      "valueSize": { "type": "String" }
+    }
+  },
+  "databaseRecentUpdate": "Last update",
+  "databaseAddedRecords": "Added",
+  "databaseRemovedRecords": "Removed",
+  "databaseChangedRecords": "Changed",
+  "databaseSkippedRecords": "Skipped",
+  "databaseUpdateStatisticsScope": "Changes in Depot keys and App tokens from the last update.",
+  "databaseNoUpdateStatistics": "No update statistics yet",
+  "databaseNoCollections": "No collection records yet",
+  "databaseNotUpdatedDescription": "This source has no saved database records yet. Update the source, then refresh to view them.",
+  "databaseLastUpdated": "Updated at",
+  "databaseRevision": "Database revision",
+  "databaseManualUpdates": "Manual updates only",
+  "databaseStatus": "Database status",
+  "sourceType": "Type",
+  "sourceOrigin": "Script origin",
+  "builtInSource": "Built-in",
+  "databaseSharedFile": "Shared database file",
+  "databaseSharedFileSize": "Shared file size",
+  "databaseEncryption": "Database encryption",
+  "databaseSqlCipher": "SQLCipher",
+  "databaseSharedFileDescription": "File size is for the main database shared by all sources and excludes WAL files. Value data sizes cover only this source's JSON values, excluding record keys and database overhead.",
+  "databaseDepotKeys": "Depot keys",
+  "databaseAppTokens": "App tokens",
+  "querySource": "Online query source",
   "manifestIds": "Manifest IDs",
   "manifestFiles": "Manifest files",
   "addContentSource": "Add content source",
-  "addSubscriptionSource": "Add key subscription",
-  "importScriptSource": "Import JS content source",
+  "newContentSource": "New content source",
+  "newDatabaseSource": "Blank database source",
+  "newQuerySource": "Blank online query source",
+  "createSourceFromTemplate": "Create from template",
+  "databaseTemplate": "Database template",
+  "repositoryContentSource": "GitHub repository query",
+  "importScriptSource": "Import from local JS file",
+  "importScriptFromUrl": "Import from URL",
   "importLocalContent": "Import local content",
   "editSource": "Edit",
   "editScript": "Edit script",
@@ -2223,6 +2269,24 @@
   "noContentSources": "No content sources yet",
   "contentImport": "Add to Lua library",
   "contentImportDlcSelection": "Choose DLC to include",
+  "contentImportDlcValidationFailed": "Selected DLC content is incomplete.",
+  "contentImportDlcInvalidAppIds": "DLCs that cannot be attached or are missing content: {ids}",
+  "@contentImportDlcInvalidAppIds": {
+    "placeholders": {
+      "ids": {
+        "type": "String"
+      }
+    }
+  },
+  "contentImportDlcInvalidDepotIds": "Depots with missing or mismatched keys: {ids}",
+  "@contentImportDlcInvalidDepotIds": {
+    "placeholders": {
+      "ids": {
+        "type": "String"
+      }
+    }
+  },
+  "contentImportDlcReconfirm": "Invalid selections were cleared. Confirm the DLC selection again before previewing.",
   "contentImportDlcSelectionSummary": "{selected}/{total} selected",
   "@contentImportDlcSelectionSummary": {
     "placeholders": {
@@ -2318,21 +2382,18 @@
   "sourceName": "Name",
   "depotKeysUrl": "Depot keys JSON URL",
   "appTokensUrl": "App tokens JSON URL",
-  "addressSourceMode": "Address source",
-  "useFixedLinks": "Fixed links",
-  "useDynamicScript": "Script",
-  "dynamicSubscriptionSource": "Dynamic address script",
-  "editDynamicScript": "Edit dynamic script",
-  "dynamicSubscriptionScriptConfigured": "Configured",
+  "dynamicSubscriptionSource": "Database script",
   "dynamicSubscriptionScriptNotConfigured": "Not configured",
-  "dynamicSubscriptionScriptDescription": "Runs custom JavaScript before every update. Define async function download(ctx) and return depotKeysUrl and tokenKeysUrl.",
+  "dynamicSubscriptionScriptDescription": "The settings below come from the script's @param metadata.",
+  "invalidSubscriptionScript": "The script needs valid metadata with @type database and update(ctx), query(ctx) and download(ctx) entry points.",
   "sourceUpdateInterval": "Update interval (hours)",
   "sourceEnabled": "Enable this content source",
   "requiredField": "Required",
   "invalidUrl": "Enter an HTTP or HTTPS URL",
   "invalidUpdateInterval": "Enter a whole number from 0 to 8760.",
   "sourceTestSucceeded": "Test succeeded",
-  "sourceUpdateComplete": "Update complete",
+  "sourceTestFailed": "Test failed",
+  "sourceUpdateComplete": "Updated",
   "includeDlc": "Include DLC",
   "pinManifestVersions": "Pin manifest versions",
   "refreshContentMetadata": "Refresh depot metadata online",
@@ -2464,7 +2525,6 @@
   "stopSteam": "Close Steam",
   "restartSteam": "Restart Steam",
   "downloadsKernelAndAccount": "Downloads, kernel and account",
-  "manageSubscriptionsScriptsAndTheirLuaManifestIdAndManifestFileCapabilities": "Manage subscriptions, scripts and their Lua, manifest ID and manifest file capabilities.",
   "kernelManager": "Kernel manager",
   "downloadImportOrSwitchKernelsAndRestoreBackups": "Download, import or switch kernels and restore backups.",
   "steamAccountAndExtraction": "Steam account and extraction",
@@ -3420,7 +3480,7 @@
     }
   },
   "httpsUrlRequired": "Enter a valid HTTPS URL.",
-  "subscriptionAutoUpdateScope": "Applies to all subscriptions; each uses its own update interval.",
+  "subscriptionAutoUpdateScope": "Applies to all database sources, each using its own update interval.",
   "subscriptionIntervalDescription": "An interval of 0 means manual updates only. Enable automatic updates above to use the interval.",
   "sourceOutputType": "Content to retrieve",
   "sourceArchiveOutput": "Manifest archive",
@@ -3444,6 +3504,7 @@
   "cloudAddressInvalid": "Enter a complete HTTPS URL, or enable Allow HTTP to use an HTTP URL.",
   "cloudTimeoutInvalid": "Timeout must be from 0 to 300 seconds.",
   "connectionFailedRetry": "Could not connect. Check your network and try again.",
+  "repositoryRequestRateLimited": "The repository request limit has been reached. Try again later.",
   "fileOperationFailedHint": "Could not access the files. Check folder permissions, disk space, and whether a file is in use.",
   "remoteCredentialsRejected": "Remote access was denied. Check your credentials and folder permissions.",
   "remoteLocationMissing": "The remote location was not found. Check the configured address or folder.",

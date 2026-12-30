@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_paths.dart';
+import '../../core/atomic_file.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 import '../network/network_preferences.dart';
@@ -58,6 +59,17 @@ class ManifestSourceService extends ChangeNotifier {
       List.unmodifiable(_sources.values);
   Directory get scriptDirectory => paths.directory('data/manifest-scripts');
 
+  static ManifestSourceDefinition _parseQuery(
+    String script, {
+    bool builtIn = false,
+  }) {
+    final definition = ManifestScriptParser.parse(script, builtIn: builtIn);
+    if (definition.kind != ContentSourceKind.query) {
+      throw const FormatException('This source is not a query source');
+    }
+    return definition;
+  }
+
   Future<void> initialize() async {
     final definitions = <String, ManifestSourceDefinition>{};
     for (final name in [
@@ -73,7 +85,7 @@ class ManifestSourceService extends ChangeNotifier {
       'steammanifestcache',
     ]) {
       final script = await _loadAsset('assets/manifest_sources/$name.js');
-      final definition = ManifestScriptParser.parse(script, builtIn: true);
+      final definition = _parseQuery(script, builtIn: true);
       definitions[definition.id] = definition;
     }
     await scriptDirectory.create(recursive: true);
@@ -81,7 +93,7 @@ class ManifestSourceService extends ChangeNotifier {
       if (file is! File || p.extension(file.path).toLowerCase() != '.js') {
         continue;
       }
-      final definition = ManifestScriptParser.parse(await file.readAsString());
+      final definition = _parseQuery(await file.readAsString(encoding: utf8));
       final existing = definitions[definition.id];
       if (existing != null && !existing.builtIn) {
         throw FormatException('Duplicate manifest source ID: ${definition.id}');
@@ -91,6 +103,7 @@ class ManifestSourceService extends ChangeNotifier {
               id: definition.id,
               name: definition.name,
               script: definition.script,
+              kind: definition.kind,
               description: definition.description,
               homepage: definition.homepage,
               author: definition.author,
@@ -177,8 +190,39 @@ class ManifestSourceService extends ChangeNotifier {
   ManifestSourceConfig configFor(String sourceId) =>
       _configs[sourceId] ?? const ManifestSourceConfig();
 
-  Future<void> saveConfig(String sourceId, Map<String, String> values) async {
+  Future<void> saveConfig(
+    String sourceId,
+    Map<String, String> values, {
+    String? name,
+  }) async {
     final source = _source(sourceId);
+    ManifestSourceDefinition? renamed;
+    final normalizedName = name?.trim();
+    if (normalizedName != null) {
+      if (normalizedName.isEmpty || name!.contains(RegExp(r'[\r\n\u0000]'))) {
+        throw const FormatException('Invalid content source name');
+      }
+      if (normalizedName != source.name) {
+        if (source.builtIn) {
+          throw StateError(
+            'The name of a bundled query source cannot be changed',
+          );
+        }
+        final declaration = RegExp(
+          r'^[ \t]*//[ \t]*@name(?:[ \t]+[^\r\n]*)?[ \t]*$',
+          multiLine: true,
+          caseSensitive: false,
+        );
+        renamed = _parseQuery(
+          declaration.hasMatch(source.script)
+              ? source.script.replaceFirst(
+                  declaration,
+                  '// @name $normalizedName',
+                )
+              : '// @name $normalizedName\n${source.script}',
+        );
+      }
+    }
     final persisted = <String, String>{};
     for (final parameter in source.parameters.where(
       (parameter) => !parameter.isAppId,
@@ -193,10 +237,39 @@ class ManifestSourceService extends ChangeNotifier {
       }
       persisted[parameter.key] = value;
     }
+    final previousConfig = _configs[sourceId];
     _configs[sourceId] = ManifestSourceConfig(
       values: Map.unmodifiable(persisted),
     );
-    await _save();
+    File? scriptFile;
+    String? previousScript;
+    var scriptWritten = false;
+    try {
+      if (renamed != null) {
+        scriptFile = scriptFileFor(sourceId);
+        previousScript = await scriptFile.exists()
+            ? await scriptFile.readAsString(encoding: utf8)
+            : null;
+        await writeStringAtomic(scriptFile, renamed.script);
+        scriptWritten = true;
+      }
+      await _save();
+    } catch (_) {
+      if (previousConfig == null) {
+        _configs.remove(sourceId);
+      } else {
+        _configs[sourceId] = previousConfig;
+      }
+      if (scriptWritten) {
+        if (previousScript == null) {
+          await scriptFile!.delete();
+        } else {
+          await writeStringAtomic(scriptFile!, previousScript);
+        }
+      }
+      rethrow;
+    }
+    if (renamed != null) _sources[sourceId] = renamed;
     notifyListeners();
   }
 
@@ -571,17 +644,69 @@ class ManifestSourceService extends ChangeNotifier {
     return output;
   }
 
-  Future<void> importScript(File file) async {
-    final script = await file.readAsString();
-    final definition = ManifestScriptParser.parse(script);
+  Future<String> downloadScript(String address) async {
+    final uri = Uri.tryParse(address.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !uri.hasAuthority ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty) {
+      throw const FormatException(
+        'Content source scripts require an HTTPS URL',
+      );
+    }
+    final response = await ManifestHttpHost(_client).request({
+      'method': 'GET',
+      'url': uri.toString(),
+      'options': {'responseType': 'base64', 'maxBytes': 1024 * 1024},
+    });
+    return utf8.decode(base64Decode(response['base64'] as String));
+  }
+
+  Future<void> importScript(File file) async =>
+      importScriptText(await file.readAsString(encoding: utf8));
+
+  Future<void> importScriptText(String script) async {
+    final definition = _parseQuery(script);
     if (_sources.containsKey(definition.id)) {
       throw const FormatException('A source with this ID already exists');
     }
     await scriptDirectory.create(recursive: true);
     await File(p.join(scriptDirectory.path, '${definition.id}.js'))
-        .writeAsString(script, flush: true);
+        .writeAsString(script, encoding: utf8, flush: true);
     _sources[definition.id] = definition;
     notifyListeners();
+  }
+
+  Future<ManifestSourceDefinition> createFromTemplate(
+    String templateAsset, {
+    String? name,
+  }) async {
+    var script = await _loadAsset(templateAsset);
+    final template = _parseQuery(script);
+    var suffix = DateTime.now().microsecondsSinceEpoch;
+    var id = '${template.id}_$suffix';
+    while (_sources.containsKey(id)) {
+      id = '${template.id}_${++suffix}';
+    }
+    script = script.replaceFirst(
+      RegExp(r'^\s*//\s*@id\s+[^\r\n]+', multiLine: true),
+      '// @id $id',
+    );
+    if (name != null) {
+      if (name.trim().isEmpty || name.contains(RegExp(r'[\r\n]'))) {
+        throw const FormatException('Invalid content source name');
+      }
+      script = script.replaceFirst(
+        RegExp(r'^\s*//\s*@name\s+[^\r\n]+', multiLine: true),
+        '// @name ${name.trim()}',
+      );
+    }
+    final definition = ManifestScriptParser.parse(script);
+    await writeStringAtomic(scriptFileFor(id), script);
+    _sources[id] = definition;
+    notifyListeners();
+    return definition;
   }
 
   String scriptFor(String sourceId) => _source(sourceId).script;
@@ -591,18 +716,20 @@ class ManifestSourceService extends ChangeNotifier {
 
   Future<void> saveScript(String sourceId, String script) async {
     final existing = _source(sourceId);
-    final definition = ManifestScriptParser.parse(script);
+    final definition = _parseQuery(script);
     if (definition.id != sourceId) {
       throw FormatException(
         'Script ID changed from $sourceId to ${definition.id}',
       );
     }
     await scriptDirectory.create(recursive: true);
-    await scriptFileFor(sourceId).writeAsString(script, flush: true);
+    await scriptFileFor(sourceId)
+        .writeAsString(script, encoding: utf8, flush: true);
     _sources[sourceId] = ManifestSourceDefinition(
       id: definition.id,
       name: definition.name,
       script: definition.script,
+      kind: definition.kind,
       description: definition.description,
       homepage: definition.homepage,
       author: definition.author,

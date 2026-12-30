@@ -1,5 +1,6 @@
 // @name 听雨的蛙云清单
 // @id liushuile
+// @type query
 // @provides lua
 // @description 在浏览器使用 Steam 登录后自动授权，按 AppID 下载 Lua 清单。
 // @author FlSteamLua

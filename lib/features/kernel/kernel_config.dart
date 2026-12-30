@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:toml/toml.dart';
 
+import '../../core/atomic_file.dart';
 import '../../core/resource_coordinator.dart';
 
 /// The core reads only this file. Preserve unrelated keys and comments when
@@ -45,14 +46,7 @@ class KernelConfig {
         final original = '${hasBom ? '\uFEFF' : ''}${utf8.decode(bytes)}';
         final updated = await transform(original);
         decode(updated);
-        final temporary = File('${target.path}.$pid.tmp');
-        try {
-          await target.parent.create(recursive: true);
-          await temporary.writeAsString(updated, encoding: utf8, flush: true);
-          await temporary.rename(target.path);
-        } finally {
-          if (await temporary.exists()) await temporary.delete();
-        }
+        await writeStringAtomic(target, updated);
       },
     );
   }

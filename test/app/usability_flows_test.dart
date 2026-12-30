@@ -64,7 +64,7 @@ class _Registry extends ContentSourceRegistry {
     ContentSourceDefinition(
       id: 'script:fixture',
       name: 'Fixture source',
-      kind: ContentSourceKind.script,
+      kind: ContentSourceKind.query,
       capabilities: {ContentCapability.lua},
     ),
   ];
@@ -101,17 +101,23 @@ class _Importer extends ContentImportService {
   _Importer({required super.library});
   bool? lastOverwrite;
   @override
-  Future<ContentImportPreview> preview(ContentBundle bundle) async =>
-      ContentImportPreview(
-        bundle: bundle,
-        entries: [
-          ContentImportEntry(
-            path: 'fixture/440.lua',
-            artifact: bundle.lua!,
-            exists: true,
-          ),
-        ],
-      );
+  Future<ContentImportPreview> preview(
+    ContentBundle bundle, {
+    DlcAttachmentPlan dlcPlan = const DlcAttachmentPlan.empty(
+      appId: 0,
+      sourceId: '',
+    ),
+  }) async => ContentImportPreview(
+    bundle: bundle,
+    dlcPlan: dlcPlan,
+    entries: [
+      ContentImportEntry(
+        path: 'fixture/440.lua',
+        artifact: bundle.lua!,
+        exists: true,
+      ),
+    ],
+  );
   @override
   Future<ContentImportResult> commit(
     ContentImportPreview preview, {
@@ -216,7 +222,8 @@ void main() {
         supportedLocales: AppLocalizations.supportedLocales,
         localizationsDelegates: appLocalizationsDelegates,
         theme: appui.buildAppTheme(),
-        home: flapp.StatusManager(child: page),
+        builder: (_, child) => flapp.StatusManager(child: child!),
+        home: page,
       ),
     );
     await tester.pumpAndSettle();

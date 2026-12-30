@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/release_repository_client.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/library/kv1.dart';
@@ -250,6 +251,156 @@ void main() {
       expect(second.releases.single.supportedAssets, hasLength(1));
     },
   );
+
+  test(
+    'latest page backs up API rate limiting without inventing asset size',
+    () async {
+      final settings = service.settings;
+      service.close();
+      final requests = <Uri>[];
+      final client = MockClient((request) async {
+        requests.add(request.url);
+        if (request.url.host == 'api.github.com') {
+          return http.Response(
+            '{"message":"API rate limit exceeded"}',
+            403,
+            headers: {'x-ratelimit-remaining': '0'},
+          );
+        }
+        if (request.url.path == '/Detanup01/gbe_fork/releases/latest') {
+          return http.Response(
+            '',
+            302,
+            headers: {'location': '/Detanup01/gbe_fork/releases/tag/v1.2.3'},
+          );
+        }
+        if (request.url.path ==
+            '/Detanup01/gbe_fork/releases/expanded_assets/v1.2.3') {
+          return http.Response('''
+<a href="/Detanup01/gbe_fork/releases/download/v1.2.3/emu-win-release-v1.2.3.zip">
+  emu-win-release-v1.2.3.zip
+</a>
+''', 200);
+        }
+        throw StateError('Unexpected request: ${request.url}');
+      });
+      addTearDown(client.close);
+      service = OfflinePatchService(
+        paths: paths,
+        settings: settings,
+        client: client,
+        ticketRegistry: ticketRegistry,
+      );
+
+      final page = await service.releases();
+
+      expect(requests.map((uri) => uri.host), [
+        'api.github.com',
+        'github.com',
+        'github.com',
+      ]);
+      expect(page.hasMore, isFalse);
+      final asset = page.releases.single.supportedAssets.single;
+      expect(asset.name, 'emu-win-release-v1.2.3.zip');
+      expect(asset.size, isNull);
+      expect(asset.sha256, isNull);
+    },
+  );
+
+  test(
+    'both release transports rate-limited remains an explicit rate limit',
+    () async {
+      final settings = service.settings;
+      service.close();
+      final client = MockClient((request) async {
+        if (request.url.host == 'api.github.com') {
+          return http.Response(
+            'rate limited',
+            403,
+            headers: {'x-ratelimit-remaining': '0'},
+          );
+        }
+        return http.Response('Too many requests', 429);
+      });
+      addTearDown(client.close);
+      service = OfflinePatchService(
+        paths: paths,
+        settings: settings,
+        client: client,
+        ticketRegistry: ticketRegistry,
+      );
+
+      await expectLater(
+        service.releases(),
+        throwsA(isA<RepositoryRateLimitedException>()),
+      );
+    },
+  );
+
+  test(
+    'non-rate-limit release failures keep the existing error code',
+    () async {
+      final settings = service.settings;
+      service.close();
+      final client = MockClient((_) async => http.Response('Unavailable', 503));
+      addTearDown(client.close);
+      service = OfflinePatchService(
+        paths: paths,
+        settings: settings,
+        client: client,
+        ticketRegistry: ticketRegistry,
+      );
+
+      await expectLater(
+        service.releases(),
+        throwsA(
+          isA<OfflinePatchException>()
+              .having((error) => error.code, 'code', 'downloadFailed')
+              .having((error) => error.details, 'details', '503'),
+        ),
+      );
+    },
+  );
+
+  test('invalid release payloads keep the invalidRelease error code', () async {
+    final settings = service.settings;
+    service.close();
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode([
+          {
+            'tag_name': 'v1',
+            'assets': [
+              {
+                'name': 'emu-win-release-v1.zip',
+                'browser_download_url': 'https://example.com/kernel.zip',
+                'size': 1,
+              },
+            ],
+          },
+        ]),
+        200,
+      ),
+    );
+    addTearDown(client.close);
+    service = OfflinePatchService(
+      paths: paths,
+      settings: settings,
+      client: client,
+      ticketRegistry: ticketRegistry,
+    );
+
+    await expectLater(
+      service.releases(),
+      throwsA(
+        isA<OfflinePatchException>().having(
+          (error) => error.code,
+          'code',
+          'invalidRelease',
+        ),
+      ),
+    );
+  });
 
   test('cache installs selected versions directly and keeps tool downloads independent', () async {
     await install('v1');

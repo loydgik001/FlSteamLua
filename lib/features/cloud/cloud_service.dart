@@ -7,16 +7,17 @@ import 'dart:isolate';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import 'package:html/parser.dart' as html;
 import 'package:path/path.dart' as p;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_paths.dart';
 import '../../core/async_setting.dart';
+import '../../core/atomic_file.dart';
 import '../../core/directory_rename.dart';
 import '../../core/download_manager.dart';
 import '../../core/path_links.dart';
 import '../../core/release_repository.dart';
+import '../../core/release_repository_client.dart';
 import '../../core/resource_coordinator.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
@@ -314,7 +315,7 @@ class CloudService extends ChangeNotifier {
           )
           .firstOrNull
           ?.pid;
-      await atomicWrite(
+      await writeBytesAtomic(
         _configFile,
         utf8.encode(const JsonEncoder.withIndent('  ').convert(config)),
       );
@@ -1144,7 +1145,7 @@ class CloudService extends ChangeNotifier {
         throw const FormatException('Invalid Steam CloudRedirect pin config');
       }
       value['cloud_redirect'] = enabled;
-      await atomicWrite(pin, utf8.encode(jsonEncode(value)));
+      await writeBytesAtomic(pin, utf8.encode(jsonEncode(value)));
     }
   }
 
@@ -1334,7 +1335,7 @@ class CloudService extends ChangeNotifier {
           final relative = p.posix.relative(file.path, from: target.path);
           _validateRelative(relative);
           final bytes = await remote.read(file.path);
-          await atomicWrite(
+          await writeBytesAtomic(
             File(p.join(targetDir.path, p.fromUri(Uri(path: relative)))),
             bytes,
           );
@@ -1352,7 +1353,7 @@ class CloudService extends ChangeNotifier {
             p.split(p.relative(file.path, from: target.path)),
           );
           final bytes = await file.readAsBytes();
-          await atomicWrite(
+          await writeBytesAtomic(
             File(p.join(targetDir.path, p.fromUri(Uri(path: relative)))),
             bytes,
           );
@@ -1380,7 +1381,7 @@ class CloudService extends ChangeNotifier {
       });
     }
     final created = DateTime.now().toUtc();
-    await atomicWrite(
+    await writeBytesAtomic(
       File(p.join(preview.backupDirectory, 'manifest.json')),
       utf8.encode(
         jsonEncode({
@@ -1681,7 +1682,7 @@ class CloudService extends ChangeNotifier {
             ),
           ).readAsBytes();
           if (stage != null) {
-            await atomicWrite(
+            await writeBytesAtomic(
               File(p.join(stage.path, p.fromUri(Uri(path: relative)))),
               bytes,
             );
@@ -1846,7 +1847,7 @@ class CloudService extends ChangeNotifier {
           );
           final relative = p.posix.relative(file.path, from: save.path);
           _validateRelative(relative);
-          await atomicWrite(
+          await writeBytesAtomic(
             File(p.join(stage.path, p.fromUri(Uri(path: relative)))),
             await remote.read(file.path),
           );
@@ -1860,7 +1861,7 @@ class CloudService extends ChangeNotifier {
             'Copying save files',
             files.isEmpty ? 1 : (index + 1) / files.length,
           );
-          await atomicWrite(
+          await writeBytesAtomic(
             File(p.join(stage.path, p.relative(file.path, from: save.path))),
             await file.readAsBytes(),
           );

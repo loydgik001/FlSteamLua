@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -74,18 +75,19 @@ class ManifestHttpHost {
 
     Future<Map<String, Object?>> send() async {
       final response = await client.send(request);
-      final bytes = <int>[];
+      final buffer = BytesBuilder(copy: false);
       await for (final chunk in response.stream) {
         task?.checkCancelled();
-        if (bytes.length + chunk.length > maxBytes) {
+        if (buffer.length + chunk.length > maxBytes) {
           throw const ManifestSourceException(
             'invalid_response',
             'Manifest response exceeds the download limit',
           );
         }
-        bytes.addAll(chunk);
+        buffer.add(chunk);
       }
       task?.checkCancelled();
+      final bytes = buffer.takeBytes();
       final status = response.statusCode;
       final ok = status >= 200 && status < 300;
       if (!ok && options['allowNonSuccess'] != true) {

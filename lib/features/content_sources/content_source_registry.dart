@@ -1,12 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/collection_groups.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 import '../key_cache/key_cache_service.dart';
+import '../manifests/manifest_script_parser.dart';
 import '../manifests/manifest_source_service.dart';
-import 'adapters/script_content_source.dart';
-import 'adapters/subscription_content_source.dart';
+import 'adapters/database_content_source.dart';
+import 'adapters/query_content_source.dart';
 import 'content_models.dart';
 import 'content_source_authorization.dart';
 
@@ -24,7 +29,8 @@ class ContentSourceRegistry extends ChangeNotifier {
     required this.manifests,
     required this.keyCache,
     required this.settings,
-  }) {
+    Future<String> Function(String)? assetLoader,
+  }) : _loadAsset = assetLoader ?? rootBundle.loadString {
     manifests.addListener(notifyListeners);
     keyCache.addListener(notifyListeners);
     settings.addListener(notifyListeners);
@@ -33,12 +39,87 @@ class ContentSourceRegistry extends ChangeNotifier {
   final ManifestSourceService manifests;
   final KeyCacheService keyCache;
   final SettingsStore settings;
+  final Future<String> Function(String) _loadAsset;
   final Map<String, ContentSourceTestResult> _tests = {};
   final Map<String, DateTime> _updated = {};
+  Future<void> _imports = Future.value();
 
   Future<void> initialize() async {
     await manifests.initialize();
     await keyCache.load();
+  }
+
+  Future<ContentSourceDefinition> importScriptFile(File file) =>
+      _serializeImport(
+        () async => _importScriptText(await file.readAsString(encoding: utf8)),
+      );
+
+  Future<ContentSourceDefinition> importScriptUrl(String address) =>
+      _serializeImport(
+        () async => _importScriptText(await manifests.downloadScript(address)),
+      );
+
+  Future<ContentSourceDefinition> _importScriptText(String script) async {
+    final definition = ManifestScriptParser.parse(script);
+    if (definition.kind == ContentSourceKind.query) {
+      await manifests.importScriptText(script);
+      return source('script:${definition.id}');
+    }
+    await keyCache.load();
+    if (keyCache.subscriptions.any((value) => value.id == definition.id)) {
+      throw const FormatException('A source with this ID already exists');
+    }
+    await keyCache.upsert(
+      KeyCacheSubscription(
+        id: definition.id,
+        name: definition.name,
+        script: script,
+      ),
+    );
+    return source('subscription:${definition.id}');
+  }
+
+  Future<ContentSourceDefinition> createFromTemplate(
+    String templateAsset, {
+    String? name,
+  }) => _serializeImport(() async {
+    var script = await _loadAsset(templateAsset);
+    final template = ManifestScriptParser.parse(script);
+    if (template.kind == ContentSourceKind.query) {
+      final definition = await manifests.createFromTemplate(
+        templateAsset,
+        name: name,
+      );
+      return source('script:${definition.id}');
+    }
+    await keyCache.load();
+    var suffix = DateTime.now().microsecondsSinceEpoch;
+    var id = '${template.id}_$suffix';
+    while (keyCache.subscriptions.any((value) => value.id == id)) {
+      id = '${template.id}_${++suffix}';
+    }
+    script = script.replaceFirst(
+      RegExp(r'^\s*//\s*@id\s+[^\r\n]+', multiLine: true),
+      '// @id $id',
+    );
+    if (name != null) {
+      if (name.trim().isEmpty || name.contains(RegExp(r'[\r\n]'))) {
+        throw const FormatException('Invalid content source name');
+      }
+      script = script.replaceFirst(
+        RegExp(r'^\s*//\s*@name\s+[^\r\n]+', multiLine: true),
+        '// @name ${name.trim()}',
+      );
+    }
+    return _importScriptText(script);
+  });
+
+  Future<ContentSourceDefinition> _serializeImport(
+    Future<ContentSourceDefinition> Function() operation,
+  ) {
+    final result = _imports.then((_) => operation());
+    _imports = result.then<void>((_) {}, onError: (Object _) {});
+    return result;
   }
 
   List<ContentSourceDefinition> get sources => [
@@ -46,16 +127,23 @@ class ContentSourceRegistry extends ChangeNotifier {
       ContentSourceDefinition(
         id: 'subscription:${value.id}',
         name: value.name,
-        kind: ContentSourceKind.subscription,
+        kind: ContentSourceKind.database,
         capabilities: const {ContentCapability.lua},
+        builtIn: value.builtIn,
         enabled: value.enabled,
-        description: value.depotKeysUrl,
+        description: keyCache.definitionFor(value).description,
+        version: keyCache.definitionFor(value).version,
         lastUpdated: value.lastUpdated,
-        configurationComplete:
-            value.addressMode == KeySubscriptionAddressMode.script
-            ? RegExp(r'\bfunction\s+download\s*\(')
-                  .hasMatch(value.dynamicScript)
-            : value.depotKeysUrl.isNotEmpty && value.tokenKeysUrl.isNotEmpty,
+        configurationComplete: keyCache
+            .definitionFor(value)
+            .parameters
+            .where((parameter) => parameter.required && !parameter.isAppId)
+            .every(
+              (parameter) =>
+                  (value.values[parameter.key] ?? parameter.defaultValue)
+                      .trim()
+                      .isNotEmpty,
+            ),
         lastTestSucceeded: _tests['subscription:${value.id}']?.success,
         lastTestMessage: _tests['subscription:${value.id}']?.message,
       ),
@@ -63,7 +151,7 @@ class ContentSourceRegistry extends ChangeNotifier {
       ContentSourceDefinition(
         id: 'script:${value.id}',
         name: value.name,
-        kind: ContentSourceKind.script,
+        kind: ContentSourceKind.query,
         capabilities: value.capabilities,
         description: value.description,
         version: value.version,
@@ -107,21 +195,38 @@ class ContentSourceRegistry extends ChangeNotifier {
   );
 
   List<ContentSourceDefinition> get keyCacheSources => sources
-      .where((source) => source.kind == ContentSourceKind.subscription)
+      .where((source) => source.kind == ContentSourceKind.database)
       .toList(growable: false);
 
   Future<void> loadKeyCacheSources() => keyCache.load();
 
-  Future<KeyCacheData> readKeyCache(String sourceId) {
+  Future<bool> hasKeyCache(String sourceId) =>
+      keyCache.hasDatabase(_keyCacheId(sourceId));
+
+  Future<KeyCacheData> readKeyCache(
+    String sourceId, {
+    Iterable<int>? depotIds,
+    Iterable<int>? appIds,
+  }) {
+    final id = _keyCacheId(sourceId);
+    if (depotIds == null && appIds == null) return keyCache.readCache(id);
+    return keyCache.queryKeys(
+      id,
+      depotIds: depotIds ?? const [],
+      appIds: appIds ?? const [],
+    );
+  }
+
+  String _keyCacheId(String sourceId) {
     final value = source(sourceId);
-    if (value.kind != ContentSourceKind.subscription) {
+    if (value.kind != ContentSourceKind.database) {
       throw ArgumentError.value(
         sourceId,
         'sourceId',
         'The content source does not provide depot keys',
       );
     }
-    return keyCache.readCache(_nativeId(sourceId));
+    return _nativeId(sourceId);
   }
 
   String _nativeId(String id) => id.substring(id.indexOf(':') + 1);
@@ -148,7 +253,7 @@ class ContentSourceRegistry extends ChangeNotifier {
   Future<void> setEnabled(String id, bool enabled) async {
     final value = source(id);
     final nativeId = _nativeId(id);
-    if (value.kind == ContentSourceKind.subscription) {
+    if (value.kind == ContentSourceKind.database) {
       final subscription = keyCache.subscriptions.firstWhere(
         (item) => item.id == nativeId,
       );
@@ -170,7 +275,7 @@ class ContentSourceRegistry extends ChangeNotifier {
     final value = source(id);
     final nativeId = _nativeId(id);
     late ContentSourceTestResult result;
-    if (value.kind == ContentSourceKind.script) {
+    if (value.kind == ContentSourceKind.query) {
       final tested = await manifests.testSource(nativeId, task: task);
       result = ContentSourceTestResult(
         success: tested.success,
@@ -181,7 +286,7 @@ class ContentSourceRegistry extends ChangeNotifier {
         await keyCache.update(nativeId, task: task);
         result = const ContentSourceTestResult(
           success: true,
-          message: 'Subscription updated',
+          message: 'Database updated',
         );
       } on TaskCancelled {
         rethrow;
@@ -198,7 +303,7 @@ class ContentSourceRegistry extends ChangeNotifier {
     final value = source(id);
     if (!value.enabled) throw StateError('This content source is disabled');
     final nativeId = _nativeId(id);
-    if (value.kind == ContentSourceKind.subscription) {
+    if (value.kind == ContentSourceKind.database) {
       await keyCache.update(nativeId, task: task);
     } else {
       await manifests.initialize();
@@ -210,7 +315,7 @@ class ContentSourceRegistry extends ChangeNotifier {
   Future<void> remove(String id) async {
     final value = source(id);
     final nativeId = _nativeId(id);
-    if (value.kind == ContentSourceKind.subscription) {
+    if (value.kind == ContentSourceKind.database) {
       await keyCache.remove(nativeId);
     } else {
       await manifests.removeScript(nativeId);
@@ -244,8 +349,8 @@ class ContentSourceRegistry extends ChangeNotifier {
       );
     }
     final nativeId = _nativeId(sourceId);
-    if (value.kind == ContentSourceKind.script) {
-      return ScriptContentSourceAdapter(manifests).fetch(
+    if (value.kind == ContentSourceKind.query) {
+      return QueryContentSourceAdapter(manifests).fetch(
         nativeId,
         appId,
         requestedCapabilities: requestedCapabilities,
@@ -254,7 +359,7 @@ class ContentSourceRegistry extends ChangeNotifier {
         task: task,
       );
     }
-    return SubscriptionContentSourceAdapter(keyCache).fetch(
+    return DatabaseContentSourceAdapter(keyCache).fetch(
       nativeId,
       appId,
       dlcIds: dlcIds,

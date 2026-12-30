@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/release_repository_client.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_service.dart';
 import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
@@ -42,6 +43,29 @@ void main() {
             },
           ],
         }),
+        200,
+      );
+    }
+    if (uri.host == 'gitee.com' && uri.path.startsWith('/api/v5/')) {
+      final repository = uri.pathSegments.skip(3).take(2).join('/');
+      final base = 'https://gitee.com/$repository/releases/download/$tag';
+      return http.Response(
+        jsonEncode([
+          {
+            'tag_name': tag,
+            'body': 'Core DLL release',
+            'assets': [
+              {
+                'name': 'cloud_redirect.dll',
+                'browser_download_url': '$base/cloud_redirect.dll',
+              },
+              {
+                'name': 'cloud_redirect.dll.sha256',
+                'browser_download_url': '$base/cloud_redirect.dll.sha256',
+              },
+            ],
+          },
+        ]),
         200,
       );
     }
@@ -118,6 +142,7 @@ void main() {
     final release = await service.cachedPluginRelease();
     expect(release.repository.value, cloudPluginCommunityRepository);
     expect(requests.single.host, 'gitee.com');
+    expect(requests.single.path, startsWith('/api/v5/repos/'));
   });
 
   test(
@@ -154,16 +179,16 @@ void main() {
     );
     await expectLater(
       service.cachedPluginRelease(),
-      throwsA(isA<HttpException>()),
+      throwsA(isA<RepositoryAccessException>()),
     );
     await expectLater(
       service.cachedPluginRelease(),
-      throwsA(isA<HttpException>()),
+      throwsA(isA<RepositoryAccessException>()),
     );
     expect(requests, hasLength(1));
     await expectLater(
       service.refreshPluginRelease(),
-      throwsA(isA<HttpException>()),
+      throwsA(isA<RepositoryAccessException>()),
     );
     expect(requests, hasLength(2));
   });
@@ -391,13 +416,10 @@ void main() {
     expect((await service.inspectPlugin()).managedVersion, isNull);
   });
 
-  test('Gitee API release assets remain restricted to selected repository', () async {
+  test('release assets remain restricted to the selected repository', () async {
     service.dispose();
     service = createService(
       handler: (request) async {
-        if (request.url.path == '/LoyDgIk/CloudRedirect/releases') {
-          return http.Response('restricted', 403);
-        }
         if (request.url.path.startsWith('/api/v5/')) {
           return http.Response(
             jsonEncode([
@@ -425,9 +447,75 @@ void main() {
     );
     await expectLater(
       service.setPluginRepository(cloudPluginCommunityRepository),
-      throwsFormatException,
+      throwsA(isA<RepositoryAccessException>()),
     );
     expect(service.latestPluginRelease, isNull);
     expect(await getDll().exists(), isFalse);
+  });
+
+  test(
+    'rate-limited API falls back to the configured GitHub release pages',
+    () async {
+      service.dispose();
+      service = createService(
+        handler: (request) async {
+          if (request.url.host == 'api.github.com') {
+            return http.Response(
+              '{"message":"API rate limit exceeded"}',
+              403,
+              headers: {'x-ratelimit-remaining': '0'},
+            );
+          }
+          if (request.url.path == '/huanyuejue/CloudRedirect/releases/latest') {
+            return http.Response(
+              '',
+              302,
+              headers: {
+                'location': '/huanyuejue/CloudRedirect/releases/tag/$tag',
+              },
+            );
+          }
+          if (request.url.path ==
+              '/huanyuejue/CloudRedirect/releases/expanded_assets/$tag') {
+            return http.Response('''
+<a href="/huanyuejue/CloudRedirect/releases/download/$tag/cloud_redirect.dll">dll</a>
+<a href="/huanyuejue/CloudRedirect/releases/download/$tag/cloud_redirect.dll.sha256">sha</a>
+''', 200);
+          }
+          throw StateError('Unexpected request: ${request.url}');
+        },
+      );
+
+      final release = await service.refreshPluginRelease();
+
+      expect(release.tag, tag);
+      expect(release.repository.value, cloudPluginUpstreamRepository);
+      expect(requests.map((uri) => uri.host), [
+        'api.github.com',
+        'github.com',
+        'github.com',
+      ]);
+    },
+  );
+
+  test('both rate-limited endpoints surface a rate-limit error', () async {
+    service.dispose();
+    service = createService(
+      handler: (request) async {
+        if (request.url.host == 'api.github.com') {
+          return http.Response(
+            '{"message":"API rate limit exceeded"}',
+            403,
+            headers: {'x-ratelimit-remaining': '0'},
+          );
+        }
+        return http.Response('Too many requests', 429);
+      },
+    );
+
+    await expectLater(
+      service.refreshPluginRelease(),
+      throwsA(isA<RepositoryRateLimitedException>()),
+    );
   });
 }

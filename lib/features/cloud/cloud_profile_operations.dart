@@ -75,7 +75,7 @@ extension CloudProfileOperations on CloudService {
     try {
       await coordinator.run(
         [ResourceAccess.write(ResourceScope.file(_profilesFile.path))],
-        () => atomicWrite(
+        () => writeBytesAtomic(
           _profilesFile,
           utf8.encode(
             jsonEncode({'profiles': _profiles.map((v) => v.toJson()).toList()}),
@@ -573,7 +573,7 @@ extension CloudProfileOperations on CloudService {
     } catch (_) {
       _profiles = oldProfiles;
       if (oldToken != null) {
-        await atomicWrite(tokenFile, oldToken);
+        await writeBytesAtomic(tokenFile, oldToken);
       } else if (await tokenFile.exists()) {
         await tokenFile.delete();
       }
@@ -667,7 +667,7 @@ extension CloudProfileOperations on CloudService {
             );
           }
         } catch (_) {
-          await atomicWrite(_configFile, utf8.encode(jsonEncode(before)));
+          await writeBytesAtomic(_configFile, utf8.encode(jsonEncode(before)));
           await refreshStatus();
           rethrow;
         }

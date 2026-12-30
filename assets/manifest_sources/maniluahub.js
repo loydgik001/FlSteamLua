@@ -1,5 +1,6 @@
 // @name ManiLuaHub
 // @id maniluahub
+// @type query
 // @provides lua
 // @description 通过 ManiLuaHub 公开接口下载已验证的 Lua，无需 API Key。
 // @author FlSteamLua

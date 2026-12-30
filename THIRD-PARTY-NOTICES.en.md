@@ -100,6 +100,10 @@ official release of either upstream project.
 - Licenses: BSD 3-Clause. Package license texts are included in Flutter's generated license registry and the in-app license browser.
 - Usage: GitHub-flavored Markdown rendering for application and kernel release notes.
 
+## SQLite, SQLCipher and OpenSSL
+
+Subscription storage uses the Dart interface from [sqlite3](https://pub.dev/packages/sqlite3). Flutter's license registry includes its MIT license. The native database uses the package's SQLCipher 4 build. SQLCipher's original Copyright (c) 2025 ZETETIC LLC and BSD notice remain in `assets/licenses/SQLCipher-BSD.txt`. OpenSSL used by this build is licensed under Apache 2.0, with its original license in `assets/licenses/OpenSSL-Apache-2.0.txt`. Both native dependency licenses are displayed in the application license browser.
+
 ## Multiplayer
 
 Rust dependency notices for the Meridian engine and bundled plugin are in `third_party/meridian/THIRD-PARTY.txt`. The Steam plugin uses Valve's Steamworks API through steamworks-rs and includes the Steamworks SDK runtime steam_api64.dll. Steam and Steamworks are trademarks of Valve Corporation.

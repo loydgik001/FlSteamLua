@@ -1,4 +1,4 @@
-enum ContentSourceKind { script, subscription, local }
+enum ContentSourceKind { database, query }
 
 enum ContentCapability { lua, manifestIds, manifestFiles, manifestRequestCodes }
 

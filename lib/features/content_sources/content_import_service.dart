@@ -4,10 +4,16 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
+import '../../core/atomic_file.dart';
 import '../../core/resource_coordinator.dart';
 import '../../core/task_center.dart';
+import '../dlc_management/dlc_attachment.dart';
 import '../library/library_service.dart';
 import 'content_models.dart';
+import 'dlc_attachment_validation.dart';
+
+export '../dlc_management/dlc_attachment.dart' show DlcAttachmentPlan;
+export 'dlc_attachment_validation.dart' show DlcAttachmentValidationException;
 
 typedef ContentFileWriter = Future<void> Function(File file, List<int> bytes);
 
@@ -27,9 +33,14 @@ class ContentImportEntry {
 }
 
 class ContentImportPreview {
-  const ContentImportPreview({required this.bundle, required this.entries});
+  const ContentImportPreview({
+    required this.bundle,
+    required this.entries,
+    this.dlcPlan = const DlcAttachmentPlan.empty(appId: 0, sourceId: ''),
+  });
   final ContentBundle bundle;
   final List<ContentImportEntry> entries;
+  final DlcAttachmentPlan dlcPlan;
   bool get hasConflicts =>
       entries.any((entry) => entry.exists && !entry.isIdentical);
 }
@@ -77,14 +88,28 @@ class ContentImportException implements Exception {
 
 class ContentImportService {
   ContentImportService({required this.library, ContentFileWriter? fileWriter})
-    : _write = fileWriter ?? _writeAtomic;
+    : _write =
+          fileWriter ??
+          ((file, bytes) =>
+              writeBytesAtomic(file, bytes, validateTarget: _checkTarget));
   final LibraryService library;
   final ContentFileWriter _write;
 
-  Future<ContentImportPreview> preview(ContentBundle bundle) async {
+  Future<ContentImportPreview> preview(
+    ContentBundle bundle, {
+    DlcAttachmentPlan dlcPlan = const DlcAttachmentPlan.empty(
+      appId: 0,
+      sourceId: '',
+    ),
+  }) async {
     if (bundle.lua == null) {
       throw const FormatException('Lua is required to add a game');
     }
+    validateDlcAttachmentContent(
+      appId: bundle.appId,
+      luaBytes: bundle.lua!.bytes,
+      plan: dlcPlan,
+    );
     final roots = await library.contentDirectories();
     final existingGame = library.games
         .where((game) => game.appId == bundle.appId && game.hasLua)
@@ -133,6 +158,7 @@ class ContentImportService {
     return ContentImportPreview(
       bundle: bundle,
       entries: List.unmodifiable(entries),
+      dlcPlan: dlcPlan,
     );
   }
 
@@ -160,6 +186,16 @@ class ContentImportService {
         final originalBytesByPath = <String, List<int>?>{};
         try {
           task?.checkCancelled();
+          final dlcLuaEntry = preview.dlcPlan.selectedAppIds.isEmpty
+              ? null
+              : preview.entries.first;
+          if (dlcLuaEntry != null) {
+            validateDlcAttachmentContent(
+              appId: preview.bundle.appId,
+              luaBytes: dlcLuaEntry.artifact.bytes,
+              plan: preview.dlcPlan,
+            );
+          }
           for (final entry in preview.entries) {
             task?.checkCancelled();
             final file = File(entry.path);
@@ -226,13 +262,30 @@ class ContentImportService {
               backups[file.path] = backup.path;
             }
           }
+          List<int>? validatedDlcLuaBytes;
+          if (dlcLuaEntry != null) {
+            final luaStage = staged[dlcLuaEntry.path];
+            validatedDlcLuaBytes = luaStage == null
+                ? originalBytesByPath[dlcLuaEntry.path]!
+                : await luaStage.readAsBytes();
+            validateDlcAttachmentContent(
+              appId: preview.bundle.appId,
+              luaBytes: validatedDlcLuaBytes,
+              plan: preview.dlcPlan,
+            );
+            if (luaStage != null) {
+              afterLua = utf8.decode(validatedDlcLuaBytes);
+            }
+          }
           task?.checkCancelled();
           // Cancellation after this point must wait for a complete commit or rollback.
           for (final entry in changedEntries) {
             attempted.add(entry.path);
             await _write(
               File(entry.path),
-              await staged[entry.path]!.readAsBytes(),
+              identical(entry, dlcLuaEntry)
+                  ? validatedDlcLuaBytes!
+                  : await staged[entry.path]!.readAsBytes(),
             );
           }
           if (attempted.isNotEmpty) {
@@ -248,9 +301,10 @@ class ContentImportService {
                 final created = File(path);
                 if (await created.exists()) await created.delete();
               } else {
-                await _writeAtomic(
+                await writeBytesAtomic(
                   File(path),
                   await File(backup).readAsBytes(),
+                  validateTarget: _checkTarget,
                 );
               }
             } catch (rollbackError) {
@@ -264,7 +318,11 @@ class ContentImportService {
               rollbackErrors['library refresh'] = '$refreshError';
             }
           }
-          if (error is TaskCancelled && attempted.isEmpty) rethrow;
+          if (attempted.isEmpty &&
+              (error is TaskCancelled ||
+                  error is DlcAttachmentValidationException)) {
+            rethrow;
+          }
           throw ContentImportException(
             error,
             rollbackErrors,
@@ -340,18 +398,6 @@ class ContentImportService {
       final parent = p.dirname(path);
       if (parent == path) break;
       path = parent;
-    }
-  }
-
-  static Future<void> _writeAtomic(File file, List<int> bytes) async {
-    final temporary = File(
-      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.content-write',
-    );
-    try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(file.path);
-    } finally {
-      if (await temporary.exists()) await temporary.delete();
     }
   }
 }

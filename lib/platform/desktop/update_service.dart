@@ -6,8 +6,9 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../../core/download_manager.dart';
-import '../../core/task_center.dart';
 import '../../core/release_repository.dart';
+import '../../core/release_repository_client.dart';
+import '../../core/task_center.dart';
 
 class ReleaseAsset {
   const ReleaseAsset({
@@ -81,92 +82,28 @@ class UpdateService {
       throw StateError('Configure the FlSteamLua release repository first.');
     }
     final source = ReleaseRepository.parse(repository);
-    final response = await _client
-        .get(
-          source.host == RepositoryHost.gitee
-              ? source.releases()
-              : source.api('/releases/latest'),
-          headers: source.headers,
-        )
-        .timeout(const Duration(seconds: 20));
-    if (response.statusCode != 200) {
-      throw HttpException('Release check failed: HTTP ${response.statusCode}');
-    }
-    var decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (source.host == RepositoryHost.gitee) {
-      var page = 1;
-      while (true) {
-        if (decoded is! List) {
-          throw const FormatException('Invalid Gitee release list');
-        }
-        final stable = decoded
-            .whereType<Map<String, dynamic>>()
-            .where(
-              (item) => item['prerelease'] != true && item['draft'] != true,
-            )
-            .firstOrNull;
-        if (stable != null) {
-          decoded = stable;
-          break;
-        }
-        if (decoded.length < 30) return null;
-        final next = await _client
-            .get(source.releases(page: ++page), headers: source.headers)
-            .timeout(const Duration(seconds: 20));
-        if (next.statusCode != 200) {
-          throw HttpException('Release check failed: HTTP ${next.statusCode}');
-        }
-        decoded = jsonDecode(utf8.decode(next.bodyBytes));
-      }
-    }
-    if (decoded is! Map<String, dynamic> ||
-        decoded['tag_name'] is! String ||
-        decoded['assets'] is! List) {
-      throw const FormatException('Invalid release response');
-    }
-    if (decoded['draft'] == true || decoded['prerelease'] == true) return null;
-    final version = decoded['tag_name'] as String;
-    if (compareVersions(version, currentVersion) <= 0) return null;
-    final assets = <ReleaseAsset>[];
-    for (final value in decoded['assets'] as List) {
-      if (value is! Map<String, dynamic> ||
-          value['name'] is! String ||
-          value['browser_download_url'] is! String ||
-          (value['size'] != null && value['size'] is! int)) {
-        throw const FormatException('Invalid release asset');
-      }
-      final url = Uri.parse(value['browser_download_url'] as String);
-      if (source.isSourceArchive(url)) continue;
-      if (!source.ownsReleaseAsset(url)) {
-        throw const FormatException('Unexpected release download origin');
-      }
-      final digest = value['digest'];
-      final sha256 = digest is String && digest.startsWith('sha256:')
-          ? digest.substring('sha256:'.length).toLowerCase()
-          : null;
-      assets.add(
-        ReleaseAsset(
-          name: value['name'] as String,
-          url: url,
-          size: value['size'] as int? ?? 0,
-          sha256: sha256 != null && RegExp(r'^[0-9a-f]{64}$').hasMatch(sha256)
-              ? sha256
-              : null,
-        ),
-      );
+    final release = await RepositoryReleaseClient(
+      _client,
+      requestTimeout: const Duration(seconds: 20),
+    ).latest(source);
+    if (release == null || compareVersions(release.tag, currentVersion) <= 0) {
+      return null;
     }
     return ApplicationRelease(
-      version: version,
-      url: source.releasePage(version),
-      notes: decoded['body'] as String? ?? '',
-      publishedAt: DateTime.tryParse(
-        (source.host == RepositoryHost.gitee
-                    ? decoded['created_at']
-                    : decoded['published_at'])
-                as String? ??
-            '',
-      ),
-      assets: List.unmodifiable(assets),
+      version: release.tag,
+      url: release.pageUrl,
+      notes: release.notes,
+      publishedAt: release.publishedAt,
+      assets: List.unmodifiable([
+        for (final asset in release.assets)
+          if (!source.isSourceArchive(asset.url))
+            ReleaseAsset(
+              name: asset.name,
+              url: asset.url,
+              size: asset.sizeBytes ?? 0,
+              sha256: asset.sha256Digest,
+            ),
+      ]),
     );
   }
 

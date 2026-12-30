@@ -8,6 +8,7 @@ import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/content_sources/content_import_service.dart';
 import 'package:fl_steam_lua/features/content_sources/content_models.dart';
+import 'package:fl_steam_lua/features/dlc_management/dlc_attachment.dart';
 import 'package:fl_steam_lua/features/library/library_service.dart';
 import 'package:fl_steam_lua/features/steam_protocol/manifest/depot_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -124,35 +125,34 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  test(
-    'preview is read-only and successful commit writes targets then reconciles its AppID once',
-    () async {
-      final preview = await importer.preview(bundle());
-      expect(preview.entries, hasLength(2));
-      expect(preview.hasConflicts, isFalse);
-      expect(await File(p.join(library.lua, '440.lua')).exists(), isFalse);
-      expect(library.scans, 0);
-      expect(validationRequests, isEmpty);
+  test('preview is read-only and successful commit writes targets then reconciles its AppID once', () async {
+    final preview = await importer.preview(bundle());
+    expect(preview.entries, hasLength(2));
+    expect(preview.hasConflicts, isFalse);
+    expect(await File(p.join(library.lua, '440.lua')).exists(), isFalse);
+    expect(library.scans, 0);
+    expect(validationRequests, isEmpty);
 
-      final result = await importer.commit(preview);
-      expect(result.written, hasLength(2));
-      expect(result.skipped, isEmpty);
-      expect(result.wroteLua, isTrue);
-      expect(
-        await File(p.join(library.lua, '440.lua')).readAsString(),
-        contains('addappid(440)'),
-      );
-      expect(
-        DepotManifest.parse(
-          await File(p.join(library.steam, 'depotcache', '441_123.manifest'))
-              .readAsBytes(),
-        ).depotId,
-        441,
-      );
-      expect(library.scans, 0);
-      expect(library.luaRefreshIds, [{440}]);
-    },
-  );
+    final result = await importer.commit(preview);
+    expect(result.written, hasLength(2));
+    expect(result.skipped, isEmpty);
+    expect(result.wroteLua, isTrue);
+    expect(
+      await File(p.join(library.lua, '440.lua')).readAsString(),
+      contains('addappid(440)'),
+    );
+    expect(
+      DepotManifest.parse(
+        await File(p.join(library.steam, 'depotcache', '441_123.manifest'))
+            .readAsBytes(),
+      ).depotId,
+      441,
+    );
+    expect(library.scans, 0);
+    expect(library.luaRefreshIds, [
+      {440},
+    ]);
+  });
 
   test('conflict without overwrite skips the entire bundle', () async {
     final previous = await write(p.join(library.lua, '440.lua'), 'old Lua');
@@ -190,35 +190,169 @@ void main() {
     expect(library.luaRefreshes, 1);
   });
 
-  test('independent games commit through one importer while another write is held', () async {
-    final gate = Completer<void>();
-    final bothStarted = Completer<void>();
-    final writes = <String>[];
-    importer = ContentImportService(
-      library: library,
-      fileWriter: (file, bytes) async {
-        writes.add(file.path);
-        if (writes.length == 2) bothStarted.complete();
-        await gate.future;
-        await file.writeAsBytes(bytes, flush: true);
+  test(
+    'preview requires literal selected DLC IDs and matching depot keys',
+    () async {
+      final key = 'a' * 64;
+      final plan = DlcAttachmentPlan(
+        appId: 440,
+        sourceId: 'database:test',
+        entries: [
+          LuaDlcEntry(appId: 501, depotKeys: {502: key}),
+        ],
+        requiredDepotKeys: {
+          501: {502: key},
+        },
+      );
+      for (final scenario in [
+        (lua: 'addappid(440)\naddappid(502, 1, "$key")\n', depots: <int>[]),
+        (lua: 'addappid(440)\naddappid(501)\naddappid(502)\n', depots: [502]),
+        (
+          lua:
+              'addappid(440)\naddappid(501)\naddappid(502, 1, "${'b' * 64}")\n',
+          depots: [502],
+        ),
+      ]) {
+        await expectLater(
+          importer.preview(
+            bundle(withManifest: false, lua: scenario.lua),
+            dlcPlan: plan,
+          ),
+          throwsA(
+            isA<DlcAttachmentValidationException>()
+                .having((error) => error.missingDlcIds, 'DLC IDs', [501])
+                .having(
+                  (error) => error.missingDepotIds,
+                  'Depot IDs',
+                  scenario.depots,
+                )
+                .having(
+                  (error) => error.toString(),
+                  'safe error',
+                  isNot(contains(key)),
+                ),
+          ),
+        );
+      }
+      expect(await File(p.join(library.lua, '440.lua')).exists(), isFalse);
+      expect(library.luaRefreshes, 0);
+    },
+  );
+
+  test('complete DLC plans accept flag zero and optional tokens', () async {
+    final key = 'a' * 64;
+    final plan = DlcAttachmentPlan(
+      appId: 440,
+      sourceId: 'database:test',
+      entries: [
+        LuaDlcEntry(appId: 501, depotKeys: {502: key}, token: '9'),
+      ],
+      requiredDepotKeys: {
+        501: {502: key},
       },
     );
-    final firstPreview = await importer.preview(bundle(withManifest: false));
-    final otherPreview = await importer.preview(bundle(appId: 550, withManifest: false, lua: 'addappid(550)\n'));
-    final first = importer.commit(firstPreview);
-    final other = importer.commit(otherPreview);
-    await bothStarted.future;
-    expect(writes.toSet(), {
-      p.join(library.lua, '440.lua'),
-      p.join(library.lua, '550.lua'),
-    });
-    expect(gate.isCompleted, isFalse);
-    gate.complete();
-    final results = await Future.wait([first, other]);
-    expect(results.every((result) => result.wroteLua), isTrue);
-    expect(library.luaRefreshIds, unorderedEquals([{440}, {550}]));
-    expect(library.scans, 0);
+    final lua =
+        'addappid(440)\naddappid(501)\naddtoken(501)\naddappid(502, 0, "${key.toUpperCase()}")\n';
+    final preview = await importer.preview(
+      bundle(withManifest: false, lua: lua),
+      dlcPlan: plan,
+    );
+    expect(preview.dlcPlan, same(plan));
+    final result = await importer.commit(preview);
+    expect(result.wroteLua, isTrue);
+    expect(await File(p.join(library.lua, '440.lua')).readAsString(), lua);
   });
+
+  test(
+    'commit validates the actual entry rather than the preview bundle',
+    () async {
+      final key = 'a' * 64;
+      final plan = DlcAttachmentPlan(
+        appId: 440,
+        sourceId: 'database:test',
+        entries: [
+          LuaDlcEntry(appId: 501, depotKeys: {502: key}),
+        ],
+        requiredDepotKeys: {
+          501: {502: key},
+        },
+      );
+      final prepared = await importer.preview(
+        bundle(
+          withManifest: false,
+          lua: 'addappid(440)\naddappid(501)\naddappid(502, 1, "$key")\n',
+        ),
+        dlcPlan: plan,
+      );
+      final original = prepared.entries.single;
+      final changed = ContentImportPreview(
+        bundle: prepared.bundle,
+        dlcPlan: prepared.dlcPlan,
+        entries: [
+          ContentImportEntry(
+            path: original.path,
+            artifact: bundle(withManifest: false).lua!,
+            exists: original.exists,
+            originalHash: original.originalHash,
+          ),
+        ],
+      );
+      await expectLater(
+        importer.commit(changed),
+        throwsA(isA<DlcAttachmentValidationException>()),
+      );
+      expect(await File(original.path).exists(), isFalse);
+      expect(library.luaRefreshes, 0);
+      expect(
+        await directory
+            .list(recursive: true)
+            .where((entry) => entry.path.endsWith('.content-stage'))
+            .toList(),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'independent games commit through one importer while another write is held',
+    () async {
+      final gate = Completer<void>();
+      final bothStarted = Completer<void>();
+      final writes = <String>[];
+      importer = ContentImportService(
+        library: library,
+        fileWriter: (file, bytes) async {
+          writes.add(file.path);
+          if (writes.length == 2) bothStarted.complete();
+          await gate.future;
+          await file.writeAsBytes(bytes, flush: true);
+        },
+      );
+      final firstPreview = await importer.preview(bundle(withManifest: false));
+      final otherPreview = await importer.preview(
+        bundle(appId: 550, withManifest: false, lua: 'addappid(550)\n'),
+      );
+      final first = importer.commit(firstPreview);
+      final other = importer.commit(otherPreview);
+      await bothStarted.future;
+      expect(writes.toSet(), {
+        p.join(library.lua, '440.lua'),
+        p.join(library.lua, '550.lua'),
+      });
+      expect(gate.isCompleted, isFalse);
+      gate.complete();
+      final results = await Future.wait([first, other]);
+      expect(results.every((result) => result.wroteLua), isTrue);
+      expect(
+        library.luaRefreshIds,
+        unorderedEquals([
+          {440},
+          {550},
+        ]),
+      );
+      expect(library.scans, 0);
+    },
+  );
 
   test('a conflicting import waits and revalidates the preview after the first commit', () async {
     final gate = Completer<void>();
@@ -234,7 +368,9 @@ void main() {
       },
     );
     final firstPreview = await importer.preview(bundle(withManifest: false));
-    final laterPreview = await importer.preview(bundle(withManifest: false, lua: 'addappid(440)\n-- later\n'));
+    final laterPreview = await importer.preview(
+      bundle(withManifest: false, lua: 'addappid(440)\n-- later\n'),
+    );
     final first = importer.commit(firstPreview);
     await started.future;
     final later = importer.commit(laterPreview, overwrite: true);
@@ -244,8 +380,13 @@ void main() {
     await first;
     await rejected;
     expect(writes, 1);
-    expect(await File(p.join(library.lua, '440.lua')).readAsString(), 'addappid(440)\n');
-    expect(library.luaRefreshIds, [{440}]);
+    expect(
+      await File(p.join(library.lua, '440.lua')).readAsString(),
+      'addappid(440)\n',
+    );
+    expect(library.luaRefreshIds, [
+      {440},
+    ]);
   });
 
   test(
@@ -268,7 +409,9 @@ void main() {
       expect(result.backups, isEmpty);
       expect(result.wroteLua, isTrue);
       expect(library.scans, 0);
-      expect(library.luaRefreshIds, [{440}]);
+      expect(library.luaRefreshIds, [
+        {440},
+      ]);
       expect(validationRequests, isEmpty);
       expect(await manifest.readAsBytes(), content.manifestFiles.single.bytes);
     },
@@ -346,7 +489,9 @@ void main() {
     );
     expect(result.wroteLua, isTrue);
     expect(library.scans, 0);
-      expect(library.luaRefreshIds, [{440}]);
+    expect(library.luaRefreshIds, [
+      {440},
+    ]);
   });
 
   test(
@@ -483,7 +628,9 @@ void main() {
       expect(result.written, hasLength(2));
       expect(result.wroteLua, isTrue);
       expect(library.scans, 0);
-      expect(library.luaRefreshIds, [{440}]);
+      expect(library.luaRefreshIds, [
+        {440},
+      ]);
       expect(result.validationOutcome.status, LuaValidationStatus.notNeeded);
       expect(validationRequests, isEmpty);
     },
@@ -607,7 +754,9 @@ void main() {
     onValidation = (uri) async {
       expect(uri.toString(), 'steam://validate/440');
       expect(library.scans, 0);
-      expect(library.luaRefreshIds, [{440}]);
+      expect(library.luaRefreshIds, [
+        {440},
+      ]);
       expect(await oldLua.readAsString(), updatedLua);
       expect(
         await File(p.join(library.steam, 'depotcache', '441_123.manifest'))
@@ -667,7 +816,9 @@ void main() {
         expect(result.validationOutcome.error, isNotNull);
         expect(await oldLua.readAsString(), updatedLua);
         expect(library.scans, 0);
-      expect(library.luaRefreshIds, [{440}]);
+        expect(library.luaRefreshIds, [
+          {440},
+        ]);
         expect(validationRequests, hasLength(1));
         expect(
           await File(result.backups[oldLua.path]!).readAsString(),

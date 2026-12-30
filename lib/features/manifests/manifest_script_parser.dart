@@ -16,7 +16,7 @@ class ManifestScriptParser {
               .toLowerCase();
       final value = space < 0 ? '' : comment.substring(space).trim();
       if (key != 'param') {
-        if ((key == 'provides' || key == 'manifest-types') &&
+        if ((key == 'type' || key == 'provides' || key == 'manifest-types') &&
             metadata.containsKey(key)) {
           throw FormatException('Duplicate @$key declaration');
         }
@@ -60,10 +60,18 @@ class ManifestScriptParser {
     if (!RegExp(r'^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}$').hasMatch(id)) {
       throw const FormatException('Manifest source requires a valid @id');
     }
+    final kind = switch (metadata['type']) {
+      'database' => ContentSourceKind.database,
+      'query' => ContentSourceKind.query,
+      _ => throw const FormatException(
+        'Content source requires @type database or @type query',
+      ),
+    };
     return ManifestSourceDefinition(
       id: id,
       name: metadata['name'] ?? id,
       script: script,
+      kind: kind,
       description: metadata['description'] ?? '',
       homepage: metadata['homepage'] ?? '',
       author: metadata['author'] ?? '',

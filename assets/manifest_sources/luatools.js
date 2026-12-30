@@ -1,6 +1,7 @@
 // Adapted from Fluent-Steam-Lua (zlib); rewritten for async FlSteamLua host.
 // @name LuaTools
 // @id luatools
+// @type query
 // @provides lua,manifest
 // @manifest-types files
 // @description 使用 lua.tools 的网站登录 Cookie 授权，下载 AppID 对应的 Lua 文件或清单压缩包。

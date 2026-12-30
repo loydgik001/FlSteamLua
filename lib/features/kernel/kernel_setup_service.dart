@@ -205,18 +205,7 @@ class _InstalledKernelSetup implements KernelSetupBackend {
     switch (step) {
       case KernelSetupStep.kernelInstall:
         await _requireStoppedSteam();
-        final previousMode = kernel.sourceMode;
-        final KernelUpdateInfo? update;
-        try {
-          if (previousMode != KernelSourceMode.repository) {
-            await kernel.setSourceMode(KernelSourceMode.repository);
-          }
-          update = await kernel.checkForUpdate(context: context);
-        } finally {
-          if (kernel.sourceMode != previousMode) {
-            await kernel.setSourceMode(previousMode);
-          }
-        }
+        final update = await kernel.checkLatestForSetup(context: context);
         if (update == null) {
           throw StateError(
             localizationsFor(kernel.settings.language).setupNoKernelRelease,

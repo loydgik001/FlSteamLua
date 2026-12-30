@@ -63,6 +63,7 @@ class _Service extends OfflinePatchService {
   int saves = 0;
   int steamlessOptionsLoads = 0;
   int steamlessOptionsSaves = 0;
+  bool omitPackageSize = false;
 
   void setPackage(OfflinePatchTool tool, String version) {
     packages[tool] = OfflinePatchInstallation(
@@ -157,7 +158,7 @@ class _Service extends OfflinePatchService {
           assets: [
             OfflinePatchAsset(
               name: name,
-              size: 120000,
+              size: omitPackageSize ? null : 120000,
               tool: tool,
               url: Uri.parse('https://example.invalid/$version/$name'),
             ),
@@ -415,6 +416,22 @@ void main() {
       );
       expect(service.deployments, isEmpty);
       expect(service.unpacks, isEmpty);
+      expect(tester.takeException(), isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
+  testWidgets(
+    'release rows omit package size when the fallback did not provide it',
+    (tester) async {
+      service.omitPackageSize = true;
+      await _open(tester, _app(service, tasks, game: game));
+
+      await tester.tap(_key('offline-install-empty'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('emu-win-release-fixture.zip'), findsOneWidget);
+      expect(find.text('0.1 MiB'), findsNothing);
       expect(tester.takeException(), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.windows),

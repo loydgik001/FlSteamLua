@@ -625,6 +625,63 @@ void main() {
   });
 
   test(
+    'a TLS failure in one smart probe does not abort healthy mirrors',
+    () async {
+      final url = Uri.parse(
+        'https://raw.githubusercontent.com/owner/repo/main/file.lua',
+      );
+      final actualDownloads = <Uri>[];
+      final client = NetworkHttpClient(
+        settings: settings,
+        inner: MockClient((request) async {
+          if (request.url.path.endsWith('/LICENSE')) {
+            if (request.url.host == 'ghps.cc') {
+              throw HandshakeException('fixture TLS failure');
+            }
+            return http.Response(
+              'GNU GENERAL PUBLIC LICENSE',
+              request.url.host == 'gh-proxy.com' ? 206 : 503,
+            );
+          }
+          actualDownloads.add(request.url);
+          return http.Response('asset', 200);
+        }),
+        smartRuntime: GithubSmartDownloadRuntime(
+          environment: _FixedEnvironment(forceDirect: false),
+        ),
+      );
+      addTearDown(client.close);
+
+      expect((await client.get(url)).body, 'asset');
+      expect(actualDownloads.single.host, 'gh-proxy.com');
+    },
+  );
+
+  test('mirror probes stop reading after validating a small prefix', () async {
+    final controller = StreamController<List<int>>(sync: true);
+    var cancelled = false;
+    controller.onListen = () {
+      controller.add(utf8.encode('GNU GENERAL PUBLIC LICENSE'));
+    };
+    controller.onCancel = () {
+      cancelled = true;
+    };
+    final preferences = NetworkPreferences(
+      settings,
+      client: _InspectClient((request) async {
+        await request.finalize().drain<void>();
+        return http.StreamedResponse(controller.stream, 206, request: request);
+      }),
+    );
+    addTearDown(preferences.dispose);
+
+    final result = await preferences.testMirror('gh-proxy.com');
+
+    expect(result.succeeded, isTrue);
+    expect(cancelled, isTrue);
+  });
+
+  test(
     'environment gate forces public downloads direct without probing',
     () async {
       final seen = <Uri>[];
@@ -738,6 +795,85 @@ void main() {
     expect(probes, expectedProbes * 2);
     expect(downloads, 3);
   });
+
+  test('cached direct TLS failures clear the source and reprobe', () async {
+    final url = Uri.parse(
+      'https://github.com/owner/repo/releases/download/v1/asset.zip',
+    );
+    final expectedProbes = NetworkPreferences.mirrorHosts.length - 1;
+    var probes = 0;
+    var downloads = 0;
+    final client = NetworkHttpClient(
+      settings: settings,
+      inner: MockClient((request) async {
+        if (request.url.path.endsWith('/LICENSE')) {
+          probes++;
+          return request.url.host == 'raw.githubusercontent.com'
+              ? http.Response('GNU GENERAL PUBLIC LICENSE', 206)
+              : http.Response('Unavailable', 503);
+        }
+        downloads++;
+        if (downloads == 2) {
+          throw HandshakeException('offline TLS');
+        }
+        return http.Response('asset', 200);
+      }),
+      smartRuntime: GithubSmartDownloadRuntime(
+        environment: _FixedEnvironment(forceDirect: false),
+      ),
+    );
+    addTearDown(client.close);
+
+    expect((await client.get(url)).body, 'asset');
+    expect(probes, expectedProbes);
+    await expectLater(client.get(url), throwsA(isA<HandshakeException>()));
+    expect(probes, expectedProbes);
+    expect((await client.get(url)).body, 'asset');
+    expect(probes, expectedProbes * 2);
+    expect(downloads, 3);
+  });
+
+  test(
+    'cached mirror TLS failures invalidate and fall back to direct',
+    () async {
+      final url = Uri.parse(
+        'https://raw.githubusercontent.com/owner/repo/main/file.lua',
+      );
+      var probes = 0;
+      var downloads = 0;
+      final client = NetworkHttpClient(
+        settings: settings,
+        inner: MockClient((request) async {
+          if (request.url.path.endsWith('/LICENSE')) {
+            probes++;
+            return request.url.host == 'gh-proxy.com'
+                ? http.Response('GNU GENERAL PUBLIC LICENSE', 206)
+                : http.Response('Unavailable', 503);
+          }
+          downloads++;
+          if (downloads == 2 && request.url.host == 'gh-proxy.com') {
+            throw HandshakeException('cached mirror TLS failure');
+          }
+          return http.Response(
+            request.url.host == 'gh-proxy.com' ? 'mirror' : 'direct',
+            200,
+          );
+        }),
+        smartRuntime: GithubSmartDownloadRuntime(
+          environment: _FixedEnvironment(forceDirect: false),
+        ),
+      );
+      addTearDown(client.close);
+
+      expect((await client.get(url)).body, 'mirror');
+      expect(probes, NetworkPreferences.mirrorHosts.length);
+      expect((await client.get(url)).body, 'direct');
+      expect(probes, NetworkPreferences.mirrorHosts.length);
+      expect((await client.get(url)).body, 'mirror');
+      expect(probes, NetworkPreferences.mirrorHosts.length * 2);
+      expect(downloads, 4);
+    },
+  );
 
   test('smart download cancellation aborts every concurrent probe', () async {
     final abort = Completer<void>();
@@ -930,6 +1066,7 @@ class _FixedEnvironment implements GithubDownloadEnvironment {
   @override
   Future<bool> shouldForceDirect(
     http.Client client, {
+    DartProxyMode proxyMode = DartProxyMode.system,
     Future<void>? cancelled,
   }) async {
     checks++;

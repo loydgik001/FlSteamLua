@@ -1,6 +1,7 @@
 // Adapted from Fluent-Steam-Lua (zlib); rewritten for async FlSteamLua host.
 // @name ManifestHub2
 // @id manifesthub2
+// @type query
 // @provides manifest
 // @manifest-types files
 // @description 在网站生成为期 24 小时的 API Key 后授权，按 Depot ID 和 Manifest ID 下载清单文件。

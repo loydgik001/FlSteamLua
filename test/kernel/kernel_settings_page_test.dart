@@ -699,7 +699,7 @@ void main() {
         ContentSourceDefinition(
           id: 'script:request-codes',
           name: 'Request codes',
-          kind: ContentSourceKind.script,
+          kind: ContentSourceKind.query,
           capabilities: {ContentCapability.manifestRequestCodes},
         ),
       ],

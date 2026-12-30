@@ -224,7 +224,7 @@ extension CloudMigrationRecovery on CloudMigration {
       final bytes = entry.value;
       final name = '${undoRecords.length}.bin';
       if (bytes != null) {
-        await atomicWrite(File(p.join(undo.path, name)), bytes);
+        await writeBytesAtomic(File(p.join(undo.path, name)), bytes);
       }
       undoRecords.add({
         'path': entry.key,
@@ -233,7 +233,7 @@ extension CloudMigrationRecovery on CloudMigration {
         if (bytes != null) 'sha256': await cloudBytesDigest(bytes),
       });
     }
-    await atomicWrite(
+    await writeBytesAtomic(
       File(p.join(undo.path, 'manifest.json')),
       utf8.encode(
         jsonEncode({

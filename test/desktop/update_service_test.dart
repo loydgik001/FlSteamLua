@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:fl_steam_lua/core/release_repository_client.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/platform/desktop/update_service.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,8 +58,7 @@ void main() {
                 'name': 'FlSteamLua-windows-x64.zip',
                 'size': 4,
                 'digest': 'sha256:${sha256.convert(utf8.encode('test'))}',
-                'browser_download_url':
-                    'https://github.com/example/FlSteamLua/releases/download/v0.2.0/FlSteamLua-windows-x64.zip',
+                'browser_download_url': 'https://github.com/example/FlSteamLua/releases/download/v0.2.0/FlSteamLua-windows-x64.zip',
               },
             ],
           }),
@@ -93,76 +93,73 @@ void main() {
     expect(release.windowsAsset?.name, contains('setup.exe'));
   });
 
-  test(
-    'Gitee update downloads directly and verifies a checksum without asset sizes',
-    () async {
-      final directory = await Directory.systemTemp.createTemp('gitee-update-');
-      addTearDown(() => directory.delete(recursive: true));
-      final bytes = utf8.encode('Gitee installer');
-      final digest = sha256.convert(bytes).toString();
-      const root = 'https://gitee.com/example/app';
-      const name = 'FlSteamLua-0.2.0-windows-x64-setup.exe';
-      final requests = <Uri>[];
-      final service = UpdateService(
-        repository: root,
-        client: MockClient((request) async {
-          requests.add(request.url);
-          expect(request.url.host, 'gitee.com');
-          if (request.url.path == '/api/v5/repos/example/app/releases') {
-            expect(request.url.queryParameters['direction'], 'desc');
-            return http.Response.bytes(
-              utf8.encode(
-                jsonEncode([
-                  {
-                    'tag_name': 'v0.3.0-beta',
-                    'prerelease': true,
-                    'assets': <Object?>[],
-                  },
-                  {
-                    'tag_name': 'v0.2.0',
-                    'created_at': '2026-11-09T00:00:00Z',
-                    'body': '更新说明',
-                    'assets': [
-                      {
-                        'name': name,
-                        'browser_download_url':
-                            '$root/releases/download/v0.2.0/$name',
-                      },
-                      {
-                        'name': '$name.sha256',
-                        'browser_download_url':
-                            '$root/releases/download/v0.2.0/$name.sha256',
-                      },
-                      {
-                        'name': 'v0.2.0.zip',
-                        'browser_download_url':
-                            '$root/archive/refs/tags/v0.2.0.zip',
-                      },
-                    ],
-                  },
-                ]),
-              ),
-              200,
-            );
-          }
-          if (request.url.path.endsWith('.sha256')) {
-            return http.Response('$digest  $name', 200);
-          }
-          return http.Response.bytes(bytes, 200);
-        }),
-      );
-      final release = (await service.checkLatest('0.1.0'))!;
-      expect(release.version, 'v0.2.0');
-      expect(release.notes, '更新说明');
-      expect(release.url.toString(), '$root/releases/tag/v0.2.0');
-      expect(release.publishedAt, DateTime.utc(2026, 11, 9));
-      expect(release.assets, hasLength(2));
-      expect(release.windowsAsset!.size, 0);
-      final file = await service.downloadRelease(release, directory);
-      expect(await file.readAsBytes(), bytes);
-      expect(requests, hasLength(3));
-    },
-  );
+  test('Gitee update downloads directly and verifies a checksum without asset sizes', () async {
+    final directory = await Directory.systemTemp.createTemp('gitee-update-');
+    addTearDown(() => directory.delete(recursive: true));
+    final bytes = utf8.encode('Gitee installer');
+    final digest = sha256.convert(bytes).toString();
+    const root = 'https://gitee.com/example/app';
+    const name = 'FlSteamLua-0.2.0-windows-x64-setup.exe';
+    final requests = <Uri>[];
+    final service = UpdateService(
+      repository: root,
+      client: MockClient((request) async {
+        requests.add(request.url);
+        expect(request.url.host, 'gitee.com');
+        if (request.url.path == '/api/v5/repos/example/app/releases') {
+          expect(request.url.queryParameters['direction'], 'desc');
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode([
+                {
+                  'tag_name': 'v0.3.0-beta',
+                  'prerelease': true,
+                  'assets': <Object?>[],
+                },
+                {
+                  'tag_name': 'v0.2.0',
+                  'created_at': '2026-11-09T00:00:00Z',
+                  'body': '更新说明',
+                  'assets': [
+                    {
+                      'name': name,
+                      'browser_download_url':
+                          '$root/releases/download/v0.2.0/$name',
+                    },
+                    {
+                      'name': '$name.sha256',
+                      'browser_download_url':
+                          '$root/releases/download/v0.2.0/$name.sha256',
+                    },
+                    {
+                      'name': 'v0.2.0.zip',
+                      'browser_download_url':
+                          '$root/archive/refs/tags/v0.2.0.zip',
+                    },
+                  ],
+                },
+              ]),
+            ),
+            200,
+          );
+        }
+        if (request.url.path.endsWith('.sha256')) {
+          return http.Response('$digest  $name', 200);
+        }
+        return http.Response.bytes(bytes, 200);
+      }),
+    );
+    final release = (await service.checkLatest('0.1.0'))!;
+    expect(release.version, 'v0.2.0');
+    expect(release.notes, '更新说明');
+    expect(release.url.toString(), '$root/releases/tag/v0.2.0');
+    expect(release.publishedAt, DateTime.utc(2026, 11, 9));
+    expect(release.assets, hasLength(2));
+    expect(release.windowsAsset!.size, 0);
+    final file = await service.downloadRelease(release, directory);
+    expect(await file.readAsBytes(), bytes);
+    expect(requests, hasLength(3));
+  });
 
   test(
     'missing Gitee repository is an error and never falls back to GitHub',
@@ -178,7 +175,7 @@ void main() {
       );
       await expectLater(
         service.checkLatest('0.1.0'),
-        throwsA(isA<HttpException>()),
+        throwsA(isA<RepositoryAccessException>()),
       );
       expect(requests, 1);
     },
@@ -195,8 +192,7 @@ void main() {
               'assets': [
                 {
                   'name': 'app-windows-x64.zip',
-                  'browser_download_url':
-                      'https://gitee.com/other/app/releases/download/v0.2.0/app.zip',
+                  'browser_download_url': 'https://gitee.com/other/app/releases/download/v0.2.0/app.zip',
                 },
               ],
             },
@@ -205,7 +201,10 @@ void main() {
         ),
       ),
     );
-    await expectLater(service.checkLatest('0.1.0'), throwsFormatException);
+    await expectLater(
+      service.checkLatest('0.1.0'),
+      throwsA(isA<RepositoryAccessException>()),
+    );
   });
 
   test('does not report current or older releases as an update', () async {
@@ -225,15 +224,63 @@ void main() {
     expect(await service.checkLatest('0.1.0'), isNull);
   });
 
-  test('surfaces rate limiting instead of saying up to date', () async {
+  test('surfaces rate limiting when API and web are both limited', () async {
+    var requests = 0;
     final service = UpdateService(
       repository: 'example/app',
-      client: MockClient((request) async => http.Response('{}', 403)),
+      client: MockClient((request) async {
+        requests++;
+        if (request.url.host == 'api.github.com') {
+          return http.Response(
+            '{"message":"API rate limit exceeded"}',
+            403,
+            headers: {'x-ratelimit-remaining': '0'},
+          );
+        }
+        return http.Response('Too many requests', 429);
+      }),
     );
     await expectLater(
       service.checkLatest('0.1.0'),
-      throwsA(isA<HttpException>()),
+      throwsA(isA<RepositoryRateLimitedException>()),
     );
+    expect(requests, 2);
+  });
+
+  test('falls back to the release page after API rate limiting', () async {
+    final service = UpdateService(
+      repository: 'example/app',
+      client: MockClient((request) async {
+        if (request.url.host == 'api.github.com') {
+          return http.Response(
+            '{"message":"API rate limit exceeded"}',
+            403,
+            headers: {'x-ratelimit-remaining': '0'},
+          );
+        }
+        if (request.url.path == '/example/app/releases/latest') {
+          return http.Response(
+            '',
+            302,
+            headers: {'location': '/example/app/releases/tag/v0.2.0'},
+          );
+        }
+        if (request.url.path ==
+            '/example/app/releases/expanded_assets/v0.2.0') {
+          return http.Response('''
+<a href="/example/app/releases/download/v0.2.0/FlSteamLua-windows-x64.zip">
+  FlSteamLua-windows-x64.zip
+</a>
+''', 200);
+        }
+        throw StateError('Unexpected request: ${request.url}');
+      }),
+    );
+
+    final release = await service.checkLatest('0.1.0');
+
+    expect(release?.version, 'v0.2.0');
+    expect(release?.windowsAsset?.name, 'FlSteamLua-windows-x64.zip');
   });
 
   test('failed size validation removes a partial download', () async {

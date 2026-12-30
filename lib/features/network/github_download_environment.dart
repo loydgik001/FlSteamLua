@@ -8,7 +8,11 @@ import 'package:http/http.dart' as http;
 import 'network_proxy.dart';
 
 abstract interface class GithubDownloadEnvironment {
-  Future<bool> shouldForceDirect(http.Client client, {Future<void>? cancelled});
+  Future<bool> shouldForceDirect(
+    http.Client client, {
+    DartProxyMode proxyMode = DartProxyMode.system,
+    Future<void>? cancelled,
+  });
 }
 
 class SystemGithubDownloadEnvironment implements GithubDownloadEnvironment {
@@ -46,9 +50,13 @@ class SystemGithubDownloadEnvironment implements GithubDownloadEnvironment {
   @override
   Future<bool> shouldForceDirect(
     http.Client client, {
+    DartProxyMode proxyMode = DartProxyMode.system,
     Future<void>? cancelled,
   }) async {
-    if (_systemProxyEnabled()) return true;
+    if (proxyMode == DartProxyMode.manual ||
+        proxyMode == DartProxyMode.system && _systemProxyEnabled()) {
+      return true;
+    }
     if (await _hasActiveVpnRoute()) return true;
     return !await _hasChinaIp(client, cancelled: cancelled);
   }
@@ -113,6 +121,8 @@ class SystemGithubDownloadEnvironment implements GithubDownloadEnvironment {
         continue;
       }
     }
+    _chinaIp = false;
+    _countryCheckedAt = _clock();
     return false;
   }
 

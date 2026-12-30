@@ -608,6 +608,7 @@ class AppServices extends ChangeNotifier {
     await _trainerLifecycle.stop();
     await tools.shutdown();
     await lanTransfer.shutdown();
+    await keyCache.shutdown();
     await tasks.cancelAndWait();
     await steam.stopCustomStatus();
     await achievements.close();

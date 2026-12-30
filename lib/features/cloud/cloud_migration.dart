@@ -4,9 +4,9 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
+import '../../core/atomic_file.dart';
 import '../../core/task_center.dart';
 import '../../core/resource_coordinator.dart';
-import 'cloud_credentials.dart';
 import 'cloud_models.dart';
 import 'cloud_remote_data.dart';
 import 'remote/remote_store.dart';
@@ -296,7 +296,7 @@ class CloudMigration {
           }
           final name = '${records.length}.bin';
           final backup = File(p.join(directory.path, name));
-          await atomicWrite(backup, bytes);
+          await writeBytesAtomic(backup, bytes);
           if (await cloudBytesDigest(await backup.readAsBytes()) !=
               file.destinationDigest) {
             throw const FormatException('Conflict backup verification failed');
@@ -307,7 +307,7 @@ class CloudMigration {
             'sha256': file.destinationDigest,
           });
         }
-        await atomicWrite(
+        await writeBytesAtomic(
           File(p.join(directory.path, 'manifest.json')),
           utf8.encode(
             jsonEncode({

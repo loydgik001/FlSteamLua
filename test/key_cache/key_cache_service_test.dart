@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:fl_steam_lua/core/app_paths.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
+import 'package:fl_steam_lua/core/script_database.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
 import 'package:fl_steam_lua/features/key_cache/key_cache_service.dart';
-import 'package:fl_steam_lua/features/manifests/manifest_script_runner.dart';
+import 'package:fl_steam_lua/features/content_sources/content_models.dart';
+import 'package:fl_steam_lua/features/manifests/manifest_models.dart';
 import 'package:fl_steam_lua/features/steam_protocol/app_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,40 +20,28 @@ String protect(String value) => base64Encode(utf8.encode(value));
 String unprotect(String value) => utf8.decode(base64Decode(value));
 String key(String character) => List.filled(64, character).join();
 
-class _ConfigurationProtector {
-  bool fail = false;
-
-  String call(String value) {
-    if (fail && value.startsWith('{"sources":')) {
-      throw StateError('Fixture config protection failed');
-    }
-    return protect(value);
-  }
-}
-
-class _DynamicScriptRunner implements ManifestScriptRunner {
-  _DynamicScriptRunner(this.result);
-  final Object? result;
-  String? executedScript;
-
-  @override
-  Future<Object?> invoke({
-    required String script,
-    required String function,
-    required Map<String, Object?> params,
-    required ManifestRequestHandler request,
-    required void Function(String) log,
-    Map<String, Object?> environment = const {},
-    TaskContext? task,
-  }) async {
-    executedScript = script;
-    final value = result;
-    if (value is Exception) throw value;
-    return result;
-  }
-}
-
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late String subscriptionScript;
+  late KeyCacheSubscription custom;
+  setUpAll(() async {
+    if (Platform.environment['FLUTTER_QJS_NEXT_LIBRARY'] == null) {
+      for (final mode in ['Release', 'Debug', 'Profile']) {
+        final file = File(
+          'build/windows/x64/runner/$mode/flutter_qjs_next_plugin.dll',
+        );
+        if (file.existsSync()) {
+          DynamicLibrary.open(file.absolute.path);
+          break;
+        }
+      }
+    }
+    subscriptionScript = await File(
+      'assets/content_source_templates/key_subscription.js',
+    ).readAsString(encoding: utf8);
+  });
+  String lua(ContentSourcePayload payload) =>
+      utf8.decode(payload.artifacts.single.bytes);
   late Directory directory;
   late AppPaths paths;
   late SettingsStore settings;
@@ -63,15 +54,16 @@ void main() {
   KeyCacheService service({
     KeyCacheMetadataLoader? loader,
     PicsAppInfoLoader? picsLoader,
+    Future<String> Function(String)? assetLoader,
     DateTime Function()? now,
-    ManifestScriptRunner? dynamicRunner,
   }) {
     final value = KeyCacheService(
       paths: paths,
       settings: settings,
+      assetLoader:
+          assetLoader ?? (path) => File(path).readAsString(encoding: utf8),
       protect: protect,
       unprotect: unprotect,
-      dynamicScriptRunner: dynamicRunner,
       metadataLoader: loader,
       picsLoader: picsLoader,
       now: now,
@@ -93,6 +85,14 @@ void main() {
     return value;
   }
 
+  Future<void> disableBundledSources(KeyCacheService cache) async {
+    for (final source in cache.subscriptions.where(
+      (source) => source.builtIn,
+    )) {
+      await cache.upsert(source.copyWith(enabled: false));
+    }
+  }
+
   setUp(() async {
     directory = await Directory.systemTemp.createTemp('fl-key-cache-');
     paths = AppPaths(directory.path);
@@ -101,10 +101,21 @@ void main() {
     networkCalls = 0;
     depotPayload = null;
     tokenPayload = null;
+    custom = KeyCacheSubscription(
+      id: 'custom',
+      name: 'Fixture source',
+      script: subscriptionScript,
+      values: const {
+        'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json?token=secret',
+        'tokenKeysUrl': 'https://fixtures.invalid/appaccesstokens.json',
+      },
+      intervalHours: 12,
+    );
   });
 
   tearDown(() async {
     for (final service in services) {
+      await service.shutdown();
       service.dispose();
     }
     services.clear();
@@ -112,105 +123,400 @@ void main() {
     await directory.delete(recursive: true);
   });
 
-  const custom = KeyCacheSubscription(
-    id: 'custom',
-    name: 'Fixture source',
-    depotKeysUrl: 'https://fixtures.invalid/depotkeys.json?token=secret',
-    tokenKeysUrl: 'https://fixtures.invalid/appaccesstokens.json',
-    intervalHours: 12,
+  Future<String> databaseKey() async {
+    final file = File(paths.file('data/key-cache-db-key.dpapi'));
+    if (await file.exists()) {
+      return (jsonDecode(unprotect(await file.readAsString(encoding: utf8)))
+              as Map)['key']
+          as String;
+    }
+    const value =
+        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    await file.parent.create(recursive: true);
+    await file.writeAsString(
+      protect(jsonEncode({'key': value})),
+      encoding: utf8,
+    );
+    return value;
+  }
+
+  Future<void> writeData(String sourceId, Map<String, dynamic> data) async {
+    final path = paths.file('cache/key-subscriptions/content.sqlite');
+    final keyHex = await databaseKey();
+    if (!await File(path).exists()) initializeScriptDatabase(path, keyHex);
+    final session = ScriptDatabaseContext(
+      path: path,
+      keyHex: keyHex,
+      sourceId: sourceId,
+      updatedAt: DateTime.utc(2026, 12, 1),
+    ).open();
+    Map<String, Object> changes(String collection) => {
+      'total': data[collection] is Map ? (data[collection] as Map).length : 0,
+      'added': 0,
+      'removed': 0,
+      'changed': 0,
+      'skipped': 0,
+    };
+    try {
+      session.finish({
+        'data': data,
+        'statistics': {
+          'depotKeys': changes('depotKeys'),
+          'appTokens': changes('appTokens'),
+        },
+      });
+    } finally {
+      session.close();
+    }
+  }
+
+  Future<({Map<String, Object?> data, ScriptDatabaseState? state})> storedData(
+    String sourceId,
+  ) async {
+    final session = ScriptDatabaseContext(
+      path: paths.file('cache/key-subscriptions/content.sqlite'),
+      keyHex: await databaseKey(),
+      sourceId: sourceId,
+    ).open();
+    try {
+      return (data: session.snapshot(), state: session.state);
+    } finally {
+      session.close();
+    }
+  }
+
+  test(
+    'defaults load scripts without network or a fabricated database',
+    () async {
+      final cache = service();
+      await cache.load();
+      expect(cache.subscriptions.map((source) => source.id), [
+        'default',
+        'steam-toolbox',
+      ]);
+      expect(
+        cache.subscriptions.every((source) => source.script.isNotEmpty),
+        isTrue,
+      );
+      expect(
+        cache.subscriptions
+            .singleWhere((source) => source.id == 'steam-toolbox')
+            .name,
+        'SteamToolbox',
+      );
+      expect((await cache.readCache('default')).depotKeys, isEmpty);
+      expect(networkCalls, 0);
+    },
   );
 
-  test('defaults load without network or pretending cache exists', () async {
+  test('per-source script parameters and custom text persist', () async {
     final cache = service();
-    await cache.load();
-    expect(cache.subscriptions.length, 2);
-    final defaultSource = cache.subscriptions.firstWhere(
-      (source) => source.id == 'default',
+    final changed = custom.copyWith(
+      script: '$subscriptionScript\n// customized\n',
     );
-    final toolboxSource = cache.subscriptions.firstWhere(
-      (source) => source.id == 'steam-toolbox',
-    );
-    expect(toolboxSource.name, 'SteamToolbox');
-    expect(toolboxSource.addressMode, KeySubscriptionAddressMode.script);
-    expect(toolboxSource.depotKeysUrl, isEmpty);
-    expect(toolboxSource.tokenKeysUrl, isEmpty);
-    expect(
-      defaultSource.depotKeysUrl,
-      'https://api.993499094.xyz/depotkeys.json',
-    );
-    expect(toolboxSource.dynamicScript, contains('toolbox2.txt'));
-    expect(await cache.readCache('default'), isA<KeyCacheData>());
-    expect((await cache.readCache('default')).depotKeys, isEmpty);
+    await cache.upsert(changed);
+    final restored = service();
+    await restored.load();
+    expect(restored.subscriptions.last.toJson(), changed.toJson());
     expect(networkCalls, 0);
   });
 
-  test(
-    'dynamic address scripts provide current URLs before download',
-    () async {
-      const dynamic = KeyCacheSubscription(
-        id: 'dynamic',
-        name: 'Dynamic source',
-        depotKeysUrl: '',
-        tokenKeysUrl: '',
-        dynamicScript: '''
-async function download(ctx) {
-  return {
-    depotKeysUrl: "https://dynamic.invalid/depotkeys.json",
-    tokenKeysUrl: "https://dynamic.invalid/appaccesstokens.json"
-  };
-}
-''',
-        addressMode: KeySubscriptionAddressMode.script,
-      );
-      final runner = _DynamicScriptRunner({
-        'depotKeysUrl': 'https://dynamic.invalid/depotkeys.json',
-        'tokenKeysUrl': 'https://dynamic.invalid/appaccesstokens.json',
-      });
-      final cache = service(dynamicRunner: runner);
-      await cache.upsert(dynamic);
-      await cache.update(dynamic.id);
-      expect(runner.executedScript, contains('function download'));
-      final resolved = cache.subscriptions.firstWhere(
-        (source) => source.id == dynamic.id,
-      );
-      expect(resolved.depotKeysUrl, 'https://dynamic.invalid/depotkeys.json');
-      expect(
-        resolved.tokenKeysUrl,
-        'https://dynamic.invalid/appaccesstokens.json',
-      );
-      expect((await cache.readCache(dynamic.id)).depotKeys[11], key('b'));
-    },
-  );
+  test('database details read committed counts for disabled sources without creating data', () async {
+    final cache = service();
+    await cache.upsert(custom);
+    final empty = await cache.databaseDetails(custom.id);
+    expect(empty.hasDatabase, isFalse);
+    expect(empty.totalRecords, 0);
+    expect(empty.collections, isEmpty);
+    expect(empty.lastUpdate, isNull);
+    expect(await File(empty.path).exists(), isFalse);
+    expect(
+      await File(paths.file('data/key-cache-db-key.dpapi')).exists(),
+      isFalse,
+    );
+    expect(networkCalls, 0);
+
+    final update = await cache.update(custom.id);
+    await writeData('unrelated-source', {
+      'depotKeys': {'100': key('f')},
+      'appTokens': {'100': '999'},
+    });
+    await cache.upsert(
+      cache.subscriptions.last.copyWith(
+        enabled: false,
+        depotCount: 999,
+        tokenCount: 999,
+      ),
+    );
+    final requestsBefore = networkCalls;
+    final details = await cache.databaseDetails(custom.id);
+    expect(details.source.enabled, isFalse);
+    expect(details.hasDatabase, isTrue);
+    expect(details.revision, 1);
+    expect(details.updatedAt, isNotNull);
+    expect(details.totalRecords, 4);
+    expect(details.collections.map((value) => value.name), [
+      'appTokens',
+      'depotKeys',
+    ]);
+    expect(details.collections.map((value) => value.recordCount), [1, 3]);
+    expect(details.totalValueBytes, greaterThan(0));
+    expect(details.fileBytes, await File(details.path).length());
+    expect(details.lastUpdate!.depotKeys.total, update.depotKeys.total);
+    expect(details.lastUpdate!.appTokens.added, update.appTokens.added);
+    expect(networkCalls, requestsBefore);
+  });
 
   test(
-    'persisted SteamToolbox source upgrades to the dynamic script',
+    'configured bundled sources load current scripts and retain settings',
     () async {
-      final legacy = KeyCacheSubscription(
-        id: 'steam-toolbox',
-        name: 'SteamToolbox 兼容缓存',
-        depotKeysUrl: 'https://legacy.invalid/depotkeys.json',
-        tokenKeysUrl: 'https://legacy.invalid/appaccesstokens.json',
+      final config = File(paths.file('data/key-cache-subscriptions.json'));
+      await config.parent.create(recursive: true);
+      const values = {
+        'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json',
+        'tokenKeysUrl': 'https://fixtures.invalid/appaccesstokens.json',
+      };
+      final previous = protect(
+        jsonEncode({
+          'version': 2,
+          'sources': [
+            {
+              'id': 'default',
+              'name': 'Configured database',
+              'script': subscriptionScript.replaceFirst(
+                '// @type database',
+                '// @type query',
+              ),
+              'values': values,
+              'intervalHours': 7,
+              'enabled': false,
+            },
+          ],
+        }),
       );
-      final file = File(paths.file('data/key-cache-subscriptions.json'));
-      await file.parent.create(recursive: true);
-      await file.writeAsString(
-        protect(
-          jsonEncode({
-            'sources': [legacy.toJson()],
-          }),
-        ),
-      );
-
+      await config.writeAsString(previous, encoding: utf8);
       final cache = service();
       await cache.load();
-      final upgraded = cache.subscriptions.single;
-      expect(upgraded.name, 'SteamToolbox');
-      expect(upgraded.addressMode, KeySubscriptionAddressMode.script);
-      expect(upgraded.dynamicScript, contains('toolbox2.txt'));
-      expect(upgraded.depotKeysUrl, isEmpty);
-      expect(upgraded.tokenKeysUrl, isEmpty);
+      expect(cache.subscriptions.map((source) => source.id), [
+        'default',
+        'steam-toolbox',
+      ]);
+      expect(cache.subscriptions.every((source) => source.builtIn), isTrue);
+      final configured = cache.subscriptions.first;
+      expect(configured.name, 'Configured database');
+      expect(configured.values, values);
+      expect(configured.intervalHours, 7);
+      expect(configured.enabled, isFalse);
+      expect(configured.script, subscriptionScript);
+      expect(cache.definitionFor(configured).kind, ContentSourceKind.database);
+      expect(await config.readAsString(encoding: utf8), previous);
+      expect(
+        await File(paths.file('data/database-scripts/default.js')).exists(),
+        isFalse,
+      );
+      expect(networkCalls, 0);
     },
   );
+
+  test(
+    'bundled overrides persist and restore without freezing settings or data',
+    () async {
+      var bundledScript = subscriptionScript;
+      Future<String> loadAsset(String path) =>
+          path.endsWith('/key_subscription.js')
+          ? Future.value(bundledScript)
+          : File(path).readAsString(encoding: utf8);
+      final cache = service(assetLoader: loadAsset);
+      await cache.load();
+      await cache.upsert(
+        cache.subscriptions.first.copyWith(
+          name: 'Configured database',
+          values: const {
+            'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json',
+          },
+          intervalHours: 9,
+        ),
+      );
+      final override = File(paths.file('data/database-scripts/default.js'));
+      expect(await override.exists(), isFalse);
+
+      bundledScript = '$subscriptionScript\n// packaged revision two\n';
+      final updated = service(assetLoader: loadAsset);
+      await updated.load();
+      expect(updated.subscriptions.first.script, bundledScript);
+      final editedScript = '$bundledScript\n// explicit user edit\n';
+      await updated.upsert(
+        updated.subscriptions.first.copyWith(script: editedScript),
+      );
+      await updated.upsert(
+        updated.subscriptions.first.copyWith(name: 'Renamed database'),
+      );
+      expect(await override.readAsString(encoding: utf8), editedScript);
+      final persisted = jsonDecode(
+        unprotect(
+          await File(paths.file('data/key-cache-subscriptions.json'))
+              .readAsString(encoding: utf8),
+        ),
+      ) as Map<String, dynamic>;
+      expect(
+        (persisted['sources'] as List)
+            .whereType<Map<String, dynamic>>()
+            .where(
+              (source) =>
+                  source['id'] == 'default' || source['id'] == 'steam-toolbox',
+            )
+            .every((source) => !source.containsKey('script')),
+        isTrue,
+      );
+      await writeData('default', {
+        'depotKeys': {'11': key('a')},
+        'appTokens': {'10': '123'},
+      });
+      bundledScript = '$subscriptionScript\n// packaged revision three\n';
+      final reloaded = service(assetLoader: loadAsset);
+      await reloaded.load();
+      final before = reloaded.subscriptions.first;
+      expect(before.script, editedScript);
+      expect(before.name, 'Renamed database');
+      final databaseBefore = await storedData('default');
+      await reloaded.restoreBuiltInScript('default');
+      final restored = reloaded.subscriptions.first;
+      expect(await override.exists(), isFalse);
+      expect(restored.script, bundledScript);
+      expect(restored.builtIn, isTrue);
+      expect(restored.name, before.name);
+      expect(restored.values, before.values);
+      expect(restored.enabled, before.enabled);
+      expect(restored.intervalHours, before.intervalHours);
+      expect(restored.lastUpdated, before.lastUpdated);
+      expect(restored.depotCount, before.depotCount);
+      expect(restored.tokenCount, before.tokenCount);
+      final databaseAfter = await storedData('default');
+      expect(databaseAfter.data, databaseBefore.data);
+      expect(databaseAfter.state!.revision, databaseBefore.state!.revision);
+      expect(databaseAfter.state!.updatedAt, databaseBefore.state!.updatedAt);
+      expect(networkCalls, 0);
+    },
+  );
+
+  test(
+    'a failed bundled load retries on the same service without partial sources',
+    () async {
+      var fail = true;
+      final cache = service(
+        assetLoader: (path) {
+          if (fail && path.endsWith('/steamtoolbox.js')) {
+            throw const FormatException('Fixture bundled asset failure');
+          }
+          return File(path).readAsString(encoding: utf8);
+        },
+      );
+      await expectLater(cache.load(), throwsFormatException);
+      expect(cache.subscriptions, isEmpty);
+      fail = false;
+      await cache.load();
+      expect(cache.subscriptions.map((source) => source.id), [
+        'default',
+        'steam-toolbox',
+      ]);
+      await cache.load();
+      expect(cache.subscriptions, hasLength(2));
+      expect(networkCalls, 0);
+    },
+  );
+
+  test(
+    'bundled sources reject deletion while custom deletion persists',
+    () async {
+      final cache = service();
+      await cache.load();
+      for (final id in ['default', 'steam-toolbox']) {
+        await expectLater(cache.remove(id), throwsStateError);
+      }
+      await cache.upsert(custom);
+      await cache.remove(custom.id);
+      final reloaded = service();
+      await reloaded.load();
+      expect(reloaded.subscriptions.map((source) => source.id), [
+        'default',
+        'steam-toolbox',
+      ]);
+      expect(reloaded.subscriptions.every((source) => source.builtIn), isTrue);
+      expect(networkCalls, 0);
+    },
+  );
+
+  test(
+    'scripts own their database format, queries and generated content',
+    () async {
+      final cache = service();
+      await cache.upsert(
+        custom.copyWith(
+          script:
+              '''
+// @id custom_database
+// @type database
+// @provides lua
+async function update(ctx) {
+  const existed = !!ctx.database.records;
+  const changes = {total: 1, added: existed ? 0 : 1, removed: 0, changed: 0, skipped: 0};
+  return {
+    data: {records: [{id: 10, key: "${key('a')}", token: "18446744073709551615"}]},
+    statistics: {depotKeys: changes, appTokens: changes}
+  };
+}
+async function query(ctx) {
+  const record = ctx.database.records[0];
+  return {depotKeys: {[record.id]: record.key}, appTokens: {[record.id]: record.token}};
+}
+async function download(ctx) {
+  const record = ctx.database.records[0];
+  return {filename: ctx.params.appid + ".lua", encoding: 'base64', content: btoa('addappid(' + record.id + ',1,"' + record.key + '")\\n')};
+}
+''',
+        ),
+      );
+      final first = await cache.update(custom.id);
+      expect(first.depotKeys.added, 1);
+      final view = await cache.readCache(custom.id);
+      expect(view.depotKeys, {10: key('a')});
+      expect(view.appTokens, {10: '18446744073709551615'});
+      final payload = await cache.fetch(custom.id, 10, refreshMetadata: false);
+      expect(lua(payload), 'addappid(10,1,"${key('a')}")\n');
+      final stored = (await storedData(custom.id)).data;
+      expect(stored.keys, ['records']);
+      final second = await cache.update(custom.id);
+      expect(second.depotKeys.added, 0);
+      expect(networkCalls, 0);
+    },
+  );
+
+  test('old address configuration is rejected without conversion', () async {
+    final config = File(paths.file('data/key-cache-subscriptions.json'));
+    await config.parent.create(recursive: true);
+    final previous = protect(
+      jsonEncode({
+        'sources': [
+          {
+            'id': 'old-address-source',
+            'name': 'Old source',
+            'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json',
+            'tokenKeysUrl': 'https://fixtures.invalid/appaccesstokens.json',
+            'intervalHours': 24,
+            'enabled': true,
+          },
+        ],
+      }),
+    );
+    await config.writeAsString(previous, encoding: utf8);
+    await expectLater(service().load(), throwsFormatException);
+    expect(await config.readAsString(encoding: utf8), previous);
+    expect(networkCalls, 0);
+    expect(
+      File(paths.file('cache/key-subscriptions/content.sqlite')).existsSync(),
+      isFalse,
+    );
+  });
 
   test('CRUD, encrypted configuration and per-source cache persist', () async {
     final cache = service();
@@ -237,50 +543,51 @@ async function download(ctx) {
   });
 
   test(
-    'completed reads release their table and load the next snapshot',
+    'projections see new database commits and keep earlier results stable',
     () async {
       final cache = service();
       await cache.upsert(custom);
       await cache.update(custom.id);
-      final first = await cache.readCache(custom.id);
-      final second = await cache.readCache(custom.id);
+      final first = await cache.queryKeys(
+        custom.id,
+        depotIds: [11],
+        appIds: [10],
+      );
+      final second = await cache.queryKeys(
+        custom.id,
+        depotIds: [11],
+        appIds: [10],
+      );
       expect(second, isNot(same(first)));
       expect(second.depotKeys, first.depotKeys);
       expect(second.appTokens, first.appTokens);
-
-      final encrypted = File(
-        paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
+      await writeData(custom.id, {
+        'depotKeys': {'11': key('c')},
+        'appTokens': {'10': '111'},
+      });
+      final replaced = await cache.queryKeys(
+        custom.id,
+        depotIds: [11],
+        appIds: [10],
       );
-      await encrypted.writeAsString(
-        protect(
-          jsonEncode({
-            'depotKeys': {'11': key('c')},
-            'appTokens': {'10': '111'},
-          }),
-        ),
-      );
-      final replaced = await cache.readCache(custom.id);
       expect(replaced.depotKeys, {11: key('c')});
       expect(replaced.appTokens, {10: '111'});
       expect(first.depotKeys[11], key('b'));
+      cache.clearMemoryCache();
+      expect(
+        (await cache.queryKeys(custom.id, depotIds: [11])).depotKeys,
+        replaced.depotKeys,
+      );
     },
   );
 
   test('overlapping reads share one table only while loading', () async {
     final cache = service();
     await cache.upsert(custom);
-    final encrypted = File(
-      paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
-    );
-    await encrypted.parent.create(recursive: true);
-    await encrypted.writeAsString(
-      protect(
-        jsonEncode({
-          'depotKeys': {'11': key('b')},
-          'appTokens': {'10': '111'},
-        }),
-      ),
-    );
+    await writeData(custom.id, {
+      'depotKeys': {'11': key('b')},
+      'appTokens': {'10': '111'},
+    });
 
     final reads = await Future.wait([
       cache.readCache(custom.id),
@@ -292,24 +599,43 @@ async function download(ctx) {
     expect(await cache.readCache(custom.id), isNot(same(reads[0])));
   });
 
-  test('a failed shared read does not retain the failed load', () async {
+  test('old JSON caches are ignored and updates create indexed data', () async {
     final cache = service();
     await cache.upsert(custom);
     final encrypted = File(
       paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
     );
     await encrypted.parent.create(recursive: true);
-    await encrypted.writeAsString(protect('{'));
-    await expectLater(cache.readCache(custom.id), throwsFormatException);
-    await encrypted.writeAsString(
-      protect(
-        jsonEncode({
-          'depotKeys': {'11': key('b')},
-          'appTokens': {'10': '111'},
-        }),
-      ),
+    final previous = protect(
+      jsonEncode({
+        'depotKeys': {'11': key('c')},
+        'appTokens': {'10': '111'},
+      }),
     );
-    expect((await cache.readCache(custom.id)).depotKeys, {11: key('b')});
+    await encrypted.writeAsString(previous, encoding: utf8);
+    expect(await encrypted.exists(), isTrue);
+    expect(await cache.hasDatabase(custom.id), isFalse);
+    final empty = await cache.queryKeys(
+      custom.id,
+      depotIds: [11],
+      appIds: [10],
+    );
+    expect(empty.depotKeys, isEmpty);
+    expect(empty.appTokens, isEmpty);
+    expect(networkCalls, 0);
+    expect(await encrypted.readAsString(encoding: utf8), previous);
+
+    await cache.update(custom.id);
+    expect(await cache.hasDatabase(custom.id), isTrue);
+    final current = await cache.queryKeys(
+      custom.id,
+      depotIds: [11],
+      appIds: [10],
+    );
+    expect(current.depotKeys, {11: key('b')});
+    expect(current.appTokens, {10: '18446744073709551615'});
+    expect(networkCalls, 2);
+    expect(await encrypted.readAsString(encoding: utf8), previous);
   });
 
   test(
@@ -321,6 +647,7 @@ async function download(ctx) {
       final cache = KeyCacheService(
         paths: paths,
         settings: settings,
+        assetLoader: (path) => File(path).readAsString(encoding: utf8),
         protect: protect,
         unprotect: unprotect,
         httpClient: MockClient((request) async {
@@ -362,47 +689,37 @@ async function download(ctx) {
     () async {
       final cache = service();
       await cache.load();
-      await cache.remove('default');
-      await cache.remove('steam-toolbox');
+      await disableBundledSources(cache);
       await cache.upsert(custom);
-      const second = KeyCacheSubscription(
+      final second = KeyCacheSubscription(
         id: 'second',
         name: 'Second fixture',
-        depotKeysUrl: 'https://second.invalid/depotkeys.json',
-        tokenKeysUrl: 'https://second.invalid/appaccesstokens.json',
+        script: subscriptionScript,
+
+        values: {
+          'depotKeysUrl': 'https://second.invalid/depotkeys.json',
+          'tokenKeysUrl': 'https://second.invalid/appaccesstokens.json',
+        },
       );
       await cache.upsert(second);
-      final firstFile = File(
-        paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
-      );
-      final secondFile = File(
-        paths.file('cache/key-subscriptions/second/keys.json.dpapi'),
-      );
-      await firstFile.parent.create(recursive: true);
-      await secondFile.parent.create(recursive: true);
-      await firstFile.writeAsString(
-        protect(
-          jsonEncode({
-            'depotKeys': {'11': key('a')},
-            'appTokens': <String, String>{},
-          }),
-        ),
-      );
-      await secondFile.writeAsString(
-        protect(
-          jsonEncode({
-            'depotKeys': {'11': key('b'), '12': key('c')},
-            'appTokens': <String, String>{},
-          }),
-        ),
-      );
+      await writeData(custom.id, {
+        'depotKeys': {'11': key('a')},
+        'appTokens': <String, String>{},
+      });
+      await writeData(second.id, {
+        'depotKeys': {'11': key('b'), '12': key('c')},
+        'appTokens': <String, String>{},
+      });
 
       expect(await cache.cachedDepotKeys([11]), {11: key('a')});
       expect(await cache.cachedDepotKeys([11, 12]), {
         11: key('b'),
         12: key('c'),
       });
-      await firstFile.writeAsString(protect('{'));
+      await writeData(custom.id, {
+        'depotKeys': {'11': 'invalid'},
+        'appTokens': <String, String>{},
+      });
       expect(await cache.cachedDepotKeys([11]), {11: key('b')});
       expect(networkCalls, 0);
     },
@@ -416,7 +733,10 @@ async function download(ctx) {
       await cache.update(custom.id);
       final first = await cache.readCache(custom.id);
       invalidTokens = true;
-      await expectLater(cache.update(custom.id), throwsFormatException);
+      await expectLater(
+        cache.update(custom.id),
+        throwsA(isA<ManifestSourceException>()),
+      );
       final after = await cache.readCache(custom.id);
       expect(after.depotKeys, first.depotKeys);
       expect(after.appTokens, first.appTokens);
@@ -436,7 +756,7 @@ async function download(ctx) {
         '8000001': key('f'),
         '10': ' +000123 ',
         '11': '00000000000000ff',
-        '12': 123,
+        '12': 123.5,
         '13': '-1',
         '14': '18446744073709551616',
       });
@@ -480,7 +800,7 @@ async function download(ctx) {
         '11': key('b'),
         '12': key('c'),
       });
-      tokenPayload = jsonEncode({'10': '123', '11': '255', '12': '300'});
+      tokenPayload = '{"10":123,"11":255,"12":300}';
       final cache = service();
       await cache.upsert(custom);
       final first = await cache.update(custom.id);
@@ -489,14 +809,6 @@ async function download(ctx) {
       await cache.upsert(
         cache.subscriptions.last.copyWith(depotCount: 999, tokenCount: 999),
       );
-      final encrypted = File(
-        paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
-      );
-      final persisted =
-          jsonDecode(unprotect(await encrypted.readAsString())) as Map;
-      (persisted['depotKeys'] as Map)['10'] = key('A');
-      await encrypted.writeAsString(protect(jsonEncode(persisted)));
-
       depotPayload = jsonEncode({
         '10': key('A'),
         '11': key('d'),
@@ -530,10 +842,7 @@ async function download(ctx) {
       await cache.update(custom.id);
       final previous = await cache.readCache(custom.id);
       final stamp = cache.subscriptions.last.lastUpdated;
-      final encrypted = File(
-        paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
-      );
-      final content = await encrypted.readAsString();
+      final stored = await storedData(custom.id);
       for (final payload in [
         '[]',
         '{',
@@ -542,17 +851,25 @@ async function download(ctx) {
         jsonEncode({'10': '-1'}),
       ]) {
         tokenPayload = payload;
-        await expectLater(cache.update(custom.id), throwsFormatException);
+        await expectLater(
+          cache.update(custom.id),
+          throwsA(isA<ManifestSourceException>()),
+        );
         final retained = await cache.readCache(custom.id);
         expect(retained.depotKeys, previous.depotKeys);
         expect(retained.appTokens, previous.appTokens);
         expect(cache.subscriptions.last.lastUpdated, stamp);
-        expect(await encrypted.readAsString(), content);
+        final retainedState = (await storedData(custom.id)).state!;
+        expect(retainedState.revision, stored.state!.revision);
+        expect(retainedState.updatedAt, stored.state!.updatedAt);
       }
       tokenPayload = '{"10":"123"}';
       depotPayload = '{"11":"invalid"}';
-      await expectLater(cache.update(custom.id), throwsFormatException);
-      expect(await encrypted.readAsString(), content);
+      await expectLater(
+        cache.update(custom.id),
+        throwsA(isA<ManifestSourceException>()),
+      );
+      expect((await storedData(custom.id)).data, stored.data);
     },
   );
 
@@ -561,62 +878,59 @@ async function download(ctx) {
     () async {
       final cache = service();
       await cache.upsert(custom);
-      final encrypted = File(
-        paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
-      );
-      await encrypted.parent.create(recursive: true);
       for (final token in ['invalid', '+123', ' 123 ']) {
-        await encrypted.writeAsString(
-          protect(
-            jsonEncode({
-              'depotKeys': {'11': key('a')},
-              'appTokens': {'10': '123', '8000001': token},
-            }),
-          ),
-        );
+        await writeData(custom.id, {
+          'depotKeys': {'11': key('a')},
+          'appTokens': {'10': '123', '8000001': token},
+        });
         cache.clearMemoryCache();
-        await expectLater(cache.readCache(custom.id), throwsFormatException);
+        await expectLater(
+          cache.readCache(custom.id),
+          throwsA(isA<ManifestSourceException>()),
+        );
       }
     },
   );
 
   test(
-    'configuration save failure restores previous encrypted cache',
+    'invalid script statistics roll back staged data and update metadata',
     () async {
-      final protector = _ConfigurationProtector();
-      var updated = false;
-      final cache = KeyCacheService(
-        paths: paths,
-        settings: settings,
-        protect: protector.call,
-        unprotect: unprotect,
-        httpClient: MockClient(
-          (request) async => http.Response(
-            request.url.path.endsWith('depotkeys.json')
-                ? jsonEncode({'11': key(updated ? 'b' : 'a')})
-                : jsonEncode({'10': updated ? '456' : '123'}),
-            200,
-          ),
-        ),
-      );
-      services.add(cache);
+      final cache = service();
       await cache.upsert(custom);
       await cache.update(custom.id);
       final previous = await cache.readCache(custom.id);
       final stamp = cache.subscriptions.last.lastUpdated;
-      final encrypted = File(
-        paths.file('cache/key-subscriptions/custom/keys.json.dpapi'),
+      final stored = await storedData(custom.id);
+      final changed = cache.subscriptions.last.copyWith(
+        script:
+            '''
+$subscriptionScript
+async function update(ctx) {
+  const depots = await ctx.storage.replace("depotKeys", {"11": "${key('d')}"});
+  const tokens = await ctx.storage.replace("appTokens", {"10": "456"});
+  return {statistics: {
+    depotKeys: {...depots, total: -1, skipped: 0},
+    appTokens: {...tokens, skipped: 0}
+  }};
+}
+''',
       );
-      final content = await encrypted.readAsString();
-      updated = true;
-      protector.fail = true;
-      await expectLater(cache.update(custom.id), throwsStateError);
+      await cache.upsert(changed);
+      await expectLater(cache.update(custom.id), throwsFormatException);
       expect((await cache.readCache(custom.id)).appTokens, previous.appTokens);
       expect((await cache.readCache(custom.id)).depotKeys, previous.depotKeys);
       expect(cache.subscriptions.last.lastUpdated, stamp);
-      expect(await encrypted.readAsString(), content);
-      cache.clearMemoryCache();
-      expect((await cache.readCache(custom.id)).appTokens, previous.appTokens);
+      final retained = await storedData(custom.id);
+      expect(retained.data, stored.data);
+      expect(retained.state!.revision, stored.state!.revision);
+      expect(retained.state!.updatedAt, stored.state!.updatedAt);
+      final restored = service();
+      await restored.load();
+      expect(restored.subscriptions.last.lastUpdated, stamp);
+      expect(
+        (await restored.readCache(custom.id)).appTokens,
+        previous.appTokens,
+      );
     },
   );
 
@@ -625,15 +939,18 @@ async function download(ctx) {
     () async {
       final cache = service();
       await cache.load();
-      await cache.remove('default');
-      await cache.remove('steam-toolbox');
+      await disableBundledSources(cache);
       await cache.upsert(custom);
       await cache.upsert(
-        const KeyCacheSubscription(
+        KeyCacheSubscription(
           id: 'other',
           name: 'Other fixture',
-          depotKeysUrl: 'https://fixtures.invalid/depotkeys.json',
-          tokenKeysUrl: 'https://fixtures.invalid/appaccesstokens.json',
+          script: subscriptionScript,
+
+          values: {
+            'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json',
+            'tokenKeysUrl': 'https://fixtures.invalid/appaccesstokens.json',
+          },
         ),
       );
       final task = TaskProgress('due-update', 'Fixture scheduled update');
@@ -653,34 +970,24 @@ async function download(ctx) {
     },
   );
 
-  test(
-    'source boundary rejects traversal, plaintext transport and userinfo',
-    () async {
-      final cache = service();
-      await expectLater(
-        cache.upsert(
-          const KeyCacheSubscription(
-            id: '../outside',
-            name: 'Bad',
-            depotKeysUrl: 'https://x.invalid/a',
-            tokenKeysUrl: 'https://x.invalid/b',
-          ),
+  test('source boundary rejects traversal and incomplete scripts', () async {
+    final cache = service();
+    await expectLater(
+      cache.upsert(custom.copyWith(script: 'async function update(ctx) {}')),
+      throwsFormatException,
+    );
+    await expectLater(
+      cache.upsert(
+        KeyCacheSubscription(
+          id: '../outside',
+          name: 'Bad',
+          script: subscriptionScript,
         ),
-        throwsFormatException,
-      );
-      await expectLater(
-        cache.upsert(custom.copyWith(depotKeysUrl: 'http://x.invalid/a')),
-        throwsFormatException,
-      );
-      await expectLater(
-        cache.upsert(
-          custom.copyWith(tokenKeysUrl: 'https://user:pass@x.invalid/a'),
-        ),
-        throwsFormatException,
-      );
-      expect(networkCalls, 0);
-    },
-  );
+      ),
+      throwsFormatException,
+    );
+    expect(networkCalls, 0);
+  });
 
   test('disabled sources cannot update or be read', () async {
     final cache = service();
@@ -710,14 +1017,17 @@ async function download(ctx) {
     () async {
       final cache = service();
       await cache.load();
-      await cache.remove('default');
-      await cache.remove('steam-toolbox');
+      await disableBundledSources(cache);
       await cache.upsert(custom);
       await cache.update(custom.id);
       final calls = networkCalls;
       await cache.updateDue();
       expect(networkCalls, calls);
-      await cache.upsert(cache.subscriptions.single.copyWith(intervalHours: 0));
+      await cache.upsert(
+        cache.subscriptions
+            .singleWhere((source) => source.id == custom.id)
+            .copyWith(intervalHours: 0),
+      );
       await cache.updateDue();
       expect(networkCalls, calls);
     },
@@ -1011,7 +1321,7 @@ async function download(ctx) {
   );
 
   test(
-    'offline generation only reads cached metadata and saving is explicit',
+    'offline generation keeps DLC and pins without writing or network',
     () async {
       var metadataCalls = 0;
       final cache = service(
@@ -1042,101 +1352,127 @@ async function download(ctx) {
       await cache.upsert(custom);
       await cache.update(custom.id);
       await expectLater(
-        cache.generateOffline(10, sourceId: custom.id),
-        throwsStateError,
+        cache.fetch(custom.id, 10, refreshMetadata: false),
+        throwsA(isA<ManifestSourceException>()),
       );
-      await cache.refreshAppMetadata(10, sourceId: custom.id);
+      await cache.fetch(custom.id, 10, dlcIds: {20, 30});
       final calls = networkCalls;
-      final unpinned = await cache.generateOffline(
+      final unpinned = await cache.fetch(
+        custom.id,
         10,
-        sourceId: custom.id,
         dlcIds: {20},
+        refreshMetadata: false,
       );
-      expect(unpinned.lua, contains('--setManifestid(11,"123456789012345",0)'));
-      final preview = await cache.generateOffline(
+      expect(
+        lua(unpinned),
+        contains('--setManifestid(11,"123456789012345",0)'),
+      );
+      final pinned = await cache.fetch(
+        custom.id,
         10,
-        sourceId: custom.id,
         dlcIds: {20},
         pinManifests: true,
+        refreshMetadata: false,
       );
       expect(networkCalls, calls);
       expect(metadataCalls, 3);
-      expect(preview.lua, contains('addappid(20)'));
-      expect(preview.lua, isNot(contains('addappid(30)')));
-      expect(preview.lua, isNot(contains('addappid(31, 1,')));
-      expect(preview.lua, contains('setManifestid(11,"123456789012345",0)'));
-      expect(preview.skippedDlcIds, isEmpty);
-      final file = File(p.join(directory.path, '10.lua'));
-      expect(await file.exists(), isFalse);
-      await cache.savePreview(preview, file);
-      expect(await file.readAsString(), preview.lua);
-      await expectLater(
-        cache.savePreview(preview, file),
-        throwsA(isA<FileSystemException>()),
-      );
-      expect(await file.readAsString(), preview.lua);
+      expect(lua(pinned), contains('addappid(20)'));
+      expect(lua(pinned), isNot(contains('addappid(30)')));
+      expect(lua(pinned), isNot(contains('addappid(31, 1,')));
+      expect(lua(pinned), contains('setManifestid(11,"123456789012345",0)'));
+      expect(await File(p.join(directory.path, '10.lua')).exists(), isFalse);
     },
   );
 
-  test('keyless selected DLC remains in generated Lua as an AppID', () {
-    final preview = buildKeyCacheLua(
-      main: SteamAppInfo(
-        appId: 10,
-        name: 'Fixture game',
-        depots: const [],
-        dlcAppIds: const [20],
-        data: const {},
-      ),
-      dlcs: [
-        SteamAppInfo(
-          appId: 20,
-          name: 'Fixture DLC',
-          depots: const [SteamDepotInfo(depotId: 200, appId: 20)],
-          dlcAppIds: const [],
+  test(
+    'selected DLC with a missing content depot key fails generation',
+    () async {
+      final cache = service(
+        loader: (id, token) async => SteamAppInfo(
+          appId: id,
+          name: id == 10 ? 'Fixture game' : 'Fixture DLC',
+          depots: id == 20
+              ? const [
+                  SteamDepotInfo(depotId: 200, appId: 20, hasContent: true),
+                ]
+              : const [],
+          dlcAppIds: id == 10 ? const [20] : const [],
           data: const {},
         ),
-      ],
-      cache: KeyCacheData(depotKeys: {99: key('a')}),
-      sourceName: 'Fixture source',
-      dlcIds: const {20},
-      pinManifests: false,
-    );
+      );
+      await cache.upsert(custom);
+      await cache.update(custom.id);
+      await expectLater(
+        cache.fetch(custom.id, 10, dlcIds: {20}),
+        throwsA(
+          isA<ManifestSourceException>()
+              .having((error) => error.kind, 'kind', 'not_found')
+              .having((error) => error.message, 'message', contains('200')),
+        ),
+      );
+    },
+  );
 
-    expect(preview.lua, contains('addappid(20)'));
-    expect(preview.lua, isNot(contains('addappid(200')));
-    expect(preview.missingDepotIds, [200]);
-    expect(preview.skippedDlcIds, isEmpty);
-  });
-
-  test('cache parser preserves 64-bit tokens without numeric precision loss', () {
-    final data = parseKeyCache(
-      '{"10":"${key('a')}"}',
-      '{"0":"0","10":"18446744073709551615","11":"'
-          '0000000000000000000000000000000000000000000000000000000000000001"}',
-    );
-    expect(data.appTokens[0], '0');
-    expect(data.appTokens[10], '18446744073709551615');
-    expect(data.appTokens[11], '1');
-    expect(
-      () => parseKeyCache('{"10":"not-a-key"}', '{}'),
-      throwsFormatException,
-    );
-    expect(
-      () => parseKeyCache('{}', '{"10":"18446744073709551616"}'),
-      throwsFormatException,
-    );
-    expect(() => parseKeyCache('{}', '{"10":123}'), throwsFormatException);
-    expect(
-      () => parseKeyCache('{"0":"${key('a')}"}', '{}'),
-      throwsFormatException,
-    );
-  });
+  test(
+    'query preserves uint64 tokens and rejects invalid canonical views',
+    () async {
+      final cache = service();
+      await cache.upsert(
+        custom.copyWith(
+          script: '''
+// @id query_fixture
+// @type database
+async function update(ctx) { throw new Error("Query fixture only"); }
+async function query(ctx) { return ctx.database; }
+async function download(ctx) { throw new Error("Query fixture only"); }
+''',
+        ),
+      );
+      await writeData(custom.id, {
+        'depotKeys': {'10': key('a')},
+        'appTokens': {'0': '0', '10': '18446744073709551615', '11': '1'},
+      });
+      final data = await cache.readCache(custom.id);
+      expect(data.appTokens, {0: '0', 10: '18446744073709551615', 11: '1'});
+      for (final invalid in <Map<String, Object>>[
+        {
+          'depotKeys': {'10': 'not-a-key'},
+          'appTokens': {'10': '123'},
+        },
+        {
+          'depotKeys': {'10': key('a')},
+          'appTokens': {'10': '18446744073709551616'},
+        },
+        {
+          'depotKeys': {'10': key('a')},
+          'appTokens': {'10': '000123'},
+        },
+        {
+          'depotKeys': {'10': key('a')},
+          'appTokens': {'10': 123},
+        },
+        {
+          'depotKeys': {'0': key('a')},
+          'appTokens': {'10': '123'},
+        },
+        {
+          'depotKeys': {'10': key('a'), '010': key('b')},
+          'appTokens': {'10': '123'},
+        },
+      ]) {
+        await writeData(custom.id, invalid);
+        await expectLater(cache.readCache(custom.id), throwsFormatException);
+      }
+      expect(networkCalls, 0);
+    },
+  );
 
   test('explicit sources keep keys, metadata and tokens independent', () async {
     final tokens = <String?>[];
     final cache = KeyCacheService(
       paths: paths,
       settings: settings,
+      assetLoader: (path) => File(path).readAsString(encoding: utf8),
       protect: protect,
       unprotect: unprotect,
       metadataLoader: (id, token) async {
@@ -1157,46 +1493,45 @@ async function download(ctx) {
       }),
     );
     services.add(cache);
-    const second = KeyCacheSubscription(
+    final second = KeyCacheSubscription(
       id: 'second',
       name: 'Second source',
-      depotKeysUrl: 'https://second.invalid/depotkeys.json',
-      tokenKeysUrl: 'https://second.invalid/appaccesstokens.json',
+      script: subscriptionScript,
+
+      values: {
+        'depotKeysUrl': 'https://second.invalid/depotkeys.json',
+        'tokenKeysUrl': 'https://second.invalid/appaccesstokens.json',
+      },
     );
     await cache.upsert(custom);
     await cache.upsert(second);
     await cache.update(custom.id);
     await cache.update(second.id);
 
-    await cache.refreshAppMetadata(10, sourceId: custom.id);
-    await cache.refreshAppMetadata(10, sourceId: second.id);
+    await cache.fetch(custom.id, 10);
+    await cache.fetch(second.id, 10);
     expect(tokens, ['111', '222']);
-    final first = await cache.generateOffline(10, sourceId: custom.id);
-    final other = await cache.generateOffline(10, sourceId: second.id);
-    expect(first.sourceName, custom.name);
-    expect(first.name, 'Game from token 111');
-    expect(first.lua, contains(key('a')));
-    expect(first.lua, contains('addtoken(10, "111")'));
-    expect(other.sourceName, second.name);
-    expect(other.name, 'Game from token 222');
-    expect(other.lua, contains(key('b')));
-    expect(other.lua, contains('addtoken(10, "222")'));
+    final first = await cache.fetch(custom.id, 10, refreshMetadata: false);
+    final other = await cache.fetch(second.id, 10, refreshMetadata: false);
+    expect(lua(first), contains(key('a')));
+    expect(lua(first), contains('addtoken(10, "111")'));
+    expect(lua(other), contains(key('b')));
+    expect(lua(other), contains('addtoken(10, "222")'));
     expect((await cache.readCache(second.id)).appTokens[10], '222');
     expect((await cache.readCache(custom.id)).appTokens[10], '111');
 
     final restored = service();
     await restored.load();
     expect(
-      (await restored.generateOffline(10, sourceId: second.id)).name,
-      'Game from token 222',
+      lua(await restored.fetch(second.id, 10, refreshMetadata: false)),
+      contains(key('b')),
     );
   });
 
   test('subscriptions persist without a global active source', () async {
     final cache = service();
     await cache.load();
-    await cache.remove('default');
-    await cache.remove('steam-toolbox');
+    await disableBundledSources(cache);
     await cache.upsert(custom);
     final persisted = jsonDecode(
       unprotect(

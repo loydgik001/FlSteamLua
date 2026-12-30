@@ -1,6 +1,7 @@
 // Adapted from Fluent-Steam-Lua (zlib); rewritten for async FlSteamLua host.
 // @name Ryuu's Manifests
 // @id ryuu
+// @type query
 // @provides lua,manifest
 // @manifest-types files
 // @description 通过 Ryuu's Manifests API 下载 AppID 的 Lua 文件或清单 zip。认证使用站点生成的 X-Auth-Key。

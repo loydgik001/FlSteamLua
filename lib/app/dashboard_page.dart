@@ -128,7 +128,7 @@ class _DashboardPageState extends State<DashboardPage> {
             (source) =>
                 source.enabled &&
                 source.configurationComplete &&
-                source.kind == ContentSourceKind.subscription,
+                source.kind == ContentSourceKind.database,
           );
           for (final source in sources) {
             task.checkCancelled();
@@ -252,7 +252,7 @@ class _DashboardPageState extends State<DashboardPage> {
                     .length,
                 subscriptions: sources.where(
                   (source) =>
-                      source.kind == ContentSourceKind.subscription &&
+                      source.kind == ContentSourceKind.database &&
                       source.enabled &&
                       source.configurationComplete,
                 ),

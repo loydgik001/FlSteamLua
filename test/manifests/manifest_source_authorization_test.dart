@@ -54,7 +54,9 @@ class _AuthorizationRunner implements ManifestScriptRunner {
     required ManifestRequestHandler request,
     required void Function(String) log,
     Map<String, Object?> environment = const {},
+    ManifestHostHandler? host,
     TaskContext? task,
+    ScriptDatabaseContext? database,
   }) async {
     final source = RegExp(r'@id (\w+)').firstMatch(script)!.group(1)!;
     calls.add((
@@ -127,6 +129,7 @@ Future<String> _fixtureAsset(String path) async {
   final id = p.basenameWithoutExtension(path);
   return '''
 // @id $id
+// @type query
 // @name Fixture $id
 // @param region type=text default=global
 async function download(ctx) { return {}; }
@@ -416,9 +419,8 @@ void main() {
       );
       expect(service.authorizationFor('ryuu')!.authorized, isFalse);
       expect(service.configFor('luatools').values, {'region': 'cn'});
-      final publicConfig = await File(
-        paths.file('data/manifest-sources.json'),
-      ).readAsString();
+      final publicConfig = await File(paths.file('data/manifest-sources.json'))
+          .readAsString();
       expect(publicConfig, isNot(contains('private-ticket')));
       expect(publicConfig, isNot(contains('private-device-secret')));
       expect(publicConfig, isNot(contains('fixture-daily-code')));
@@ -584,9 +586,8 @@ void main() {
           .authorizationFor('luatools')!
           .authorize('private-fixture-code');
 
-      final persisted = await File(
-        paths.file('data/manifest-secrets.json'),
-      ).readAsString();
+      final persisted = await File(paths.file('data/manifest-secrets.json'))
+          .readAsString();
       expect(persisted, contains('luatools.authorization'));
       expect(persisted, isNot(contains('luatools-private-ticket')));
       expect(persisted, isNot(contains('luatools-private-device-secret')));

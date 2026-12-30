@@ -5,12 +5,14 @@ class SteamDepotInfo {
   const SteamDepotInfo({
     required this.depotId,
     required this.appId,
+    required this.hasContent,
     this.manifestGid,
     this.name = '',
     this.dlcAppId,
   });
   final int depotId;
   final int appId;
+  final bool hasContent;
   final BigInt? manifestGid;
   final String name;
   final int? dlcAppId;
@@ -65,6 +67,7 @@ class SteamAppInfo {
         SteamDepotInfo(
           depotId: depotId,
           appId: appId,
+          hasContent: steamDepotHasContent(node),
           name: '${node['name'] ?? ''}',
           dlcAppId: dlc,
           manifestGid: BigInt.tryParse('$gid'),
@@ -79,6 +82,16 @@ class SteamAppInfo {
       data: data,
     );
   }
+}
+
+// Registered depot IDs can be placeholders; content can use any branch.
+bool steamDepotHasContent(Map<Object?, Object?> depot) {
+  final manifests = depot['manifests'];
+  final encrypted = depot['encryptedmanifests'];
+  final sharedAppId = int.tryParse('${depot['depotfromapp']}');
+  return manifests is Map && manifests.isNotEmpty ||
+      encrypted is Map && encrypted.isNotEmpty ||
+      sharedAppId != null && sharedAppId > 0 && sharedAppId <= 0xffffffff;
 }
 
 /// Steam PICS app buffers are text KV1; package buffers use binary KV1.

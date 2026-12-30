@@ -1,6 +1,7 @@
 import 'package:prism_ui/prism_ui.dart' as ui;
 import 'package:flapp_ui/flapp_ui.dart' as flapp;
 import 'package:fl_steam_lua/app/presentation/theme.dart' as appui;
+import 'package:fl_steam_lua/app/feedback.dart' as feedback;
 import 'package:fl_steam_lua/l10n/localization.dart';
 
 import 'dart:async';
@@ -96,28 +97,58 @@ class _Registry extends ContentSourceRegistry {
     const ContentSourceDefinition(
       id: 'subscription:lua',
       name: 'Lua provider',
-      kind: ContentSourceKind.subscription,
+      kind: ContentSourceKind.database,
       capabilities: {ContentCapability.lua},
     ),
     const ContentSourceDefinition(
       id: 'script:both',
       name: 'Both provider',
-      kind: ContentSourceKind.script,
+      kind: ContentSourceKind.query,
       capabilities: {ContentCapability.lua, ContentCapability.manifestFiles},
     ),
     const ContentSourceDefinition(
       id: 'script:manifest',
       name: 'Manifest only',
-      kind: ContentSourceKind.script,
+      kind: ContentSourceKind.query,
       capabilities: {ContentCapability.manifestFiles},
     ),
   ];
   ContentImportSelection? _rememberedSelection;
+  final keyData = <String, KeyCacheData>{
+    'subscription:lua': KeyCacheData(depotKeys: {441: 'b' * 64}),
+  };
+  final keyReads = <String>[];
+  final queriedDepotIds = <Set<int>>[];
+  final pendingKeyReads = <String, Completer<KeyCacheData>>{};
 
   @override
   Future<void> initialize() async {}
   @override
   List<ContentSourceDefinition> get sources => definitions;
+
+  @override
+  Future<bool> hasKeyCache(String sourceId) async => true;
+
+  @override
+  Future<KeyCacheData> readKeyCache(
+    String sourceId, {
+    Iterable<int>? depotIds,
+    Iterable<int>? appIds,
+  }) async {
+    keyReads.add(sourceId);
+    queriedDepotIds.add({...?depotIds});
+    if (pendingKeyReads[sourceId] case final pending?) return pending.future;
+    final data = keyData[sourceId] ?? const KeyCacheData();
+    return KeyCacheData(
+      depotKeys: {
+        for (final id in depotIds ?? data.depotKeys.keys)
+          id: ?data.depotKeys[id],
+      },
+      appTokens: {
+        for (final id in appIds ?? data.appTokens.keys) id: ?data.appTokens[id],
+      },
+    );
+  }
 
   @override
   ContentImportSelection? importSelection() => _rememberedSelection;
@@ -221,25 +252,35 @@ class _PreviewingImporter extends ContentImportService {
     wroteLua: false,
   );
   var commitCount = 0;
+  final dlcPlans = <DlcAttachmentPlan>[];
 
   @override
-  Future<ContentImportPreview> preview(ContentBundle bundle) async =>
-      ContentImportPreview(
-        bundle: bundle,
-        entries: [
+  Future<ContentImportPreview> preview(
+    ContentBundle bundle, {
+    DlcAttachmentPlan dlcPlan = const DlcAttachmentPlan.empty(
+      appId: 0,
+      sourceId: '',
+    ),
+  }) async {
+    dlcPlans.add(dlcPlan);
+    return ContentImportPreview(
+      bundle: bundle,
+      dlcPlan: dlcPlan,
+      entries: [
+        ContentImportEntry(
+          path: 'fixture/${bundle.appId}.lua',
+          artifact: bundle.lua!,
+          exists: false,
+        ),
+        for (final manifest in bundle.manifestFiles)
           ContentImportEntry(
-            path: 'fixture/${bundle.appId}.lua',
-            artifact: bundle.lua!,
+            path: 'fixture/${manifest.filename}',
+            artifact: manifest,
             exists: false,
           ),
-          for (final manifest in bundle.manifestFiles)
-            ContentImportEntry(
-              path: 'fixture/${manifest.filename}',
-              artifact: manifest,
-              exists: false,
-            ),
-        ],
-      );
+      ],
+    );
+  }
 
   @override
   Future<ContentImportResult> commit(
@@ -255,17 +296,23 @@ class _PreviewingImporter extends ContentImportService {
 class _FailingImporter extends ContentImportService {
   _FailingImporter(LibraryService library) : super(library: library);
   @override
-  Future<ContentImportPreview> preview(ContentBundle bundle) async =>
-      ContentImportPreview(
-        bundle: bundle,
-        entries: [
-          ContentImportEntry(
-            path: 'fixture/${bundle.appId}.lua',
-            artifact: bundle.lua!,
-            exists: false,
-          ),
-        ],
-      );
+  Future<ContentImportPreview> preview(
+    ContentBundle bundle, {
+    DlcAttachmentPlan dlcPlan = const DlcAttachmentPlan.empty(
+      appId: 0,
+      sourceId: '',
+    ),
+  }) async => ContentImportPreview(
+    bundle: bundle,
+    dlcPlan: dlcPlan,
+    entries: [
+      ContentImportEntry(
+        path: 'fixture/${bundle.appId}.lua',
+        artifact: bundle.lua!,
+        exists: false,
+      ),
+    ],
+  );
   @override
   Future<ContentImportResult> commit(
     ContentImportPreview preview, {
@@ -349,6 +396,7 @@ void main() {
         localizationsDelegates: appLocalizationsDelegates,
         theme: appui.buildAppTheme(),
         home: flapp.StatusManager(
+          key: feedback.appFeedbackKey,
           child: TestPage(
             child: Builder(
               builder: (context) => TextButton(
@@ -430,7 +478,7 @@ void main() {
       const ContentSourceDefinition(
         id: 'script:other-lua',
         name: 'Other Lua provider',
-        kind: ContentSourceKind.script,
+        kind: ContentSourceKind.query,
         capabilities: {ContentCapability.lua},
       ),
     );
@@ -883,7 +931,7 @@ void main() {
     // entries have no matching ManifestSourceService definitions in this
     // fixture, so remove them before building the real source-management page.
     registry.definitions.removeWhere(
-      (source) => source.kind == ContentSourceKind.script,
+      (source) => source.kind == ContentSourceKind.query,
     );
     await mountPublicDialog(
       tester,
@@ -902,6 +950,146 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ui.NestedPagedSheet), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'DLC selection blocks incomplete entries and selects only ready DLCs',
+    (tester) async {
+      final base = keys.metadata[440]!;
+      keys.metadata[440] = SteamAppInfo.fromData(440, {
+        ...base.data,
+        'extended': {'listofdlc': '441,442,443,444'},
+        'depots': {
+          ...(base.data['depots'] as Map),
+          '503': {
+            'dlcappid': '443',
+            'manifests': {
+              'public': {'gid': '1'},
+            },
+          },
+        },
+      });
+      keys.metadata[443] = SteamAppInfo.fromData(443, {
+        'common': {'name': 'Missing depot key', 'type': 'DLC'},
+        'extended': {'dlcforappid': '440'},
+      });
+      final resolver = _CapturingResolver(registry);
+      final importer = _PreviewingImporter(library);
+      await mountPublicDialog(
+        tester,
+        resolver: resolver,
+        importer: importer,
+        onResult: (_) {},
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('content-import-dlc-selection')),
+      );
+      await tester.pumpAndSettle();
+
+      Finder row(int id) => find.byKey(ValueKey('content-import-dlc-$id'));
+      ui.Checkbox checkbox(int id) => tester.widget<ui.Checkbox>(
+        find.descendant(of: row(id), matching: find.byType(ui.Checkbox)),
+      );
+      final labels = tester.element(row(443)).l10n;
+      expect(tester.widget<ui.DecorationListItem>(row(443)).onPressed, isNull);
+      expect(checkbox(443).onChanged, isNull);
+      expect(
+        find.descendant(
+          of: row(443),
+          matching: find.textContaining(labels.luaDlcMissingDepotKeys('503')),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<ui.DecorationListItem>(row(444)).onPressed, isNull);
+      expect(checkbox(444).onChanged, isNull);
+      expect(
+        find.descendant(
+          of: row(444),
+          matching: find.textContaining(labels.luaDlcDepotUnknown),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('content-import-dlc-select-all')),
+      );
+      await tester.pumpAndSettle();
+      expect(checkbox(441).value, isTrue);
+      expect(checkbox(442).value, isTrue);
+      expect(checkbox(443).value, isFalse);
+      expect(checkbox(444).value, isFalse);
+      await tester.tap(find.widgetWithText(TextButton, 'Done'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(labels.contentImportDlcSelectionSummary(2, 4)),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(TextButton, 'Preview content'));
+      await tester.pumpAndSettle();
+      expect(resolver.plans.single.dlcIds, {441, 442});
+      expect(importer.dlcPlans.single.selectedAppIds, {441, 442});
+      expect(registry.queriedDepotIds.last, {441, 503});
+
+      final lua = find.byKey(const ValueKey('content-import-lua-source'));
+      tester.widget<flapp.FormRowSelect<String>>(lua).onChanged!('script:both');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('content-import-files')), findsNothing);
+      tester.widget<flapp.FormRowSelect<String>>(lua).onChanged!(
+        'subscription:lua',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(labels.contentImportDlcSelectionSummary(0, 4)),
+        findsOneWidget,
+      );
+      expect(resolver.plans, hasLength(1));
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('changing the Lua source discards a pending DLC lookup', (
+    tester,
+  ) async {
+    registry.definitions.add(
+      const ContentSourceDefinition(
+        id: 'subscription:other',
+        name: 'Other database',
+        kind: ContentSourceKind.database,
+        capabilities: {ContentCapability.lua},
+      ),
+    );
+    final pending = Completer<KeyCacheData>();
+    registry.pendingKeyReads['subscription:lua'] = pending;
+    await mountPublicDialog(
+      tester,
+      resolver: _CapturingResolver(registry),
+      importer: _PreviewingImporter(library),
+      onResult: (_) {},
+    );
+    final lua = tester.widget<flapp.FormRowSelect<String>>(
+      find.byKey(const ValueKey('content-import-lua-source')),
+    );
+    await tester.tap(
+      find.byKey(const ValueKey('content-import-dlc-selection')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(registry.keyReads, ['subscription:lua']);
+    lua.onChanged!('subscription:other');
+    await tester.pump();
+    pending.complete(KeyCacheData(depotKeys: {441: 'b' * 64}));
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<flapp.FormRowSelect<String>>(
+            find.byKey(const ValueKey('content-import-lua-source')),
+          )
+          .value,
+      'subscription:other',
+    );
+    expect(find.byKey(const ValueKey('content-import-dlc-441')), findsNothing);
+    expect(find.text('0/2 selected'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets(
@@ -941,10 +1129,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('1/2 selected'), findsOneWidget);
 
+      registry.keyData['subscription:lua'] = const KeyCacheData();
+      await tester.tap(find.widgetWithText(TextButton, 'Preview content'));
+      await tester.pumpAndSettle();
+      expect(resolver.plans, isEmpty);
+      expect(importer.dlcPlans, isEmpty);
+      expect(find.text('0/2 selected'), findsOneWidget);
+      final labels = tester.element(find.byType(ContentImportDialog)).l10n;
+      expect(
+        find.textContaining(labels.contentImportDlcReconfirm),
+        findsOneWidget,
+      );
+      expect(importer.commitCount, 0);
+      registry.keyData['subscription:lua'] = KeyCacheData(
+        depotKeys: {441: 'b' * 64},
+      );
+      await tester.tap(
+        find.byKey(const ValueKey('content-import-dlc-selection')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test DLC Alpha'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, 'Done'));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.widgetWithText(TextButton, 'Preview content'));
       await tester.pumpAndSettle();
       expect(resolver.plans, hasLength(1));
       expect(resolver.plans.single.dlcIds, {441});
+      expect(importer.dlcPlans.single.sourceId, 'subscription:lua');
+      expect(importer.dlcPlans.single.selectedAppIds, {441});
+      expect(importer.dlcPlans.single.requiredDepotKeys, {
+        441: {441: 'b' * 64},
+      });
 
       await tester.tap(find.widgetWithText(TextButton, 'Import'));
       await tester.pumpAndSettle();

@@ -293,7 +293,7 @@
   "steamPurificationInvalidDirectory": "请选择包含 steam.exe 的 Steam 安装目录，链接目录和系统根目录无法净化。",
   "steamPurificationRestoreFailed": "内核或插件恢复失败，尚未重新启动 Steam。请查看任务日志，再重新安装受影响的组件。",
   "githubMirrorSmart": "智能（默认）",
-  "githubMirrorSmartDescription": "仅当未检测到系统代理或 VPN 虚拟网卡，且当前公网 IP 位于中国时，才启用来源选择：并发探测直连、预置镜像和自定义镜像，选用速度最快的来源。后续下载优先复用上次最优来源；若实际下载速度不佳则重新探测。其他情况直接访问 GitHub（仍遵循上面的 Dart 代理设置）。",
+  "githubMirrorSmartDescription": "仅当实际请求未使用代理（Dart 代理为直连，或系统模式下未检测到已启用的 Windows 系统代理）、未检测到 VPN 虚拟网卡，且当前公网 IP 位于中国时，才启用来源选择：并发探测直连、预置镜像和自定义镜像，选用速度最快的来源。后续下载优先复用上次最优来源；若实际下载失败或速度不佳则清空来源并重新探测。其他情况直接访问 GitHub（仍遵循上面的 Dart 代理设置）。",
   "quickStartSkip": "跳过引导",
   "quickStartBack": "上一步",
   "quickStartNext": "下一步",
@@ -1681,7 +1681,7 @@
       }
     }
   },
-  "updateKeySubscriptionsAutomatically": "自动更新密钥订阅",
+  "updateKeySubscriptionsAutomatically": "自动更新数据库源",
   "whenEnabledCheckEnabledSubscriptionsHourlyAndDownloadUpdatesWhenTheirSourceIntervalIs": "开启后每小时检查已启用密钥订阅的到期时间，并按来源间隔联网更新。",
   "newVersion": "发现新版本 {version}",
   "viewReleaseNotesAndDownloadsInSettings": "返回设置查看发布说明与下载。",
@@ -1906,14 +1906,60 @@
   "manifestSources": "清单",
   "enabledSources": "已启用",
   "failedSources": "异常",
-  "subscriptionSource": "密钥订阅",
-  "scriptSource": "JS 脚本",
-  "localSource": "本地",
+  "databaseSource": "数据库源",
+  "databaseDetails": "数据库详情",
+  "databaseRecordCount": "记录总数",
+  "databaseRecordUnit": "{count, plural, other{条记录}}",
+  "@databaseRecordUnit": {
+    "placeholders": {
+      "count": { "type": "int" }
+    }
+  },
+  "databaseCollectionCount": "集合数量",
+  "databaseValueDataSize": "记录值大小",
+  "databaseCollections": "集合",
+  "databaseCollectionSummary": "{recordCount} 条记录 · 记录值 {valueSize}",
+  "@databaseCollectionSummary": {
+    "placeholders": {
+      "recordCount": { "type": "int", "format": "decimalPattern" },
+      "valueSize": { "type": "String" }
+    }
+  },
+  "databaseRecentUpdate": "最近一次更新",
+  "databaseAddedRecords": "新增",
+  "databaseRemovedRecords": "移除",
+  "databaseChangedRecords": "变更",
+  "databaseSkippedRecords": "跳过",
+  "databaseUpdateStatisticsScope": "统计为最近一次更新的 Depot 密钥与 App 令牌变化。",
+  "databaseNoUpdateStatistics": "尚无更新统计",
+  "databaseNoCollections": "尚无集合记录",
+  "databaseNotUpdatedDescription": "此来源尚未保存数据库记录，更新来源后可刷新查看。",
+  "databaseLastUpdated": "更新时间",
+  "databaseRevision": "数据库修订号",
+  "databaseManualUpdates": "仅手动更新",
+  "databaseStatus": "数据库状态",
+  "sourceType": "类型",
+  "sourceOrigin": "脚本来源",
+  "builtInSource": "内置",
+  "databaseSharedFile": "共享数据库文件",
+  "databaseSharedFileSize": "共享文件大小",
+  "databaseEncryption": "数据库加密",
+  "databaseSqlCipher": "SQLCipher",
+  "databaseSharedFileDescription": "文件大小属于所有来源共用的主数据库文件，不含 WAL 文件。记录值大小仅统计当前来源的 JSON 值，不含记录键和数据库开销。",
+  "databaseDepotKeys": "Depot 密钥",
+  "databaseAppTokens": "App 令牌",
+  "querySource": "在线查询源",
   "manifestIds": "清单 ID",
   "manifestFiles": "清单文件",
   "addContentSource": "添加内容源",
-  "addSubscriptionSource": "添加密钥订阅",
-  "importScriptSource": "导入 JS 内容源",
+  "newContentSource": "新建内容源",
+  "newDatabaseSource": "空白数据库源",
+  "newQuerySource": "空白在线查询源",
+  "createSourceFromTemplate": "从模板创建",
+  "databaseTemplate": "数据库模板",
+  "repositoryContentSource": "GitHub 仓库查询",
+  "importScriptSource": "从本地 JS 文件导入",
+  "importScriptFromUrl": "从 URL 导入",
   "importLocalContent": "本地导入",
   "editSource": "编辑",
   "editScript": "编辑脚本",
@@ -1937,6 +1983,24 @@
   "noContentSources": "尚未添加内容源",
   "contentImport": "添加到 Lua 库",
   "contentImportDlcSelection": "选择要包含的 DLC",
+  "contentImportDlcValidationFailed": "所选 DLC 内容不完整。",
+  "contentImportDlcInvalidAppIds": "无法附加或内容缺失的 DLC：{ids}",
+  "@contentImportDlcInvalidAppIds": {
+    "placeholders": {
+      "ids": {
+        "type": "String"
+      }
+    }
+  },
+  "contentImportDlcInvalidDepotIds": "缺失或不匹配的仓库密钥对应 Depot：{ids}",
+  "@contentImportDlcInvalidDepotIds": {
+    "placeholders": {
+      "ids": {
+        "type": "String"
+      }
+    }
+  },
+  "contentImportDlcReconfirm": "已清除失效选项，请重新确认 DLC 选择后预览。",
   "contentImportDlcSelectionSummary": "已选 {selected}/{total} 项",
   "@contentImportDlcSelectionSummary": {
     "placeholders": {
@@ -2032,21 +2096,18 @@
   "sourceName": "名称",
   "depotKeysUrl": "仓库密钥 JSON URL",
   "appTokensUrl": "访问令牌 JSON URL",
-  "addressSourceMode": "地址获取方式",
-  "useFixedLinks": "填写链接",
-  "useDynamicScript": "脚本获取",
-  "dynamicSubscriptionSource": "动态地址脚本",
-  "editDynamicScript": "编辑动态脚本",
-  "dynamicSubscriptionScriptConfigured": "已配置",
+  "dynamicSubscriptionSource": "数据库脚本",
   "dynamicSubscriptionScriptNotConfigured": "未配置",
-  "dynamicSubscriptionScriptDescription": "每次更新前运行自定义 JavaScript。脚本需定义 async function download(ctx)，并返回 depotKeysUrl 与 tokenKeysUrl。",
+  "dynamicSubscriptionScriptDescription": "下方配置来自脚本的 @param 定义。",
+  "invalidSubscriptionScript": "脚本需要有效元数据、@type database 声明，以及 update(ctx)、query(ctx) 和 download(ctx) 三个入口。",
   "sourceUpdateInterval": "更新间隔（小时）",
   "sourceEnabled": "启用此内容源",
   "requiredField": "必填",
   "invalidUrl": "请输入 HTTP 或 HTTPS URL",
   "invalidUpdateInterval": "请输入 0–8760 之间的整数。",
   "sourceTestSucceeded": "测试成功",
-  "sourceUpdateComplete": "更新完成",
+  "sourceTestFailed": "测试失败",
+  "sourceUpdateComplete": "已更新",
   "includeDlc": "包含 DLC",
   "pinManifestVersions": "固定清单版本",
   "refreshContentMetadata": "在线准备仓库信息",
@@ -2171,7 +2232,6 @@
   "stopSteam": "关闭 Steam",
   "restartSteam": "重启 Steam",
   "downloadsKernelAndAccount": "下载、内核与账号",
-  "manageSubscriptionsScriptsAndTheirLuaManifestIdAndManifestFileCapabilities": "管理密钥订阅、JS 脚本及其提供的 Lua、清单 ID 和清单文件。",
   "kernelManager": "内核管理",
   "downloadImportOrSwitchKernelsAndRestoreBackups": "下载、导入、切换内核，或恢复已有备份。",
   "steamAccountAndExtraction": "Steam 账号与提取",
@@ -2999,7 +3059,7 @@
     }
   },
   "httpsUrlRequired": "请输入有效的 HTTPS 地址。",
-  "subscriptionAutoUpdateScope": "对所有密钥订阅生效；开启后按各自间隔更新。",
+  "subscriptionAutoUpdateScope": "适用于所有数据库源，按各自的更新间隔执行。",
   "subscriptionIntervalDescription": "间隔为 0 时仅手动更新。自动更新需要开启上方开关。",
   "sourceOutputType": "获取内容",
   "sourceArchiveOutput": "清单压缩包",
@@ -3023,6 +3083,7 @@
   "cloudAddressInvalid": "请输入完整的 HTTPS 地址；使用 HTTP 时需开启“允许 HTTP”。",
   "cloudTimeoutInvalid": "超时应为 0–300 秒。",
   "connectionFailedRetry": "连接未完成，请检查网络后重试。",
+  "repositoryRequestRateLimited": "仓库请求已达到访问频率上限，请稍后重试。",
   "fileOperationFailedHint": "文件操作未完成，请检查目录权限、磁盘空间及文件占用。",
   "remoteCredentialsRejected": "远端拒绝访问，请检查账号凭据和目录权限。",
   "remoteLocationMissing": "远端位置不存在，请检查配置的地址或目录。",

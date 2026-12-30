@@ -9,7 +9,6 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/task_center.dart';
@@ -18,36 +17,13 @@ import 'package:fl_steam_lua/l10n/localization.dart';
 
 import '../library/file_recovery_sheet.dart';
 import '../library/manifest_validation_feedback.dart';
+import '../dlc_management/dlc_attachment_service.dart';
 import 'content_import_service.dart';
 import 'content_resolver.dart';
 import 'content_source_registry.dart';
 import 'content_sources_page.dart';
 import 'lua_import_summary.dart';
 import 'lua_structure_page.dart';
-import '../steam_protocol/steam_dlc_catalog.dart';
-
-class ContentImportDlcOption {
-  const ContentImportDlcOption({
-    required this.appId,
-    required this.name,
-    this.imageUrl = '',
-  });
-
-  final int appId;
-  final String name;
-  final String imageUrl;
-}
-
-ContentImportDlcOption _dlcOption(BuildContext context, SteamDlcInfo info) {
-  final name = info.localizedName(Localizations.localeOf(context).languageCode);
-  return ContentImportDlcOption(
-    appId: info.appId,
-    name: name.isEmpty
-        ? context.l10n.contentImportAppIdLabel(info.appId)
-        : name,
-    imageUrl: info.imageUrl,
-  );
-}
 
 ui.PagedSheetMotion _sheetMotionOf(BuildContext context) {
   final motion = appui.AppPageMotionScope.of(context);
@@ -152,9 +128,14 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
   bool _busy = true;
   String? _taskId;
   ContentImportPreview? _preview;
+  int _planRevision = 0;
   late final SteamDlcCatalogService _catalogService =
       widget.catalogService ??
       SteamDlcCatalogService(keyCache: widget.registry.keyCache);
+  late final DlcAttachmentService _dlcAttachments = DlcAttachmentService(
+    sources: widget.registry,
+    catalogs: _catalogService,
+  );
   SteamDlcCatalog? _catalog;
   late final Future<SteamDlcCatalog?> _catalogFuture;
 
@@ -179,11 +160,6 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
       return _catalog;
     }
   }
-
-  List<ContentImportDlcOption> get _dlcOptions => [
-    for (final id in _catalog?.dlcIds ?? const <int>[])
-      _dlcOption(context, _catalog!.dlcs[id]!),
-  ];
 
   bool _hasImportManifests(ContentSourceDefinition source) =>
       source.capabilities.contains(ContentCapability.manifestIds) ||
@@ -234,8 +210,12 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
           : null;
       if (!mounted) return;
       setState(() {
+        _selectedDlcIds.clear();
         _luaSource = rememberedLua?.id;
         _manifestSource = manifestSource;
+        _planRevision++;
+        _preview = null;
+        _overwrite = false;
         _busy = false;
       });
     } catch (error) {
@@ -248,6 +228,7 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
 
   void _changed(VoidCallback change) => setState(() {
     change();
+    _planRevision++;
     _preview = null;
     _overwrite = false;
   });
@@ -273,31 +254,6 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
               registry: widget.registry,
               tasks: widget.tasks,
               initialSourceId: id,
-              onImportLocal: () async {
-                final selected = await FilePicker.platform.pickFiles(
-                  allowMultiple: true,
-                  type: FileType.custom,
-                  allowedExtensions: const [
-                    'lua',
-                    'bin',
-                    'manifest',
-                    'zip',
-                    '7z',
-                    'rar',
-                    'tar',
-                    'tgz',
-                    'gz',
-                  ],
-                );
-                if (selected == null || !mounted) return;
-                await showLocalContentImportDialog(
-                  context,
-                  resolver: widget.resolver,
-                  importer: widget.importer,
-                  tasks: widget.tasks,
-                  paths: selected.paths.whereType<String>().toList(),
-                );
-              },
             ),
           ),
         );
@@ -307,7 +263,13 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
 
   Future<void> _prepare() async {
     final sourceId = _luaSource;
-    if (sourceId == null) return;
+    if (_busy || sourceId == null) return;
+    final revision = _planRevision;
+    final selectedIds = Set<int>.unmodifiable(_selectedDlcIds);
+    final manifestSource = _manifestSource;
+    final pinManifests = _pinManifests;
+    final refreshMetadata = _refreshMetadata;
+    var selectionChanged = false;
     setState(() {
       _busy = true;
       _preview = null;
@@ -317,24 +279,59 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
         task,
       ) async {
         _taskId = task.task.id;
+        var dlcPlan = DlcAttachmentPlan.empty(
+          appId: widget.appId,
+          sourceId: sourceId,
+        );
+        if (selectedIds.isNotEmpty) {
+          final attachments = await _loadDlcAttachments(
+            sourceId,
+            refreshMetadata: refreshMetadata,
+            task: task,
+          );
+          task.checkCancelled();
+          if (revision != _planRevision) throw const TaskCancelled();
+          final invalid = selectedIds.difference(attachments.addableIds);
+          if (invalid.isNotEmpty) {
+            selectionChanged = true;
+            if (mounted) {
+              _changed(() {
+                _selectedDlcIds.removeAll(invalid);
+                _catalog = attachments.catalog;
+              });
+            }
+            throw DlcAttachmentValidationException(
+              missingDlcIds: invalid,
+              missingDepotIds: {
+                for (final candidate in attachments.candidates)
+                  if (invalid.contains(candidate.appId))
+                    ...candidate.missingDepotIds,
+              },
+            );
+          }
+          dlcPlan = attachments.planFor(selectedIds);
+          if (mounted) setState(() => _catalog = attachments.catalog);
+        }
         final bundle = await widget.resolver.resolve(
           widget.appId,
           ContentPlan(
             luaSourceId: sourceId,
-            manifestSourceId: _manifestSource,
-            dlcIds: Set.unmodifiable(_selectedDlcIds),
+            manifestSourceId: manifestSource,
+            dlcIds: selectedIds,
           ),
-          pinManifests: _pinManifests,
-          refreshMetadata: _refreshMetadata,
+          pinManifests: pinManifests,
+          refreshMetadata: refreshMetadata,
           task: task,
         );
         task.checkCancelled();
-        return widget.importer.preview(bundle);
+        return widget.importer.preview(bundle, dlcPlan: dlcPlan);
       }, appId: widget.appId);
-      if (mounted) setState(() => _preview = preview);
+      if (mounted && revision == _planRevision) {
+        setState(() => _preview = preview);
+      }
     } catch (error) {
-      if (mounted) {
-        appui.showAppError(context, error);
+      if (mounted && (revision == _planRevision || selectionChanged)) {
+        _showImportError(error, selectionChanged: selectionChanged);
       }
     } finally {
       _taskId = null;
@@ -342,9 +339,49 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
     }
   }
 
+  Future<DlcAttachmentResult> _loadDlcAttachments(
+    String sourceId, {
+    required bool refreshMetadata,
+    TaskContext? task,
+  }) async {
+    final unavailable = context.l10n.contentImportSteamCmdDlcUnavailable;
+    final catalog = await _catalogFuture;
+    task?.checkCancelled();
+    if (catalog == null) throw StateError(unavailable);
+    return _dlcAttachments.load(
+      _catalog ?? catalog,
+      sourceId: sourceId,
+      resolveMetadata: refreshMetadata,
+      task: task,
+    );
+  }
+
+  void _showImportError(Object error, {bool selectionChanged = false}) {
+    if (error is DlcAttachmentValidationException) {
+      final labels = context.l10n;
+      appui.showAppError(
+        context,
+        [
+          labels.contentImportDlcValidationFailed,
+          if (error.missingDlcIds.isNotEmpty)
+            labels.contentImportDlcInvalidAppIds(
+              error.missingDlcIds.join(', '),
+            ),
+          if (error.missingDepotIds.isNotEmpty)
+            labels.contentImportDlcInvalidDepotIds(
+              error.missingDepotIds.join(', '),
+            ),
+          if (selectionChanged) labels.contentImportDlcReconfirm,
+        ].join('\n'),
+      );
+      return;
+    }
+    appui.showAppError(context, error);
+  }
+
   Future<void> _commit() async {
     final preview = _preview;
-    if (preview == null) return;
+    if (_busy || preview == null) return;
     setState(() {
       _busy = true;
     });
@@ -362,7 +399,7 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
       if (mounted) Navigator.pop(context, result);
     } catch (error) {
       if (mounted) {
-        appui.showAppError(context, error);
+        _showImportError(error);
       }
     } finally {
       _taskId = null;
@@ -414,23 +451,46 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
   );
 
   Future<void> _openDlcSelection() async {
+    final sourceId = _luaSource;
+    if (_busy || sourceId == null) return;
+    final revision = _planRevision;
+    final refreshMetadata = _refreshMetadata;
+    DlcAttachmentResult? attachments;
+    setState(() => _busy = true);
+    try {
+      attachments = await widget.tasks.run(
+        context.l10n.contentImportDlcSelection,
+        (task) async {
+          _taskId = task.task.id;
+          return _loadDlcAttachments(
+            sourceId,
+            refreshMetadata: refreshMetadata,
+            task: task,
+          );
+        },
+        appId: widget.appId,
+      );
+    } catch (error) {
+      if (mounted && revision == _planRevision) _showImportError(error);
+    } finally {
+      _taskId = null;
+      if (mounted) setState(() => _busy = false);
+    }
+    if (!mounted || revision != _planRevision || attachments == null) return;
+    final result = attachments;
+    setState(() => _catalog = result.catalog);
     final selected = await Navigator.of(context).push<Set<int>>(
       ui.PagedSheetRoute<Set<int>>(
         motion: _sheetMotionOf(context),
-        builder: (_) => _DlcSelectionPage(
-          options: _dlcOptions,
-          catalogFuture: _catalogFuture,
-          selected: _selectedDlcIds,
-        ),
+        builder: (_) =>
+            _DlcSelectionPage(result: result, selected: _selectedDlcIds),
       ),
     );
-    if (!mounted || selected == null) return;
-    setState(() {
+    if (!mounted || revision != _planRevision || selected == null) return;
+    _changed(() {
       _selectedDlcIds
         ..clear()
         ..addAll(selected);
-      _preview = null;
-      _overwrite = false;
     });
   }
 
@@ -524,7 +584,10 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
                 enabled: !_busy,
                 onChanged: (value) {
                   _changed(() {
-                    if (_luaSource != value) _manifestSource = null;
+                    if (_luaSource != value) {
+                      _manifestSource = null;
+                      _selectedDlcIds.clear();
+                    }
                     _luaSource = value;
                   });
                   _rememberSelection();
@@ -589,8 +652,8 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
                 ),
             ],
           ),
-          if (_dlcOptions.isNotEmpty &&
-              selectedLua?.kind == ContentSourceKind.subscription)
+          if ((_catalog?.dlcIds.isNotEmpty ?? false) &&
+              selectedLua?.kind == ContentSourceKind.database)
             ui.generateSection(
               title: context.l10n.includeDlc,
               items: [
@@ -601,7 +664,7 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
                   subtitle: Text(
                     context.l10n.contentImportDlcSelectionSummary(
                       _selectedDlcIds.length,
-                      _dlcOptions.length,
+                      _catalog!.dlcIds.length,
                     ),
                   ),
                   trailing: const ui.GlyphIcon(flapp.AppGlyphs.chevronForward),
@@ -619,7 +682,7 @@ class _ContentImportDialogState extends State<ContentImportDialog> {
                     ? null
                     : (value) => _changed(() => _pinManifests = value),
               ),
-              if (selectedLua?.kind == ContentSourceKind.subscription)
+              if (selectedLua?.kind == ContentSourceKind.database)
                 flapp.FormRowSwitch(
                   title: context.l10n.refreshContentMetadata,
                   value: _refreshMetadata,
@@ -834,50 +897,60 @@ class _ImportFilesPage extends StatelessWidget {
 }
 
 class _DlcSelectionPage extends StatefulWidget {
-  const _DlcSelectionPage({
-    required this.options,
-    required this.selected,
-    required this.catalogFuture,
-  });
+  const _DlcSelectionPage({required this.result, required this.selected});
 
-  final List<ContentImportDlcOption> options;
+  final DlcAttachmentResult result;
   final Set<int> selected;
-  final Future<SteamDlcCatalog?> catalogFuture;
 
   @override
   State<_DlcSelectionPage> createState() => _DlcSelectionPageState();
 }
 
 class _DlcSelectionPageState extends State<_DlcSelectionPage> {
-  late final Set<int> _selected = {...widget.selected};
-  late List<ContentImportDlcOption> _options = widget.options;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_loadOptions());
-  }
-
-  Future<void> _loadOptions() async {
-    final catalog = await widget.catalogFuture;
-    if (!mounted || catalog == null) return;
-    setState(() {
-      _options = [
-        for (final id in catalog.dlcIds) _dlcOption(context, catalog.dlcs[id]!),
-      ];
-    });
-  }
+  late final Set<int> _selected = widget.selected.intersection(
+    widget.result.addableIds,
+  );
 
   bool get _allSelected =>
-      _options.isNotEmpty && _selected.length == _options.length;
+      widget.result.addableIds.isNotEmpty &&
+      widget.result.addableIds.every(_selected.contains);
 
   void _toggleAll() => setState(() {
     if (_allSelected) {
       _selected.clear();
     } else {
-      _selected.addAll(_options.map((option) => option.appId));
+      _selected.addAll(widget.result.addableIds);
     }
   });
+
+  void _toggle(int appId) => setState(() {
+    if (!_selected.add(appId)) _selected.remove(appId);
+  });
+
+  String _status(BuildContext context, DlcAttachmentCandidate candidate) {
+    final labels = context.l10n;
+    return switch (candidate.status) {
+      DlcAttachmentStatus.ready =>
+        candidate.info.depotKind == DlcDepotKind.shared
+            ? labels.luaDlcSharedDepot
+            : labels.luaDlcSeparateDepots(
+                (candidate.info.depotIds.toList()..sort()).join(', '),
+              ),
+      DlcAttachmentStatus.missingDepotKeys => labels.luaDlcMissingDepotKeys(
+        (candidate.missingDepotIds.toList()..sort()).join(', '),
+      ),
+      DlcAttachmentStatus.metadataPending => labels.luaDlcDepotUnknown,
+    };
+  }
+
+  String _name(BuildContext context, DlcAttachmentCandidate candidate) {
+    final name = candidate.info.localizedName(
+      Localizations.localeOf(context).languageCode,
+    );
+    return name.isEmpty
+        ? context.l10n.contentImportAppIdLabel(candidate.appId)
+        : name;
+  }
 
   @override
   Widget build(BuildContext context) => flapp.FormPage(
@@ -890,30 +963,33 @@ class _DlcSelectionPageState extends State<_DlcSelectionPage> {
       ui.generateSection(
         items: [
           flapp.FormRow(
+            key: const ValueKey('content-import-dlc-select-all'),
             title: context.l10n.selectAll,
-            onPressed: _toggleAll,
+            onPressed: widget.result.addableIds.isEmpty ? null : _toggleAll,
             trailing: ui.Checkbox(
               value: _allSelected,
               isCircle: true,
-              onChanged: (_) => _toggleAll(),
+              onChanged: widget.result.addableIds.isEmpty
+                  ? null
+                  : (_) => _toggleAll(),
             ),
           ),
-          for (final option in _options)
-            flapp.FormRow(
-              title: option.name,
-              onPressed: () => setState(() {
-                if (!_selected.add(option.appId)) {
-                  _selected.remove(option.appId);
-                }
-              }),
+          for (final candidate in widget.result.candidates)
+            ui.DecorationListItem(
+              key: ValueKey('content-import-dlc-${candidate.appId}'),
+              title: Text(_name(context, candidate)),
+              subtitle: Text(
+                '${context.l10n.contentImportAppIdLabel(candidate.appId)} · ${_status(context, candidate)}',
+              ),
+              onPressed: candidate.canAdd
+                  ? () => _toggle(candidate.appId)
+                  : null,
               trailing: ui.Checkbox(
-                value: _selected.contains(option.appId),
+                value: _selected.contains(candidate.appId),
                 isCircle: true,
-                onChanged: (_) => setState(() {
-                  if (!_selected.add(option.appId)) {
-                    _selected.remove(option.appId);
-                  }
-                }),
+                onChanged: candidate.canAdd
+                    ? (_) => _toggle(candidate.appId)
+                    : null,
               ),
             ),
         ],

@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/app_paths.dart';
+import '../../core/atomic_file.dart';
 import '../../core/task_center.dart';
 
 typedef FileRecoveryWriter = Future<void> Function(File file, List<int> bytes);
@@ -46,7 +47,7 @@ class FileRecoveryPreview {
 /// Destinations are checked against the library's current content directories.
 class FileRecoveryStore {
   FileRecoveryStore({required this.paths, FileRecoveryWriter? writer})
-    : _write = writer ?? _atomicWrite;
+    : _write = writer ?? writeBytesAtomic;
 
   final AppPaths paths;
   final FileRecoveryWriter _write;
@@ -72,7 +73,7 @@ class FileRecoveryStore {
     }
     final data = await File(source).readAsBytes();
     final relative = p.relative(source, from: _root);
-    await _atomicWrite(
+    await writeBytesAtomic(
       File(_indexPath(relative)),
       utf8.encode(
         jsonEncode({
@@ -242,7 +243,7 @@ class FileRecoveryStore {
       if (before == null) {
         if (await target.exists()) await target.delete();
       } else {
-        await _atomicWrite(target, before);
+        await writeBytesAtomic(target, before);
       }
       rethrow;
     }
@@ -332,17 +333,4 @@ class FileRecoveryStore {
       p.extension(name).toLowerCase() == '.lua'
       ? int.tryParse(p.basenameWithoutExtension(name))
       : null;
-
-  static Future<void> _atomicWrite(File file, List<int> bytes) async {
-    await file.parent.create(recursive: true);
-    final temporary = File(
-      '${file.path}.${DateTime.now().microsecondsSinceEpoch}.recovery-tmp',
-    );
-    try {
-      await temporary.writeAsBytes(bytes, flush: true);
-      await temporary.rename(file.path);
-    } finally {
-      if (await temporary.exists()) await temporary.delete();
-    }
-  }
 }

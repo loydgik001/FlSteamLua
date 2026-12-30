@@ -55,7 +55,6 @@ class _Kernel extends KernelService {
   int lookups = 0;
   int switches = 0;
   bool hasUpdate = true;
-  KernelSourceMode? lookupMode;
   KernelInstallation installation = const KernelInstallation();
 
   @override
@@ -65,9 +64,8 @@ class _Kernel extends KernelService {
   Future<void> refreshInstallation() async {}
 
   @override
-  Future<KernelUpdateInfo?> checkForUpdate({TaskContext? context}) async {
+  Future<KernelUpdateInfo?> checkLatestForSetup({TaskContext? context}) async {
     lookups++;
-    lookupMode = sourceMode;
     if (failLookup) throw StateError('Fixture release lookup failed');
     return KernelUpdateInfo(
       localVersion: null,
@@ -379,10 +377,9 @@ void main() {
       await directory.delete(recursive: true);
     });
 
-    test('latest lookup temporarily uses repository mode and restores the local preference', () async {
+    test('latest lookup keeps the local source mode unchanged', () async {
       await kernel.setSourceMode(KernelSourceMode.local);
       await setup.runStep(KernelSetupStep.kernelInstall);
-      expect(kernel.lookupMode, KernelSourceMode.repository);
       expect(kernel.sourceMode, KernelSourceMode.local);
       expect(
         setup.statusOf(KernelSetupStep.kernelInstall),

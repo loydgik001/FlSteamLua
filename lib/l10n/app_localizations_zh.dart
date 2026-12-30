@@ -643,7 +643,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get githubMirrorSmartDescription =>
-      '仅当未检测到系统代理或 VPN 虚拟网卡，且当前公网 IP 位于中国时，才启用来源选择：并发探测直连、预置镜像和自定义镜像，选用速度最快的来源。后续下载优先复用上次最优来源；若实际下载速度不佳则重新探测。其他情况直接访问 GitHub（仍遵循上面的 Dart 代理设置）。';
+      '仅当实际请求未使用代理（Dart 代理为直连，或系统模式下未检测到已启用的 Windows 系统代理）、未检测到 VPN 虚拟网卡，且当前公网 IP 位于中国时，才启用来源选择：并发探测直连、预置镜像和自定义镜像，选用速度最快的来源。后续下载优先复用上次最优来源；若实际下载失败或速度不佳则清空来源并重新探测。其他情况直接访问 GitHub（仍遵循上面的 Dart 代理设置）。';
 
   @override
   String get quickStartSkip => '跳过引导';
@@ -3675,7 +3675,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get updateKeySubscriptionsAutomatically => '自动更新密钥订阅';
+  String get updateKeySubscriptionsAutomatically => '自动更新数据库源';
 
   @override
   String
@@ -4367,13 +4367,116 @@ class AppLocalizationsZh extends AppLocalizations {
   String get failedSources => '异常';
 
   @override
-  String get subscriptionSource => '密钥订阅';
+  String get databaseSource => '数据库源';
 
   @override
-  String get scriptSource => 'JS 脚本';
+  String get databaseDetails => '数据库详情';
 
   @override
-  String get localSource => '本地';
+  String get databaseRecordCount => '记录总数';
+
+  @override
+  String databaseRecordUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '条记录',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get databaseCollectionCount => '集合数量';
+
+  @override
+  String get databaseValueDataSize => '记录值大小';
+
+  @override
+  String get databaseCollections => '集合';
+
+  @override
+  String databaseCollectionSummary(int recordCount, String valueSize) {
+    final intl.NumberFormat recordCountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String recordCountString = recordCountNumberFormat.format(
+      recordCount,
+    );
+
+    return '$recordCountString 条记录 · 记录值 $valueSize';
+  }
+
+  @override
+  String get databaseRecentUpdate => '最近一次更新';
+
+  @override
+  String get databaseAddedRecords => '新增';
+
+  @override
+  String get databaseRemovedRecords => '移除';
+
+  @override
+  String get databaseChangedRecords => '变更';
+
+  @override
+  String get databaseSkippedRecords => '跳过';
+
+  @override
+  String get databaseUpdateStatisticsScope => '统计为最近一次更新的 Depot 密钥与 App 令牌变化。';
+
+  @override
+  String get databaseNoUpdateStatistics => '尚无更新统计';
+
+  @override
+  String get databaseNoCollections => '尚无集合记录';
+
+  @override
+  String get databaseNotUpdatedDescription => '此来源尚未保存数据库记录，更新来源后可刷新查看。';
+
+  @override
+  String get databaseLastUpdated => '更新时间';
+
+  @override
+  String get databaseRevision => '数据库修订号';
+
+  @override
+  String get databaseManualUpdates => '仅手动更新';
+
+  @override
+  String get databaseStatus => '数据库状态';
+
+  @override
+  String get sourceType => '类型';
+
+  @override
+  String get sourceOrigin => '脚本来源';
+
+  @override
+  String get builtInSource => '内置';
+
+  @override
+  String get databaseSharedFile => '共享数据库文件';
+
+  @override
+  String get databaseSharedFileSize => '共享文件大小';
+
+  @override
+  String get databaseEncryption => '数据库加密';
+
+  @override
+  String get databaseSqlCipher => 'SQLCipher';
+
+  @override
+  String get databaseSharedFileDescription =>
+      '文件大小属于所有来源共用的主数据库文件，不含 WAL 文件。记录值大小仅统计当前来源的 JSON 值，不含记录键和数据库开销。';
+
+  @override
+  String get databaseDepotKeys => 'Depot 密钥';
+
+  @override
+  String get databaseAppTokens => 'App 令牌';
+
+  @override
+  String get querySource => '在线查询源';
 
   @override
   String get manifestIds => '清单 ID';
@@ -4385,10 +4488,28 @@ class AppLocalizationsZh extends AppLocalizations {
   String get addContentSource => '添加内容源';
 
   @override
-  String get addSubscriptionSource => '添加密钥订阅';
+  String get newContentSource => '新建内容源';
 
   @override
-  String get importScriptSource => '导入 JS 内容源';
+  String get newDatabaseSource => '空白数据库源';
+
+  @override
+  String get newQuerySource => '空白在线查询源';
+
+  @override
+  String get createSourceFromTemplate => '从模板创建';
+
+  @override
+  String get databaseTemplate => '数据库模板';
+
+  @override
+  String get repositoryContentSource => 'GitHub 仓库查询';
+
+  @override
+  String get importScriptSource => '从本地 JS 文件导入';
+
+  @override
+  String get importScriptFromUrl => '从 URL 导入';
 
   @override
   String get importLocalContent => '本地导入';
@@ -4458,6 +4579,22 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get contentImportDlcSelection => '选择要包含的 DLC';
+
+  @override
+  String get contentImportDlcValidationFailed => '所选 DLC 内容不完整。';
+
+  @override
+  String contentImportDlcInvalidAppIds(String ids) {
+    return '无法附加或内容缺失的 DLC：$ids';
+  }
+
+  @override
+  String contentImportDlcInvalidDepotIds(String ids) {
+    return '缺失或不匹配的仓库密钥对应 Depot：$ids';
+  }
+
+  @override
+  String get contentImportDlcReconfirm => '已清除失效选项，请重新确认 DLC 选择后预览。';
 
   @override
   String contentImportDlcSelectionSummary(int selected, int total) {
@@ -4596,29 +4733,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get appTokensUrl => '访问令牌 JSON URL';
 
   @override
-  String get addressSourceMode => '地址获取方式';
-
-  @override
-  String get useFixedLinks => '填写链接';
-
-  @override
-  String get useDynamicScript => '脚本获取';
-
-  @override
-  String get dynamicSubscriptionSource => '动态地址脚本';
-
-  @override
-  String get editDynamicScript => '编辑动态脚本';
-
-  @override
-  String get dynamicSubscriptionScriptConfigured => '已配置';
+  String get dynamicSubscriptionSource => '数据库脚本';
 
   @override
   String get dynamicSubscriptionScriptNotConfigured => '未配置';
 
   @override
-  String get dynamicSubscriptionScriptDescription =>
-      '每次更新前运行自定义 JavaScript。脚本需定义 async function download(ctx)，并返回 depotKeysUrl 与 tokenKeysUrl。';
+  String get dynamicSubscriptionScriptDescription => '下方配置来自脚本的 @param 定义。';
+
+  @override
+  String get invalidSubscriptionScript =>
+      '脚本需要有效元数据、@type database 声明，以及 update(ctx)、query(ctx) 和 download(ctx) 三个入口。';
 
   @override
   String get sourceUpdateInterval => '更新间隔（小时）';
@@ -4639,7 +4764,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get sourceTestSucceeded => '测试成功';
 
   @override
-  String get sourceUpdateComplete => '更新完成';
+  String get sourceTestFailed => '测试失败';
+
+  @override
+  String get sourceUpdateComplete => '已更新';
 
   @override
   String get includeDlc => '包含 DLC';
@@ -4967,11 +5095,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get downloadsKernelAndAccount => '下载、内核与账号';
-
-  @override
-  String
-  get manageSubscriptionsScriptsAndTheirLuaManifestIdAndManifestFileCapabilities =>
-      '管理密钥订阅、JS 脚本及其提供的 Lua、清单 ID 和清单文件。';
 
   @override
   String get kernelManager => '内核管理';
@@ -6809,7 +6932,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get httpsUrlRequired => '请输入有效的 HTTPS 地址。';
 
   @override
-  String get subscriptionAutoUpdateScope => '对所有密钥订阅生效；开启后按各自间隔更新。';
+  String get subscriptionAutoUpdateScope => '适用于所有数据库源，按各自的更新间隔执行。';
 
   @override
   String get subscriptionIntervalDescription => '间隔为 0 时仅手动更新。自动更新需要开启上方开关。';
@@ -6861,6 +6984,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connectionFailedRetry => '连接未完成，请检查网络后重试。';
+
+  @override
+  String get repositoryRequestRateLimited => '仓库请求已达到访问频率上限，请稍后重试。';
 
   @override
   String get fileOperationFailedHint => '文件操作未完成，请检查目录权限、磁盘空间及文件占用。';

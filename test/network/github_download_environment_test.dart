@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_steam_lua/features/network/github_download_environment.dart';
+import 'package:fl_steam_lua/features/network/network_proxy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -27,6 +28,58 @@ void main() {
       expect(vpnChecks, 0);
       expect(ipChecks, 0);
     });
+
+    test('direct Dart proxy ignores the Windows system proxy switch', () async {
+      var ipChecks = 0;
+      final environment = SystemGithubDownloadEnvironment(
+        systemProxyEnabled: () => true,
+        vpnRouteActive: () async => false,
+        ipCountryEndpoints: [Uri.parse('https://geo.test/')],
+      );
+      final client = MockClient((_) async {
+        ipChecks++;
+        return http.Response('{"country":"CN"}', 200);
+      });
+
+      expect(
+        await environment.shouldForceDirect(
+          client,
+          proxyMode: DartProxyMode.direct,
+        ),
+        isFalse,
+      );
+      expect(ipChecks, 1);
+    });
+
+    test(
+      'manual Dart proxy forces direct before VPN or country checks',
+      () async {
+        var vpnChecks = 0;
+        var ipChecks = 0;
+        final environment = SystemGithubDownloadEnvironment(
+          systemProxyEnabled: () => false,
+          vpnRouteActive: () async {
+            vpnChecks++;
+            return false;
+          },
+          ipCountryEndpoints: [Uri.parse('https://geo.test/')],
+        );
+        final client = MockClient((_) async {
+          ipChecks++;
+          return http.Response('{"country":"CN"}', 200);
+        });
+
+        expect(
+          await environment.shouldForceDirect(
+            client,
+            proxyMode: DartProxyMode.manual,
+          ),
+          isTrue,
+        );
+        expect(vpnChecks, 0);
+        expect(ipChecks, 0);
+      },
+    );
 
     test('active VPN route forces direct before country lookup', () async {
       var ipChecks = 0;
@@ -109,14 +162,25 @@ void main() {
     });
 
     test('country lookup failure fails closed to direct', () async {
+      var now = DateTime(2026, 1, 1);
+      var ipChecks = 0;
       final environment = SystemGithubDownloadEnvironment(
         systemProxyEnabled: () => false,
         vpnRouteActive: () async => false,
         ipCountryEndpoints: [Uri.parse('https://geo.test/')],
+        clock: () => now,
       );
-      final client = MockClient((_) async => http.Response('not-json', 200));
+      final client = MockClient((_) async {
+        ipChecks++;
+        return http.Response('not-json', 200);
+      });
 
       expect(await environment.shouldForceDirect(client), isTrue);
+      expect(await environment.shouldForceDirect(client), isTrue);
+      expect(ipChecks, 1);
+      now = now.add(const Duration(seconds: 31));
+      expect(await environment.shouldForceDirect(client), isTrue);
+      expect(ipChecks, 2);
     });
   });
 

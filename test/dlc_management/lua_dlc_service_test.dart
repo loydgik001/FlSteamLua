@@ -77,6 +77,7 @@ class _Registry implements ContentSourceRegistry {
   final Map<String, ContentSourceDefinition> definitions = {};
   final Map<String, ContentSourcePayload> payloads = {};
   final requestedDlcIds = <Set<int>>[];
+  final requestedKeyIds = <(Set<int>?, Set<int>?)>[];
 
   @override
   ContentSourceDefinition source(String id) => definitions[id]!;
@@ -98,8 +99,25 @@ class _Registry implements ContentSourceRegistry {
   }
 
   @override
-  Future<KeyCacheData> readKeyCache(String sourceId) =>
-      keyCache.readCache(sourceId.substring(sourceId.indexOf(':') + 1));
+  Future<bool> hasKeyCache(String sourceId) =>
+      keyCache.hasDatabase(sourceId.substring(sourceId.indexOf(':') + 1));
+
+  @override
+  Future<KeyCacheData> readKeyCache(
+    String sourceId, {
+    Iterable<int>? depotIds,
+    Iterable<int>? appIds,
+  }) {
+    requestedKeyIds.add((depotIds?.toSet(), appIds?.toSet()));
+    final id = sourceId.substring(sourceId.indexOf(':') + 1);
+    return depotIds == null && appIds == null
+        ? keyCache.readCache(id)
+        : keyCache.queryKeys(
+            id,
+            depotIds: depotIds ?? const [],
+            appIds: appIds ?? const [],
+          );
+  }
 
   @override
   Future<void> update(String sourceId, {TaskContext? task}) => keyCache.update(
@@ -148,7 +166,7 @@ void main() {
       kind: kind,
       capabilities: const {ContentCapability.lua},
     );
-    if (kind == ContentSourceKind.subscription) return;
+    if (kind == ContentSourceKind.database) return;
     registry.payloads[id] = ContentSourcePayload(
       artifacts: [
         ContentArtifact(
@@ -183,7 +201,7 @@ void main() {
 
   Future<LuaDlcSaveResult> addCandidatesAndSave(
     LuaDlcSnapshot snapshot,
-    Iterable<LuaDlcCandidate> candidates, {
+    Iterable<DlcAttachmentCandidate> candidates, {
     bool manual = false,
   }) async {
     final changed = service.stageAddCandidates(
@@ -212,11 +230,16 @@ void main() {
       KeyCacheSubscription(
         id: id,
         name: '$id source',
-        depotKeysUrl: 'https://$host/depotkeys.json',
-        tokenKeysUrl: 'https://$host/tokens.json',
+        script: await File(
+          'assets/content_source_templates/key_subscription.js',
+        ).readAsString(encoding: utf8),
+        values: {
+          'depotKeysUrl': 'https://$host/depotkeys.json',
+          'tokenKeysUrl': 'https://$host/tokens.json',
+        },
       ),
     );
-    await selectSource('subscription:$id', ContentSourceKind.subscription);
+    await selectSource('subscription:$id', ContentSourceKind.database);
     if (update) await keyCache.update(id);
   }
 
@@ -272,6 +295,7 @@ void main() {
       settings: settings,
       protect: _protect,
       unprotect: _unprotect,
+      assetLoader: (path) => File(path).readAsString(encoding: utf8),
       metadataLoader: (id, token) async {
         metadataCalls.add((id, token));
         final data = metadataById[id];
@@ -289,11 +313,16 @@ void main() {
       }),
     );
     await keyCache.upsert(
-      const KeyCacheSubscription(
+      KeyCacheSubscription(
         id: 'fixture',
         name: 'Fixture source',
-        depotKeysUrl: 'https://fixture.invalid/depotkeys.json',
-        tokenKeysUrl: 'https://fixture.invalid/tokens.json',
+        script: await File(
+          'assets/content_source_templates/key_subscription.js',
+        ).readAsString(encoding: utf8),
+        values: const {
+          'depotKeysUrl': 'https://fixture.invalid/depotkeys.json',
+          'tokenKeysUrl': 'https://fixture.invalid/tokens.json',
+        },
       ),
     );
     await keyCache.update('fixture');
@@ -309,6 +338,7 @@ void main() {
   });
 
   tearDown(() async {
+    await keyCache.shutdown();
     keyCache.dispose();
     library.dispose();
     store.dispose();
@@ -372,7 +402,7 @@ void main() {
   test(
     'script content sources supply DLC candidates without depot metadata',
     () async {
-      await selectSource('script:fixture', ContentSourceKind.script);
+      await selectSource('script:fixture', ContentSourceKind.query);
       registry.payloads['script:fixture'] = ContentSourcePayload(
         artifacts: [
           ContentArtifact(
@@ -414,7 +444,7 @@ void main() {
         'common': {'name': 'Ordinary app', 'type': 'Game'},
         'extended': {'dlcforappid': '100'},
       };
-      await selectSource('script:fixture', ContentSourceKind.script);
+      await selectSource('script:fixture', ContentSourceKind.query);
       registry.payloads['script:fixture'] = ContentSourcePayload(
         artifacts: [
           ContentArtifact(
@@ -464,10 +494,7 @@ void main() {
   test(
     'subscription candidates use SteamCMD IDs and cached associations only',
     () async {
-      await selectSource(
-        'subscription:fixture',
-        ContentSourceKind.subscription,
-      );
+      await selectSource('subscription:fixture', ContentSourceKind.database);
       final snapshot = await service.load(game);
       final storeRequests = List<int>.of(store.requestedIds);
 
@@ -482,6 +509,9 @@ void main() {
       expect(initial.single.hasKey, isTrue);
       expect(initial.single.canAdd, isTrue);
       expect(initial.single.luaEntry.token, '456');
+      expect(registry.requestedKeyIds, hasLength(1));
+      expect(registry.requestedKeyIds.first.$1, {2101});
+      expect(registry.requestedKeyIds.first.$2, {200});
       expect(metadataCalls, [(100, null)]);
       expect(httpCalls, isEmpty);
       expect(registry.requestedDlcIds, isEmpty);
@@ -500,6 +530,9 @@ void main() {
       expect(cached.single.key, isNull);
       expect(cached.single.depotKeys, {2101: key, 2202: key});
       expect(cached.single.luaEntry.token, '456');
+      expect(registry.requestedKeyIds, hasLength(2));
+      expect(registry.requestedKeyIds.last.$1, {2101, 2202});
+      expect(registry.requestedKeyIds.last.$2, {200});
       expect(snapshot.dlcDepotIds[200], {2101, 2202});
       expect(snapshot.document.entries.single.depotKeys, isEmpty);
       expect(snapshot.document.entries.single.hasKey, isFalse);
@@ -550,13 +583,33 @@ void main() {
   );
 
   test(
+    'an updated subscription without matching DLC IDs stays local',
+    () async {
+      await addSubscription(
+        'unmatched',
+        depotKeys: {'9001': key},
+        tokens: {'9000': '123'},
+      );
+      final snapshot = await service.load(game);
+      httpCalls.clear();
+
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final candidates = await service.candidates(
+          snapshot,
+          sourceId: 'subscription:unmatched',
+        );
+        expect(candidates.single.hasKey, isFalse);
+        expect(candidates.single.luaEntry.token, isNull);
+      }
+      expect(httpCalls, isEmpty);
+    },
+  );
+
+  test(
     'public associations are reused across sources and fresh snapshots',
     () async {
       officialDlcIds([200, 201]);
-      await selectSource(
-        'subscription:fixture',
-        ContentSourceKind.subscription,
-      );
+      await selectSource('subscription:fixture', ContentSourceKind.database);
       await addSubscription(
         'other',
         depotKeys: {'2101': otherKey, '2202': otherKey},
@@ -635,7 +688,7 @@ void main() {
         },
       },
     };
-    await selectSource('subscription:fixture', ContentSourceKind.subscription);
+    await selectSource('subscription:fixture', ContentSourceKind.database);
     final snapshot = await service.load(game);
     await service.supplementKeys(snapshot);
 
@@ -659,10 +712,7 @@ void main() {
   test(
     'batch protects depot keys and manual AppID-only application clears them',
     () async {
-      await selectSource(
-        'subscription:fixture',
-        ContentSourceKind.subscription,
-      );
+      await selectSource('subscription:fixture', ContentSourceKind.database);
       final snapshot = await service.load(game);
       await service.supplementKeys(snapshot);
       final keyed = await service.candidates(
@@ -708,7 +758,7 @@ void main() {
   test('a missing DLC cache token preserves the existing Lua token', () async {
     tokensByHost['fixture.invalid']!.remove('200');
     await keyCache.update('fixture');
-    await selectSource('subscription:fixture', ContentSourceKind.subscription);
+    await selectSource('subscription:fixture', ContentSourceKind.database);
     library.lua = '${lua}addtoken(200, "789")\n';
     final snapshot = await service.load(game);
     await service.supplementKeys(snapshot);
@@ -735,10 +785,7 @@ void main() {
     () async {
       officialDlcIds([200, 201]);
       final snapshot = await service.load(game);
-      await selectSource(
-        'subscription:fixture',
-        ContentSourceKind.subscription,
-      );
+      await selectSource('subscription:fixture', ContentSourceKind.database);
       await service.candidates(snapshot, sourceId: 'subscription:fixture');
       final added = await addAndSave(snapshot, const [LuaDlcEntry(appId: 201)]);
 
@@ -795,10 +842,7 @@ void main() {
   test(
     'subscription requires every associated Depot key, not its AppID key',
     () async {
-      await selectSource(
-        'subscription:fixture',
-        ContentSourceKind.subscription,
-      );
+      await selectSource('subscription:fixture', ContentSourceKind.database);
       await addSubscription(
         'partial',
         depotKeys: {'200': sameIdKey, '2101': key},
@@ -837,10 +881,7 @@ void main() {
     'main depot association permits a matching key even if child lookup fails',
     () async {
       metadataById.remove(200);
-      await selectSource(
-        'subscription:fixture',
-        ContentSourceKind.subscription,
-      );
+      await selectSource('subscription:fixture', ContentSourceKind.database);
       final snapshot = await service.load(game);
       await service.resolveMetadata(snapshot);
       final candidates = await service.candidates(
@@ -858,9 +899,9 @@ void main() {
   );
 
   test(
-    'other Lua sources keep manual AppID-only additions for separate depots',
+    'query Lua sources refuse AppID-only additions for separate depots',
     () async {
-      await selectSource('script:fixture', ContentSourceKind.script);
+      await selectSource('script:fixture', ContentSourceKind.query);
       registry.payloads['script:fixture'] = ContentSourcePayload(
         artifacts: [
           ContentArtifact(
@@ -878,7 +919,9 @@ void main() {
         sourceId: 'script:fixture',
       );
 
-      expect(candidates.single.canAdd, isTrue);
+      expect(candidates.single.canAdd, isFalse);
+      expect(candidates.single.status, DlcAttachmentStatus.missingDepotKeys);
+      expect(candidates.single.missingDepotIds, {2101});
       expect(candidates.single.hasKey, isFalse);
       expect(
         (await addCandidatesAndSave(
@@ -886,9 +929,9 @@ void main() {
           candidates,
           manual: true,
         )).changed,
-        1,
+        0,
       );
-      expect(library.lua, contains('addappid(200)'));
+      expect(library.lua, isNot(contains('addappid(200)')));
     },
   );
 

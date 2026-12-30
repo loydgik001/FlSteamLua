@@ -1,0 +1,40 @@
+{
+  "producer": "Independent Node/OpenSSL AES-256-GCM vectors; synthetic configuration only",
+  "expected": {
+    "depotKeysUrl": "https://fixtures.invalid/new/depotkeys.json?revision=2",
+    "tokenKeysUrl": "https://fixtures.invalid/new/appaccesstokens.json"
+  },
+  "plain": "﻿ AppAccessTokens ： https://fixtures.invalid/new/appaccesstokens.json \r\ndepotkeys: https://fixtures.invalid/new/depotkeys.json?revision=2\r\nannouncement: synthetic configuration fixture\r\n",
+  "envelope": "STBENC1:AQAAAHN0Yi10ZXN0k1Nhh+JqRNYjQ8h/kHI/x29ncA1HV+B+GfWbnr15WmMKMPLxsiy8XRZs2gSl2lOvTR+INsznrbPMnyEtG9r9eWRJZbRua4wQZVLK3YQwv290Nu0ihLvuLpgSx89li7rxmoeZb4kLemMhh7XenYkDgVujRd89R703ZDgfC9ZANG0oG2FQHPq3ACNFut136dasv2aTm+U56AtbD5ytdIJGNR3eCgAGm3drekECTAYtiByXTTRKwiEnM65XWiSKvzML3Tyg4ALEB/5zXp98a9c=",
+  "wrappedEnvelope": "﻿ \r\nSTBENC1: AQAAAHN0Yi10ZXN0k1Nhh+JqRNYjQ8h/kHI/x29ncA1HV+B+ \r\n\tGfWbnr15WmMKMPLxsiy8XRZs2gSl2lOvTR+INsznrbPMnyEt \r\n\tG9r9eWRJZbRua4wQZVLK3YQwv290Nu0ihLvuLpgSx89li7rx \r\n\tmoeZb4kLemMhh7XenYkDgVujRd89R703ZDgfC9ZANG0oG2FQ \r\n\tHPq3ACNFut136dasv2aTm+U56AtbD5ytdIJGNR3eCgAGm3dr \r\n\tekECTAYtiByXTTRKwiEnM65XWiSKvzML3Tyg4ALEB/5zXp98 \r\n\ta9c= \r\n",
+  "invalid": [
+    {
+      "name": "changed-nonce",
+      "envelope": "STBENC1:AAAAAHN0Yi10ZXN0k1Nhh+JqRNYjQ8h/kHI/x29ncA1HV+B+GfWbnr15WmMKMPLxsiy8XRZs2gSl2lOvTR+INsznrbPMnyEtG9r9eWRJZbRua4wQZVLK3YQwv290Nu0ihLvuLpgSx89li7rxmoeZb4kLemMhh7XenYkDgVujRd89R703ZDgfC9ZANG0oG2FQHPq3ACNFut136dasv2aTm+U56AtbD5ytdIJGNR3eCgAGm3drekECTAYtiByXTTRKwiEnM65XWiSKvzML3Tyg4ALEB/5zXp98a9c="
+    },
+    {
+      "name": "changed-ciphertext",
+      "envelope": "STBENC1:AQAAAHN0Yi10ZXN0klNhh+JqRNYjQ8h/kHI/x29ncA1HV+B+GfWbnr15WmMKMPLxsiy8XRZs2gSl2lOvTR+INsznrbPMnyEtG9r9eWRJZbRua4wQZVLK3YQwv290Nu0ihLvuLpgSx89li7rxmoeZb4kLemMhh7XenYkDgVujRd89R703ZDgfC9ZANG0oG2FQHPq3ACNFut136dasv2aTm+U56AtbD5ytdIJGNR3eCgAGm3drekECTAYtiByXTTRKwiEnM65XWiSKvzML3Tyg4ALEB/5zXp98a9c="
+    },
+    {
+      "name": "changed-tag",
+      "envelope": "STBENC1:AQAAAHN0Yi10ZXN0k1Nhh+JqRNYjQ8h/kHI/x29ncA1HV+B+GfWbnr15WmMKMPLxsiy8XRZs2gSl2lOvTR+INsznrbPMnyEtG9r9eWRJZbRua4wQZVLK3YQwv290Nu0ihLvuLpgSx89li7rxmoeZb4kLemMhh7XenYkDgVujRd89R703ZDgfC9ZANG0oG2FQHPq3ACNFut136dasv2aTm+U56AtbD5ytdIJGNR3eCgAGm3drekECTAYtiByXTTRKwiEnM65XWiSKvzML3Tyg4ALEB/5zXp98a9Y="
+    },
+    {
+      "name": "invalid-base64",
+      "envelope": "STBENC1:not!base64"
+    },
+    {
+      "name": "truncated",
+      "envelope": "STBENC1:AQAAAHN0Yi10ZXN0k1Nhh+JqRNYjQ8h/kHI/"
+    },
+    {
+      "name": "authenticated-invalid-utf8",
+      "envelope": "STBENC1:AgAAAHN0Yi10ZXN0IgS51uS2X23BUOu5i5smBrAa"
+    },
+    {
+      "name": "authenticated-missing-field",
+      "envelope": "STBENC1:AwAAAHN0Yi10ZXN0OBrcd0lrb/pR4Pk1Jkm0ssH+CiV8Mpz/SAXmcNMGMkHGtRkMM1EzwLIOX8g9Eh+ubygsg7U9GJuuX0pGhD0oZLDcBs0ps4RAwoU2ClgHSxbn5w=="
+    }
+  ]
+}

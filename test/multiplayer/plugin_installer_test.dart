@@ -11,6 +11,7 @@ import 'package:fl_steam_lua/features/logs/app_log_service.dart';
 import 'package:fl_steam_lua/features/logs/log_entry.dart';
 import 'package:fl_steam_lua/features/multiplayer/multiplayer_service.dart';
 import 'package:fl_steam_lua/features/multiplayer/plugin_installer.dart';
+import 'package:fl_steam_lua/l10n/localization.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -309,6 +310,8 @@ void main() {
   );
 
   test('GitHub rate limits are distinct from other access failures', () async {
+    final rateLimitMessage = localizationsFor(service.settings.language)
+        .mpGithubRateLimited;
     final logs = AppLogService(paths: service.paths)
       ..attachTasks(service.tasks);
     addTearDown(() async {
@@ -316,16 +319,18 @@ void main() {
       logs.dispose();
     });
     for (final remaining in ['0', '1']) {
-      final client = MockClient(
-        (_) async => http.Response(
+      var requestCount = 0;
+      final client = MockClient((_) async {
+        requestCount++;
+        return http.Response(
           'private response data',
           HttpStatus.forbidden,
           headers: {
             'x-ratelimit-remaining': remaining,
             'set-cookie': 'private header data',
           },
-        ),
-      );
+        );
+      });
       addTearDown(client.close);
       final github = PluginInstaller(service, client);
       await expectLater(
@@ -338,8 +343,12 @@ void main() {
       );
       final task = service.tasks.tasks.first;
       expect(task.status, TaskStatus.failed);
-      expect(task.logs, contains('HTTP 403'));
+      expect(
+        task.logs,
+        contains(remaining == '0' ? rateLimitMessage : 'HTTP 403'),
+      );
       expect(task.logs.join(), isNot(contains('private')));
+      expect(requestCount, 1);
     }
     await logs.flush();
     expect(
@@ -347,6 +356,10 @@ void main() {
       hasLength(2),
     );
     expect(logs.entries.map((entry) => entry.message), contains('HTTP 403'));
+    expect(
+      logs.entries.map((entry) => entry.message),
+      contains(rateLimitMessage),
+    );
     expect(
       logs.entries.map((entry) => entry.message).join(),
       isNot(contains('private')),

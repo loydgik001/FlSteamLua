@@ -193,7 +193,8 @@ class SteamDlcCatalogService {
     final mainDepots = _depotRecords(main);
     final baseDepots = {
       for (final depot in mainDepots.entries)
-        if (_id(depot.value['dlcappid']) == null && _hasContent(depot.value))
+        if (_id(depot.value['dlcappid']) == null &&
+            steamDepotHasContent(depot.value))
           depot.key,
     };
     final linked = <int, Set<int>>{};
@@ -201,7 +202,7 @@ class SteamDlcCatalogService {
     for (final depot in mainDepots.entries) {
       final dlcId = _id(depot.value['dlcappid']);
       if (dlcId != null) {
-        final target = _hasContent(depot.value) ? linked : unused;
+        final target = steamDepotHasContent(depot.value) ? linked : unused;
         target.putIfAbsent(dlcId, () => {}).add(depot.key);
       }
     }
@@ -218,7 +219,7 @@ class SteamDlcCatalogService {
           // exposes it as a depotfromapp link to the base game.
           if (baseDepots.contains(depot.key)) {
             shared.add(depot.key);
-          } else if (!_hasContent(depot.value)) {
+          } else if (!steamDepotHasContent(depot.value)) {
             unusedIds.add(depot.key);
           } else {
             separate.add(depot.key);
@@ -277,13 +278,6 @@ class SteamDlcCatalogService {
       if (_id(depot.key) case final id?)
         if (depot.value is Map) id: depot.value as Map,
   };
-
-  // A registered DepotID alone is an unused placeholder. Published content
-  // can live on any branch, be encrypted, or be hosted by another AppID.
-  static bool _hasContent(Map<Object?, Object?> depot) =>
-      _map(depot['manifests']).isNotEmpty ||
-      _map(depot['encryptedmanifests']).isNotEmpty ||
-      _id(depot['depotfromapp']) != null;
 
   static Map<Object?, Object?> _map(Object? value) =>
       value is Map ? value : const {};

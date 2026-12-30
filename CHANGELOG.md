@@ -3,6 +3,60 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.48] - 2026-12-30
+
+### 中文
+
+#### 新增
+
+- 数据库源支持自定义更新、查询和 Lua 生成脚本。
+- 可从模板创建数据库源和仓库查询源。
+- 支持通过 URL 导入内容源脚本。
+- 数据库详情显示记录数和最近更新统计。
+
+#### 改进
+
+- 数据库源使用加密索引存储，按需读取密钥。
+- 入库和 DLC 管理根据共享内容或独立仓库判断 DLC 是否可添加。
+- 应用、内核和插件更新查询可在接口限流时读取发行页。
+- GitHub 智能下载在首个可用镜像就绪后开始。
+
+#### 修复
+
+- 修复直连模式仍受系统代理开关影响的问题。
+- 修复联机房间在窄窗口或大字体下聊天输入和端口面板被遮挡的问题。
+
+#### 升级说明
+
+- 旧密钥订阅需先备份并移走旧配置，再重新创建数据库源和更新缓存。
+- 旧自定义或编辑过的查询源脚本需补充 `// @type query` 声明。
+
+### English
+
+#### Added
+
+- Database sources support custom scripts for updates, queries and Lua generation.
+- Create database sources and repository query sources from templates.
+- Import content-source scripts from a URL.
+- Database details show record counts and statistics from the latest update.
+
+#### Improved
+
+- Database sources use encrypted indexed storage to read keys on demand.
+- Library imports and DLC management check shared content and separate depots when deciding whether a DLC can be added.
+- Update checks for the app, kernels and plugins can read release pages when the API is rate limited.
+- Smart GitHub downloads start as soon as the first working mirror is ready.
+
+#### Fixed
+
+- Fixed direct connections still being affected by the system proxy switch.
+- Fixed hidden chat inputs and port panels in multiplayer rooms with narrow windows or large text.
+
+#### Upgrade notes
+
+- Back up and move the old key subscription configuration, then recreate database sources and update their caches.
+- Add a `// @type query` declaration to old custom or edited query-source scripts.
+
 ## [0.1.47] - 2026-12-29
 
 ### 中文

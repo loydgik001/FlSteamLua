@@ -161,7 +161,7 @@ extension CloudSteam760 on CloudService {
         !listEquals(await init.readAsBytes(), initBytes)) {
       await coordinator.run([
         ResourceAccess.write(_providerInitScope),
-      ], () => atomicWrite(init, initBytes));
+      ], () => writeBytesAtomic(init, initBytes));
     }
     return init.path;
   }

@@ -9,6 +9,7 @@ import 'package:path/path.dart' as p;
 import 'package:win32_registry/win32_registry.dart';
 
 import '../../core/app_paths.dart';
+import '../../core/atomic_file.dart';
 import '../../core/resource_coordinator.dart';
 import '../library/library_service.dart';
 import '../../platform/windows/dpapi.dart';
@@ -318,7 +319,7 @@ class TicketAuthorizationStore {
   }) : registry = registry ?? WindowsTicketRegistry(),
        _protect = protect ?? WindowsDpapi.protectString,
        _unprotect = unprotect ?? WindowsDpapi.unprotectString,
-       _writeFile = fileWriter ?? _atomicWrite;
+       _writeFile = fileWriter ?? writeBytesAtomic;
   final AppPaths paths;
   final LibraryService library;
   final TicketRegistry registry;
@@ -573,7 +574,7 @@ class TicketAuthorizationStore {
         ],
       }),
     );
-    await _atomicWrite(
+    await writeBytesAtomic(
       file,
       utf8.encode(
         jsonEncode({
@@ -619,7 +620,7 @@ class TicketAuthorizationStore {
     final undo = <Future<void> Function()>[];
     try {
       for (final edit in lua) {
-        undo.add(() => _atomicWrite(File(edit.path), edit.original));
+        undo.add(() => writeBytesAtomic(File(edit.path), edit.original));
         await _writeFile(File(edit.path), edit.updated);
       }
       if (!listEquals(before.appTicket, next.appTicket)) {
@@ -677,17 +678,6 @@ class TicketAuthorizationStore {
         ResourceAccess.write(ResourceScope.file(edit.path)),
     ],
   );
-
-  static Future<void> _atomicWrite(File file, List<int> bytes) async {
-    await file.parent.create(recursive: true);
-    final temp = File('${file.path}.$pid.tmp');
-    try {
-      await temp.writeAsBytes(bytes, flush: true);
-      await temp.rename(file.path);
-    } finally {
-      if (await temp.exists()) await temp.delete();
-    }
-  }
 }
 
 class TicketCredentials {

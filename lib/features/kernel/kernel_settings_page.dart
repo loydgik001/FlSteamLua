@@ -1035,7 +1035,9 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
     } on TaskCancelled {
       // The task panel owns cancellation feedback.
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) {
+        setState(() => _error = appui.appErrorText(context, error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1055,7 +1057,9 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
     } on TaskCancelled {
       // The task panel owns cancellation feedback.
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) {
+        setState(() => _error = appui.appErrorText(context, error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -1092,7 +1096,9 @@ class _KernelPackagesSheetState extends State<_KernelPackagesSheet> {
     } on TaskCancelled {
       // The task panel owns cancellation feedback.
     } catch (error) {
-      if (mounted) setState(() => _error = '$error');
+      if (mounted) {
+        setState(() => _error = appui.appErrorText(context, error));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

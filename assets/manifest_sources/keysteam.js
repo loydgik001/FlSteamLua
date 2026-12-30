@@ -1,5 +1,6 @@
 // @name KeySteam
 // @id keysteam
+// @type query
 // @provides lua
 // @description 扫码获取验证码后授权一天；验证码有效期为 20 分钟。授权票据由本内容源独立保存。
 // @author FlSteamLua

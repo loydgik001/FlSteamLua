@@ -9,6 +9,8 @@ void registerAppLicenses() {
         'assets/licenses/SteamAchievementManager-zlib.txt',
     'SteamKit2': 'assets/licenses/SteamKit2-LGPL-2.1.txt',
     'CloudRedirect': 'assets/licenses/CloudRedirect-MIT.txt',
+    'SQLCipher': 'assets/licenses/SQLCipher-BSD.txt',
+    'OpenSSL': 'assets/licenses/OpenSSL-Apache-2.0.txt',
     'LocalSend': 'assets/licenses/LocalSend-Apache-2.0.txt',
     'Rust runtime (MIT)': 'assets/licenses/Rust-MIT.txt',
     'Rust runtime (Apache 2.0)': 'assets/licenses/Rust-Apache-2.0.txt',

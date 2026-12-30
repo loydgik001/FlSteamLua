@@ -2,7 +2,8 @@ import 'dart:typed_data';
 
 import '../content_sources/content_models.dart';
 
-export '../content_sources/content_models.dart' show ContentCapability;
+export '../content_sources/content_models.dart'
+    show ContentCapability, ContentSourceKind;
 
 enum ManifestParameterType { text, password, number, boolean }
 
@@ -31,6 +32,7 @@ class ManifestSourceDefinition {
     required this.id,
     required this.name,
     required this.script,
+    required this.kind,
     this.description = '',
     this.homepage = '',
     this.author = '',
@@ -44,6 +46,7 @@ class ManifestSourceDefinition {
   final String id;
   final String name;
   final String script;
+  final ContentSourceKind kind;
   final String description;
   final String homepage;
   final String author;

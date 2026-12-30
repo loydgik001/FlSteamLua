@@ -64,7 +64,7 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
   final _cancelled = Completer<void>();
   final Set<int> _requestedMetadata = {};
   LuaDlcSnapshot? _snapshot;
-  List<LuaDlcCandidate> _candidates = const [];
+  List<DlcAttachmentCandidate> _candidates = const [];
   String? _sourceId;
   Object? _loadError;
   Object? _sourceError;
@@ -122,7 +122,7 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
 
   bool get _isKeySource => _sources.any(
     (source) =>
-        source.id == _sourceId && source.kind == ContentSourceKind.subscription,
+        source.id == _sourceId && source.kind == ContentSourceKind.database,
   );
 
   Future<void> _load({bool forceRefresh = false}) async {
@@ -226,14 +226,22 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
   Future<void> _refreshMetadataCandidates() async {
     final request = _request;
     final sourceId = _sourceId;
-    if (_loadingSource || (sourceId != null && !_isKeySource)) return;
+    if (_loadingSource) return;
     setState(() => _metadataCandidateRefreshes++);
     try {
       while (mounted && request == _request) {
         final snapshot = _snapshot!;
         final candidates = sourceId == null
             ? snapshot.officialDlc
-            : await _service.candidates(snapshot, sourceId: sourceId);
+            : _isKeySource
+            ? await _service.candidates(snapshot, sourceId: sourceId)
+            : [
+                for (final candidate in _candidates)
+                  DlcAttachmentCandidate(
+                    info: snapshot.infoFor(candidate.appId),
+                    luaEntry: candidate.luaEntry,
+                  ),
+              ];
         if (!mounted || request != _request) return;
         if (!identical(snapshot, _snapshot)) continue;
         setState(() => _candidates = candidates);
@@ -296,7 +304,10 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
     }
   }
 
-  void _add(Iterable<LuaDlcCandidate> candidates, {bool manual = false}) {
+  void _add(
+    Iterable<DlcAttachmentCandidate> candidates, {
+    bool manual = false,
+  }) {
     if (_metadataCandidateRefreshes != 0 || _saving) return;
     final changed = _service.stageAddCandidates(
       _snapshot!,
@@ -450,7 +461,7 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
         for (final source in _sources)
           ui.PopupMenuItem(
             label: source.name,
-            glyph: source.kind == ContentSourceKind.subscription
+            glyph: source.kind == ContentSourceKind.database
                 ? flapp.AppGlyphs.key
                 : flapp.AppGlyphs.code,
             checked: _sourceId == source.id,
@@ -756,7 +767,7 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
   Widget _tile(
     LuaDlcEntry entry, {
     required bool current,
-    required LuaDlcCandidate? candidate,
+    required DlcAttachmentCandidate? candidate,
     required bool alreadyConfigured,
   }) {
     final snapshot = _snapshot!;
@@ -765,7 +776,10 @@ class _LuaDlcPageState extends State<LuaDlcPage> {
       Localizations.localeOf(context).languageCode,
     );
     final disabled = !current && candidate?.canAdd != true;
-    final missingKeys = snapshot.missingDepotKeys(entry).toList()..sort();
+    final attachment = current || candidate == null
+        ? DlcAttachmentCandidate(info: metadata, luaEntry: entry)
+        : candidate;
+    final missingKeys = attachment.missingDepotIds.toList()..sort();
     final canEdit =
         snapshot.canEdit &&
         !_saving &&

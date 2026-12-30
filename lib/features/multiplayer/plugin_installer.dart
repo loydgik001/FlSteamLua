@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import '../../core/download_manager.dart';
 import '../../core/path_links.dart';
 import '../../core/release_repository.dart';
+import '../../core/release_repository_client.dart';
 import '../../core/task_center.dart';
 import '../../l10n/localization.dart';
 import '../network/network_preferences.dart';
@@ -160,9 +161,10 @@ class PluginInstaller {
         }
         final client = _client ?? NetworkHttpClient(settings: service.settings);
         final downloads = DownloadManager(client);
+        final releases = RepositoryReleaseClient(client);
         try {
           task.report(_text.mpCheckingRelease);
-          final release = await _latest(repository, downloads, task);
+          final release = await _latest(repository, releases, task);
           task.checkCancelled();
           if (target != null) {
             final previous = await origin(target);
@@ -205,6 +207,15 @@ class PluginInstaller {
           rethrow;
         } on PluginInstallError {
           rethrow;
+        } on RepositoryRateLimitedException {
+          throw PluginInstallError.rateLimited;
+        } on RepositoryAccessException catch (error) {
+          task.log(
+            error.statusCode == null
+                ? _text.mpDownloadFailed
+                : 'HTTP ${error.statusCode}',
+          );
+          throw PluginInstallError.download;
         } on DownloadHttpException catch (error) {
           task.log('HTTP ${error.statusCode}');
           if (error.statusCode == HttpStatus.tooManyRequests ||
@@ -230,32 +241,20 @@ class PluginInstaller {
 
   Future<_Release> _latest(
     ReleaseRepository repository,
-    DownloadManager downloads,
+    RepositoryReleaseClient releases,
     TaskContext task,
   ) async {
-    final Object? data;
-    try {
-      final bytes = await downloads.bytes(
-        repository.api('/releases/latest'),
-        task: task,
-        progressEnd: 0,
-        headers: repository.headers,
-        maxBytes: 4 * 1024 * 1024,
-      );
-      task.checkCancelled();
-      data = jsonDecode(utf8.decode(bytes));
-    } on FormatException {
-      task.log(_text.mpProtocolError);
-      throw PluginInstallError.download;
-    }
-    if (data is! JsonObject ||
-        data['draft'] == true ||
-        data['prerelease'] == true) {
+    // Update receipts require API-only asset IDs and exact byte sizes.
+    final release = await releases.latest(
+      repository,
+      task: task,
+      allowWebFallback: false,
+    );
+    if (release == null || release.draft || release.prerelease) {
       throw PluginInstallError.missingRelease;
     }
-    final tag = data['tag_name'];
-    final assets = data['assets'];
-    if (tag is! String || !_validTag(tag) || assets is! List<dynamic>) {
+    final tag = release.tag;
+    if (!_validTag(tag)) {
       throw PluginInstallError.missingRelease;
     }
     final candidates = <_Release>[];
@@ -263,39 +262,31 @@ class PluginInstaller {
       r'(?:^|[._-])(?:win64|win(?:dows)?[._-]?(?:x64|amd64|x86_64)|(?:x64|amd64|x86_64)[._-](?:pc[._-])?windows)(?:[._-]|$)',
       caseSensitive: false,
     );
-    for (final asset in assets) {
-      if (asset case {
-        'name': final String name,
-        'id': final int id,
-        'size': final int size,
-        'browser_download_url': final String link,
-      }) {
-        final url = Uri.tryParse(link);
-        if (!name.toLowerCase().endsWith('.zip') ||
-            !windowsX64.hasMatch(name) ||
-            url == null ||
-            !repository.ownsReleaseAsset(url) ||
-            url.pathSegments.length != 6 ||
-            url.pathSegments[4] != tag ||
-            url.pathSegments.last != name ||
-            id <= 0 ||
-            size <= 0 ||
-            size > _maxZipBytes) {
-          continue;
-        }
-        final digest = asset['digest'];
-        if (digest != null &&
-            (digest is! String ||
-                !RegExp(r'^sha256:[0-9a-f]{64}$').hasMatch(digest))) {
-          throw PluginInstallError.download;
-        }
-        candidates.add((
-          origin: (repository: repository, tag: tag, assetId: id),
-          url: url,
-          size: size,
-          digest: digest as String?,
-        ));
+    for (final asset in release.assets) {
+      final name = asset.name;
+      final id = asset.remoteId;
+      final size = asset.sizeBytes;
+      final url = asset.url;
+      if (!name.toLowerCase().endsWith('.zip') ||
+          !windowsX64.hasMatch(name) ||
+          url.pathSegments.length != 6 ||
+          url.pathSegments[4] != tag ||
+          url.pathSegments.last != name ||
+          id == null ||
+          id <= 0 ||
+          size == null ||
+          size <= 0 ||
+          size > _maxZipBytes) {
+        continue;
       }
+      candidates.add((
+        origin: (repository: repository, tag: tag, assetId: id),
+        url: url,
+        size: size,
+        digest: asset.sha256Digest == null
+            ? null
+            : 'sha256:${asset.sha256Digest}',
+      ));
     }
     if (candidates.length != 1) throw PluginInstallError.missingRelease;
     return candidates.single;

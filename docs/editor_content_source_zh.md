@@ -2,10 +2,25 @@
 
 内容源在独立 QuickJS 运行环境中执行，通过宿主 API 返回 Lua、仓库清单或清单请求码。每个来源分别保存配置和授权状态；脚本点击配置，编辑是单独操作。脚本不能直接访问本地文件系统。
 
+## 在线查询源与数据库源
+
+在线查询源声明 `// @type query`，在需要时按 AppID 获取游戏内容。仓库模板属于在线查询源。在来源配置中填写 `repository`（`owner/repo`）和可选密码参数 `token`（GitHub Token）后，`download(ctx)` 根据 `ctx.params.appid` 获取 Lua 或清单文件，返回本指南规定的文件对象。仓库地址、headers、解码和来源差异由模板脚本处理。
+
+从模板创建或自行导入的在线查询源，可在配置页修改名称。保存时名称写入脚本的 `@name`，再次打开应用后继续使用该名称。
+
+需要长期保存密钥数据库、定期更新并离线生成 Lua 时，使用声明了 `// @type database` 的数据库源。数据库源实现 `update`、`query`、`download`，由应用按来源保护和保存数据库，其返回值与在线查询源不同。详情见 [数据库源说明](editor_subscription_url_zh.md)。
+
+## 旧查询脚本升级
+
+0.1.47 及更早版本保存的自定义在线查询脚本可能没有类型声明。升级前退出应用，备份当前存储目录的 `data/manifest-scripts/*.js`，用文本编辑器在缺少类型声明的脚本顶部添加一行 `// @type query`。已声明类型的脚本不重复添加。
+
+新版本要求脚本明确声明类型，缺少声明的旧脚本会使在线查询源初始化失败。随包脚本已经包含声明，自行编辑过的内置脚本也按上述步骤处理。旧地址订阅按 [数据库源指南](editor_subscription_url_zh.md#从-0147-及更早版本升级) 重新配置。
+
 ## 一个完整的 Lua 来源
 
 ```javascript
 // @id example-lua
+// @type query
 // @name Example Lua source
 // @version 2.0.0
 // @description Download Lua from your own service
@@ -47,6 +62,8 @@ async function test(ctx) {
 
 | 声明 | 用途 |
 | --- | --- |
+| `@type query` | 在线查询源，按需获取游戏内容 |
+| `@type database` | 数据库源，持久保存数据并定期更新 |
 | `@provides lua` | 返回 Lua |
 | `@provides manifest` | 返回清单相关数据，必须同时声明下列类型 |
 | `@provides lua,manifest` | 同时提供两类内容 |
@@ -54,7 +71,7 @@ async function test(ctx) {
 | `@manifest-types ids` | 返回仓库与清单版本绑定 |
 | `@manifest-types codes` | 返回清单请求码 |
 
-`@manifest-types` 可用逗号组合多种类型；它只能用于声明了 `manifest` 的来源。不要重复声明 `@provides` 或 `@manifest-types`。新脚本应显式声明能力。
+`@type` 必须明确声明为 `database` 或 `query`，且不能重复。`@manifest-types` 可用逗号组合多种类型，它只能用于声明了 `manifest` 的来源。不要重复声明 `@provides` 或 `@manifest-types`。新脚本应显式声明能力。
 
 `@param` 格式为 `名称 属性=值...`，带空格的值需使用引号。名称采用字母或下划线开头的字母、数字、下划线组合且不得重复。属性包括 `type`、`label`、`description`（或 `desc`）、`required=true` 和 `default`。
 

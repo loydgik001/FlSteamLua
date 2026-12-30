@@ -1,101 +1,172 @@
-# Dynamic URL scripts for key subscriptions
+# Database content sources
 
-A dynamic URL script resolves current download addresses before each key-subscription update. It returns two HTTPS URLs: a depot-key table and an application access-token table. The app then downloads, validates and caches those tables.
+Database sources declare their type with `// @type database`. JavaScript owns fetching, decoding, querying data and generating Lua. The app stores each source's database and configuration and provides HTTP, shared crypto operations and Steam game metadata. Manual updates and scheduled tasks run the same script. JavaScript is the implementation language; the two source types are database and online query.
 
-This editor stores JavaScript inside the current key subscription. Its entrypoint is `download(ctx)`, but its result differs from a standalone JavaScript content source: return URLs here, rather than Lua, archives or `artifacts`.
+A database source persists data and implements `update`, `query` and `download`. Online query sources declare `// @type query` and fetch game content by AppID on demand. Repository templates are online query sources: they fetch Lua or manifests and take `repository` (`owner/repo`) and the optional password parameter `token` (GitHub Token) through source configuration. Missing, duplicate or unsupported `@type` declarations are rejected.
 
-## Minimal example
+## Upgrading from 0.1.47 or earlier
 
-Suppose your address service returns this JSON:
+The old URL subscription configuration and JSON key caches are no longer read. Exit the app before upgrading. In the current storage directory, back up `data/key-cache-subscriptions.json` as `data/key-cache-subscriptions.json.v0.1.47.bak` and move the original file out of the way. The default storage directory is `%LOCALAPPDATA%\FlSteamLua`. Use the location in app settings if you configured a custom directory.
 
-```json
-{
-  "depotKeysUrl": "https://example.org/current/depotkeys.json",
-  "tokenKeysUrl": "https://example.org/current/appaccesstokens.json"
-}
-```
+After starting the new version, create sources from the database template on the content-source page, enter the previous Depot key and App token URLs, and run an update. The backup keeps the old configuration. Database sources do not read or convert it automatically.
 
-Read that endpoint and return its addresses:
+For query scripts you imported or edited, add the type declaration described in [the content-source guide](editor_content_source_en.md#upgrading-old-query-scripts).
+
+## Configuration and entrypoints
+
+Each database source has its own name, script, parameters, enabled state and update interval. Declare parameters with `// @param`; configured values are available in `ctx.params`. Parameters and databases are isolated per source.
+
+The content-source page's add menu creates blank database sources, blank online query sources and sources from templates. It also imports local JS files or URLs. Creation and import open the matching configuration, with an explicit action to edit the script. Cancelling creation removes only the source just created; cancelling configuration after an import keeps the imported source. The bundled FLS database uses the name from its script metadata and follows the normal database-source configuration, editing, testing and update workflow.
+
+Built-in database sources register from bundled scripts at every initialization. Source configuration stores the name, parameters, enabled state and update interval. Explicit edits to built-in scripts are stored separately. Restoring a built-in script removes only that edit and keeps its configuration and database. Built-in sources can be disabled; deletion applies to sources you create or import.
+
+| Entrypoint | Invocation | Result |
+| --- | --- | --- |
+| `async function update(ctx)` | Manual update, connection test or scheduled update | `{statistics}` |
+| `async function query(ctx)` | Read cached keys or query selected IDs | `{depotKeys, appTokens}` |
+| `async function download(ctx)` | Fetch Lua for a selected AppID | `{filename, content, logs}` |
+
+Return JSON-serializable objects. Report failures with `throw new Error("Brief reason")`; keep keys, tokens, cookies and private response bodies out of errors, logs and published examples. Each invocation gets a new `ctx`. Persistent state lives in the source's database.
+
+## Viewing database details
+
+Right-click a database source on the content-source page and choose **Database details** to open its side sheet. The sheet shows the source's locally committed record counts and collection statistics, the numbers added, removed, changed and skipped in the last successful update, and the update time. Disabled sources can also be inspected. A source with no successful update shows empty data.
+
+Refresh only rereads local statistics. It does not run the source script or download new data. Use the database source's update action to fetch new data.
+
+Record value size counts the UTF-8 bytes of stored JSON values, excluding record keys and database overhead. File size covers the SQLite main file shared by all database sources, excluding the WAL file. It does not represent the disk space used by just the selected source.
+
+## Indexed storage and transactions
+
+Successful database-source updates create or replace data in a SQLCipher encrypted database, whose key is protected by Windows DPAPI. Records are indexed by source, collection and key. The script defines collection names and JSON value structures; the host provides generic storage operations. Each call runs JavaScript independently and releases its runtime on completion.
+
+Use `await` with each `ctx.storage` method:
+
+| Method | Result and purpose |
+| --- | --- |
+| `get(collection, key)` | `{found, value}` for one key |
+| `getMany(collection, keys)` | A map containing only matching records, read in bulk through the index |
+| `all(collection)` | The complete map, loaded when needed |
+| `count(collection)` | The number of saved records |
+| `replace(collection, records)` | Stage a complete collection replacement and return `{total, added, removed, changed}` |
+
+`replace` writes batches of at most 2,000 records internally. All replacements belong to one update transaction. Reads continue to use previously committed data. When the script succeeds and its result passes validation, data, statistics and the update timestamp commit together. Errors or cancellation preserve the committed version. Indexed reads and bulk writes run in the isolate executing this JavaScript call.
+
+## Updating the database
+
+Fetch and validate all new data before calling `replace`. Database templates use the `depotKeys` and `appTokens` collections:
 
 ```javascript
-async function download(ctx) {
-  const response = await ctx.http.get("https://example.org/addresses.json", {
-    responseType: "json",
-    timeout: 30
-  });
-  const addresses = response.data;
-  if (!addresses || typeof addresses.depotKeysUrl !== "string" ||
-      typeof addresses.tokenKeysUrl !== "string") {
-    throw new Error("The address service did not return both URLs");
+// @id example-database
+// @name Example database
+// @type database
+// @provides lua
+// @param depotKeysUrl type=text label="Depot keys URL" required=true
+// @param tokenKeysUrl type=text label="App tokens URL" required=true
+
+async function update(ctx) {
+  const depots = await ctx.http.get(ctx.params.depotKeysUrl, {responseType: "json"});
+  const tokens = await ctx.http.get(ctx.params.tokenKeysUrl, {responseType: "json"});
+  if (!Object.keys(depots.data).length || !Object.keys(tokens.data).length) {
+    throw new Error("No valid keys or tokens were returned");
   }
+  const depotStatistics = await ctx.storage.replace("depotKeys", depots.data);
+  const tokenStatistics = await ctx.storage.replace("appTokens", tokens.data);
   return {
-    depotKeysUrl: addresses.depotKeysUrl,
-    tokenKeysUrl: addresses.tokenKeysUrl
+    statistics: {
+      depotKeys: {...depotStatistics, skipped: 0},
+      appTokens: {...tokenStatistics, skipped: 0}
+    }
   };
 }
 ```
 
-Replace the placeholder `example.org` with your actual endpoint. For a text address list, use `responseType: "text"`, parse `response.text` and return the same two fields. A whole page of text is not a download URL.
+The example assumes that both services already return normalized maps. A real script validates remote structure, normalizes valid records and counts skipped entries before staging replacements. It sets each request's URL and headers and handles decoding or decryption itself.
 
-## Entrypoint and result
+Both `statistics.depotKeys` and `statistics.appTokens` contain five nonnegative integers: `total`, `added`, `removed`, `changed`, `skipped`. Compare the new tables with the last successfully persisted data. Completion summaries use these statistics.
 
-Declare `async function download(ctx)`. The app calls only that entrypoint; it does not call `test`, `authorization` or `authorize`. The script belongs to an existing subscription and needs no standalone-source metadata such as `@id`, `@provides` or `@param`.
+`ctx.database` is a synchronous property for explicitly reading a complete SQL database snapshot. Its first access loads all data for the current source. Changes affect only the current call's local object. Scripts may return `{data, statistics}`, with `data` saved through the same SQL storage transaction. Reading a complete snapshot loads the whole database into JavaScript; use indexed methods for large datasets. Saving script text and parameters does not download data.
 
-| Result field | Requirement |
-| --- | --- |
-| `depotKeysUrl` | HTTPS URL string for the depot-key table |
-| `tokenKeysUrl` | HTTPS URL string for the application access-token table |
+## Querying a standard view
 
-Return a JSON-serializable object containing both fields. Download URLs must have a hostname, no embedded username or password, and no `#fragment`. Redirect targets are subject to the same rules.
+`query` converts the source's database into the shared key view without making network requests. This example assumes that the source has already validated both tables:
 
-The URLs must point to UTF-8 JSON files. Subsequent downloads do not inherit custom headers from your script's HTTP requests. The returned links must therefore be directly accessible by the host. Script cookies and Authorization headers are not automatically forwarded to those two downloads.
+```javascript
+async function query(ctx) {
+  async function select(collection, ids) {
+    return ids === undefined
+      ? ctx.storage.all(collection)
+      : ctx.storage.getMany(collection, ids.map(String));
+  }
+  return {
+    depotKeys: await select("depotKeys", ctx.input.depotIds),
+    appTokens: await select("appTokens", ctx.input.appIds)
+  };
+}
+```
 
-Report a failure with `throw new Error("Brief reason")`. This flow does not interpret the standalone-source `{error, errorKind}` result protocol; such an object fails because it lacks the required URL fields.
-
-## Available context
-
-| Field or API | Behavior in this dynamic-URL flow |
-| --- | --- |
-| `ctx.params` | Empty `{}`; no AppID, subscription name, previous URLs or user parameters |
-| `ctx.http.get(url, options)` | Asynchronous GET through the host |
-| `ctx.http.post(url, options)` | Asynchronous POST; put the body in `options.body` |
-| `ctx.log(message)` | Writes to the update task log; omit keys, tokens and private URLs |
-| `ctx.now` | Invocation time in Unix milliseconds |
-| `ctx.locale` | This caller does not pass the app language; the runner defaults to `en` |
-| `ctx.session`, `ctx.input` | Initially empty objects; this flow does not persist a returned session or supply authorization-form input |
-| `ctx.crypto` | Shared asynchronous cryptographic helpers |
-
-JavaScript `JSON`, `URL`, `TextEncoder`, `TextDecoder`, `atob` and `btoa` are available. Scripts have no Node.js filesystem or browser DOM. Each update runs the script again; do not rely on memory from a previous invocation.
-
-## HTTP usage
-
-The HTTP helper accepts `http` and `https`, while the final subscription download URLs must use `https`. Options include string-valued `headers`, `responseType`, `timeout` in seconds, `maxBytes` and `allowNonSuccess`. POST also accepts `body` and `contentType`.
-
-The default response is text. `responseType: "json"` supplies parsed `response.data`; `"base64"` supplies binary `response.base64`. Common response fields include `status`, `ok`, `url`, `headers`, `contentType` and `text`.
-
-Non-2xx responses throw by default. Set `allowNonSuccess: true` and inspect `response.ok` when handling status codes yourself. Requests default to 60 seconds and accept 1–300 seconds. Each script HTTP response is limited to 128 MiB.
-
-`ctx.crypto` exposes `randomHex`, `sha256`, `hmacSha256`, `verifyEd25519`, `encryptChaCha20Poly1305` and `decryptChaCha20Poly1305`; all are asynchronous and require `await`. Ordinary URL resolution does not need cryptographic helpers.
-
-## Downloaded data format
-
-Both files are top-level JSON maps with string values. Do not wrap the entries in a `data` array or object.
-
-| File | JSON property name | JSON value |
+| Field | ID | Value |
 | --- | --- | --- |
-| Depot-key table | Decimal DepotID string | That depot's 64-character hexadecimal key |
-| Application-token table | Decimal AppID string | Prefer a decimal uint64 access-token string |
+| `depotKeys` | Positive decimal DepotID string, up to uint32 | A 64-character hexadecimal key |
+| `appTokens` | Decimal AppID string, up to uint32 | A canonical decimal uint64 string |
 
-The shapes are `{"100010": "<64 hexadecimal characters for this depot>"}` and `{"100000": "<decimal access token for this app>"}`. Angle-bracket text denotes a type placeholder, not valid import data. Match keys by **DepotID** and access tokens by **AppID**. A DLC AppID is not generally its DepotID.
+Keep tokens and GIDs as strings; do not pass them through JavaScript `Number`. The script normalizes network data. The app strictly validates the `query` result, including invalid values and different string IDs that normalize to the same ID.
 
-Downloaded values have surrounding whitespace removed, and depot keys are normalized to lowercase. Application tokens accept 1–20 decimal digits with an optional leading `+`, or exactly 16 or 64 hexadecimal characters. The resulting value must fit uint64 and is stored as a decimal string. Digit-only strings of 1–20 characters take decimal precedence; sources should use decimal tokens consistently to avoid ambiguity.
+Use `ctx.input.depotIds` and `ctx.input.appIds` to query selected IDs. Bulk reads use the index without scanning the full table. Return the full view when filters are absent. Reading one source must not affect another. Database templates validate the records they read and reject duplicate normalized IDs, damaged keys or invalid tokens.
 
-Individual entries with invalid IDs, value types, depot keys or token values are skipped and counted in the completion summary. Invalid JSON structure, properties that normalize to the same ID, or either table having no valid data still fail the update and preserve the previous cache. The summary compares each table with that source's last successful cache and shows totals, added IDs, removed IDs and changed values. The first update compares with empty tables. Each subscription data file has a 256 MiB download limit. Persisted local caches remain strictly validated; damaged entries are not silently skipped.
+## Generating Lua
 
-## Saving and execution
+`download` receives `ctx.params.appid` and `dlcIds`, `pinManifests`, `refreshMetadata` in `ctx.input`. Return that AppID's `.lua` filename, nonempty Lua content in `content` and a string array in `logs`. `encoding` defaults to `text`; use `base64` to return encoded Lua content.
 
-After saving the script editor, also save the containing subscription configuration. Saving records the text; URL resolution runs during manual updates or scheduled updates that are due. Reading an existing cache does not rerun the script.
+Import and DLC management use the same attachment rules. Import resolves unknown DLC metadata before querying relevant AppIDs and DepotIDs from the selected database source, and management checks the DLC entries it has retrieved against the same rules. DLCs sharing the base game's content can attach their AppID directly. DLCs with separate depots need every required Depot key. Entries with unconfirmed metadata or missing keys cannot be selected. The picker shows the missing DepotIDs, and Select all includes only attachable entries.
 
-If the dynamic script fails and the subscription already has both saved download URLs, the app attempts the update using those addresses and records this in the task log. Without a complete pair of saved URLs, it reports the error. Successful download and validation save the resolved URLs and update timestamp.
+Changing the Lua source clears DLC selections and existing previews. Preview rechecks selected entries, clears invalid selections and stops until the user confirms a new selection. Generated Lua must contain each selected DLC AppID and its required Depot keys; preview and commit both validate it. Errors list only DLC and Depot IDs. With no DLC selected, the main-game preview can continue while public metadata is still loading.
 
-The runner defaults to a five-minute outer timeout, a 5000 ms QuickJS execution limit and a 256 MiB heap. Use `await ctx.http...` instead of synchronous waiting or endless loops. Logs should contain useful errors and HTTP status codes, without actual keys or tokens.
+```javascript
+async function download(ctx) {
+  const appId = ctx.params.appid;
+  const storedToken = await ctx.storage.get("appTokens", String(appId));
+  const token = storedToken.found ? storedToken.value : undefined;
+  const info = await ctx.steam.getAppInfo(appId, {
+    accessToken: token,
+    refresh: ctx.input.refreshMetadata
+  });
+  const ids = [appId, ...info.depots.map(depot => depot.depotId)];
+  const keys = await ctx.storage.getMany("depotKeys", ids.map(String));
+  const mainKey = keys[String(appId)];
+  const lines = [mainKey ? 'addappid(' + appId + ', 1, "' + mainKey + '")' : "addappid(" + appId + ")"];
+  if (token) lines.push('addtoken(' + appId + ', "' + token + '")');
+  for (const depot of info.depots) {
+    const key = keys[String(depot.depotId)];
+    if (key) lines.push('addappid(' + depot.depotId + ', 1, "' + key + '")');
+  }
+  return {filename: appId + ".lua", content: lines.join("\n") + "\n", logs: []};
+}
+```
+
+This is a basic generator. The built-in templates read app tokens and game metadata, select DLC, and fetch keys in bulk for the actual AppIDs and DepotIDs. They also handle missing-key messages and manifest pins. Match keys by DepotID and tokens by AppID; a DLC AppID is not generally a DepotID. DLCs sharing the base game's content can include only their AppID, while DLCs with separate depots need all required keys.
+
+`ctx.steam.getAppInfo(appId, {accessToken, refresh})` returns:
+
+```json
+{
+  "appId": 100000,
+  "name": "Example game",
+  "depots": [{"depotId": 100010, "appId": 100000, "name": "Content", "dlcAppId": null, "hasContent": true, "manifestGid": "1234567890123456789"}],
+  "dlcAppIds": []
+}
+```
+
+`manifestGid` is a decimal string or `null`. `hasContent` indicates published depot content, including other branches, encrypted manifests, and content supplied by another AppID. A registered ID with no content has `hasContent: false`. Use this flag when checking required DLC keys so placeholder depots do not require a key.
+
+`refreshMetadata: false` means offline generation: only cached game metadata is available; HTTP requests and metadata refresh fail, and missing metadata is reported. Generating Lua does not write to Steam directly. Import and save remain explicit user actions.
+
+## Host APIs and runtime limits
+
+Available APIs are `ctx.http.get`, `ctx.http.post`, `ctx.crypto`, `ctx.log`, `ctx.now`, `ctx.locale` and JavaScript `JSON`, `URL`, `TextEncoder`, `TextDecoder`, `atob`, `btoa`. There is no Node.js filesystem or browser DOM.
+
+HTTP supports `http`/`https`. Options include string-valued headers, `responseType` (`text`, `json`, `base64`), `timeout` in seconds, `maxBytes` and `allowNonSuccess`. POST takes `body` and optional `contentType`. Requests default to 60 seconds and accept 1–300 seconds; each response is limited to 128 MiB. Non-2xx responses throw by default. Set `allowNonSuccess: true` to inspect the status yourself. JSON is available in `response.data`, binary data in `response.base64`, and text in `response.text`.
+
+Shared async crypto helpers include `sha256`, `hmacSha256`, Ed25519, ChaCha20-Poly1305, AES-CBC and AES-GCM. See the [JavaScript content-source guide](editor_content_source_en.md) for argument contracts. Put source-specific format and protocol handling in the script.
+
+The outer invocation timeout is five minutes, the synchronous QuickJS limit for database sources is 30 seconds, and the heap limit is 256 MiB. The database-source budget allows processing whole databases; online query sources use a five-second budget. Use asynchronous requests and avoid busy-waits, endless loops and database dumps in logs. An interval of zero disables scheduled updates while allowing manual updates. Disabled sources cannot update, query or generate content.

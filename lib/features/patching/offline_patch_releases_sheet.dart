@@ -203,11 +203,13 @@ class _OfflinePatchReleasesSheetState extends State<OfflinePatchReleasesSheet> {
               size: 20,
             ),
             title: Text(asset.name),
-            subtitle: Text(
-              texts.offlinePatchPackageSize(
-                (asset.size / 1048576).toStringAsFixed(1),
-              ),
-            ),
+            subtitle: asset.size == null
+                ? null
+                : Text(
+                    texts.offlinePatchPackageSize(
+                      (asset.size! / 1048576).toStringAsFixed(1),
+                    ),
+                  ),
             onPressed: _installing != null || _loading
                 ? null
                 : () => _install(release, asset),

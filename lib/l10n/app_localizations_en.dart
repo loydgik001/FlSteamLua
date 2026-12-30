@@ -668,7 +668,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get githubMirrorSmartDescription =>
-      'Available only when no Windows system proxy or active VPN virtual adapter is detected and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until an actual download is slow, which triggers a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.';
+      'Available only when the effective request does not use a proxy (Dart proxy is Direct, or System mode has no enabled Windows system proxy), no active VPN virtual adapter is detected, and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until a failed or slow download clears it for a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.';
 
   @override
   String get quickStartSkip => 'Skip setup';
@@ -3784,7 +3784,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get updateKeySubscriptionsAutomatically =>
-      'Update key subscriptions automatically';
+      'Update database sources automatically';
 
   @override
   String
@@ -4497,13 +4497,119 @@ class AppLocalizationsEn extends AppLocalizations {
   String get failedSources => 'Needs attention';
 
   @override
-  String get subscriptionSource => 'Key subscription';
+  String get databaseSource => 'Database source';
 
   @override
-  String get scriptSource => 'JS script';
+  String get databaseDetails => 'Database details';
 
   @override
-  String get localSource => 'Local';
+  String get databaseRecordCount => 'Total records';
+
+  @override
+  String databaseRecordUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'records',
+      one: 'record',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get databaseCollectionCount => 'Collections';
+
+  @override
+  String get databaseValueDataSize => 'Value data size';
+
+  @override
+  String get databaseCollections => 'Collections';
+
+  @override
+  String databaseCollectionSummary(int recordCount, String valueSize) {
+    final intl.NumberFormat recordCountNumberFormat =
+        intl.NumberFormat.decimalPattern(localeName);
+    final String recordCountString = recordCountNumberFormat.format(
+      recordCount,
+    );
+
+    return '$recordCountString records · Value data $valueSize';
+  }
+
+  @override
+  String get databaseRecentUpdate => 'Last update';
+
+  @override
+  String get databaseAddedRecords => 'Added';
+
+  @override
+  String get databaseRemovedRecords => 'Removed';
+
+  @override
+  String get databaseChangedRecords => 'Changed';
+
+  @override
+  String get databaseSkippedRecords => 'Skipped';
+
+  @override
+  String get databaseUpdateStatisticsScope =>
+      'Changes in Depot keys and App tokens from the last update.';
+
+  @override
+  String get databaseNoUpdateStatistics => 'No update statistics yet';
+
+  @override
+  String get databaseNoCollections => 'No collection records yet';
+
+  @override
+  String get databaseNotUpdatedDescription =>
+      'This source has no saved database records yet. Update the source, then refresh to view them.';
+
+  @override
+  String get databaseLastUpdated => 'Updated at';
+
+  @override
+  String get databaseRevision => 'Database revision';
+
+  @override
+  String get databaseManualUpdates => 'Manual updates only';
+
+  @override
+  String get databaseStatus => 'Database status';
+
+  @override
+  String get sourceType => 'Type';
+
+  @override
+  String get sourceOrigin => 'Script origin';
+
+  @override
+  String get builtInSource => 'Built-in';
+
+  @override
+  String get databaseSharedFile => 'Shared database file';
+
+  @override
+  String get databaseSharedFileSize => 'Shared file size';
+
+  @override
+  String get databaseEncryption => 'Database encryption';
+
+  @override
+  String get databaseSqlCipher => 'SQLCipher';
+
+  @override
+  String get databaseSharedFileDescription =>
+      'File size is for the main database shared by all sources and excludes WAL files. Value data sizes cover only this source\'s JSON values, excluding record keys and database overhead.';
+
+  @override
+  String get databaseDepotKeys => 'Depot keys';
+
+  @override
+  String get databaseAppTokens => 'App tokens';
+
+  @override
+  String get querySource => 'Online query source';
 
   @override
   String get manifestIds => 'Manifest IDs';
@@ -4515,10 +4621,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get addContentSource => 'Add content source';
 
   @override
-  String get addSubscriptionSource => 'Add key subscription';
+  String get newContentSource => 'New content source';
 
   @override
-  String get importScriptSource => 'Import JS content source';
+  String get newDatabaseSource => 'Blank database source';
+
+  @override
+  String get newQuerySource => 'Blank online query source';
+
+  @override
+  String get createSourceFromTemplate => 'Create from template';
+
+  @override
+  String get databaseTemplate => 'Database template';
+
+  @override
+  String get repositoryContentSource => 'GitHub repository query';
+
+  @override
+  String get importScriptSource => 'Import from local JS file';
+
+  @override
+  String get importScriptFromUrl => 'Import from URL';
 
   @override
   String get importLocalContent => 'Import local content';
@@ -4590,6 +4714,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get contentImportDlcSelection => 'Choose DLC to include';
+
+  @override
+  String get contentImportDlcValidationFailed =>
+      'Selected DLC content is incomplete.';
+
+  @override
+  String contentImportDlcInvalidAppIds(String ids) {
+    return 'DLCs that cannot be attached or are missing content: $ids';
+  }
+
+  @override
+  String contentImportDlcInvalidDepotIds(String ids) {
+    return 'Depots with missing or mismatched keys: $ids';
+  }
+
+  @override
+  String get contentImportDlcReconfirm =>
+      'Invalid selections were cleared. Confirm the DLC selection again before previewing.';
 
   @override
   String contentImportDlcSelectionSummary(int selected, int total) {
@@ -4733,29 +4875,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appTokensUrl => 'App tokens JSON URL';
 
   @override
-  String get addressSourceMode => 'Address source';
-
-  @override
-  String get useFixedLinks => 'Fixed links';
-
-  @override
-  String get useDynamicScript => 'Script';
-
-  @override
-  String get dynamicSubscriptionSource => 'Dynamic address script';
-
-  @override
-  String get editDynamicScript => 'Edit dynamic script';
-
-  @override
-  String get dynamicSubscriptionScriptConfigured => 'Configured';
+  String get dynamicSubscriptionSource => 'Database script';
 
   @override
   String get dynamicSubscriptionScriptNotConfigured => 'Not configured';
 
   @override
   String get dynamicSubscriptionScriptDescription =>
-      'Runs custom JavaScript before every update. Define async function download(ctx) and return depotKeysUrl and tokenKeysUrl.';
+      'The settings below come from the script\'s @param metadata.';
+
+  @override
+  String get invalidSubscriptionScript =>
+      'The script needs valid metadata with @type database and update(ctx), query(ctx) and download(ctx) entry points.';
 
   @override
   String get sourceUpdateInterval => 'Update interval (hours)';
@@ -4776,7 +4907,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sourceTestSucceeded => 'Test succeeded';
 
   @override
-  String get sourceUpdateComplete => 'Update complete';
+  String get sourceTestFailed => 'Test failed';
+
+  @override
+  String get sourceUpdateComplete => 'Updated';
 
   @override
   String get includeDlc => 'Include DLC';
@@ -5115,11 +5249,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get downloadsKernelAndAccount => 'Downloads, kernel and account';
-
-  @override
-  String
-  get manageSubscriptionsScriptsAndTheirLuaManifestIdAndManifestFileCapabilities =>
-      'Manage subscriptions, scripts and their Lua, manifest ID and manifest file capabilities.';
 
   @override
   String get kernelManager => 'Kernel manager';
@@ -7034,7 +7163,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get subscriptionAutoUpdateScope =>
-      'Applies to all subscriptions; each uses its own update interval.';
+      'Applies to all database sources, each using its own update interval.';
 
   @override
   String get subscriptionIntervalDescription =>
@@ -7094,6 +7223,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get connectionFailedRetry =>
       'Could not connect. Check your network and try again.';
+
+  @override
+  String get repositoryRequestRateLimited =>
+      'The repository request limit has been reached. Try again later.';
 
   @override
   String get fileOperationFailedHint =>

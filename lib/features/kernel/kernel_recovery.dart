@@ -420,13 +420,13 @@ extension KernelRecovery on KernelService {
     KernelRecoveryKind kind,
     List<Map<String, dynamic>> items, {
     bool beforeRecovery = false,
-  }) => _atomicJson(File(p.join(root, 'recovery.json')), {
+  }) => writeJsonAtomic(File(p.join(root, 'recovery.json')), {
     'createdAt': DateTime.now().toUtc().toIso8601String(),
     'targetRoot': targetRoot,
     'kind': kind.name,
     'beforeRecovery': beforeRecovery,
     'items': items,
-  });
+  }, encoder: _prettyJson);
 
   Future<void> _removeRecoveryTarget(String root, String relative) async {
     final target = p.join(root, relative);
@@ -462,7 +462,7 @@ extension KernelRecovery on KernelService {
       if (inject) {
         await _fileWriter(File(target), bytes);
       } else {
-        await _atomicBytes(File(target), bytes);
+        await writeBytesAtomic(File(target), bytes);
       }
     } else if (type == FileSystemEntityType.directory) {
       await Directory(target).create(recursive: true);

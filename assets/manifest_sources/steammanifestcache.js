@@ -1,5 +1,6 @@
 // @name SteamManifestCache (SAI)
 // @id steammanifestcache
+// @type query
 // @provides lua,manifest
 // @manifest-types ids
 // @description 使用 SAI 接口获取游戏配置、Depot 密钥和清单版本，需要 GitHub Personal Access Token。

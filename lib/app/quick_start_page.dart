@@ -324,7 +324,6 @@ class _QuickStartPageState extends State<QuickStartPage> {
             ContentSourcesPage(
               registry: services.contentSources,
               tasks: services.tasks,
-              onImportLocal: () => importLibraryFiles(context, services),
             ),
           ),
         ),

@@ -6,33 +6,14 @@ import '../content_sources/lua_import_summary.dart';
 import '../content_sources/content_resolver.dart';
 import '../content_sources/content_source_registry.dart';
 import '../library/library_service.dart';
-import '../steam_protocol/steam_dlc_catalog.dart';
 import '../store/store_service.dart';
+import 'dlc_attachment_service.dart';
 import 'lua_dlc_document.dart';
 
+export 'dlc_attachment.dart';
 export 'lua_dlc_document.dart';
-export '../steam_protocol/steam_dlc_catalog.dart';
 
 enum LuaDlcSaveException implements Exception { missingLua, sourceChanged }
-
-class LuaDlcCandidate {
-  const LuaDlcCandidate({
-    required this.luaEntry,
-    this.name = '',
-    this.headerImage = '',
-    this.canAdd = true,
-  });
-
-  final LuaDlcEntry luaEntry;
-  final String name;
-  final String headerImage;
-  final bool canAdd;
-
-  int get appId => luaEntry.appId;
-  String? get key => luaEntry.key;
-  Map<int, String> get depotKeys => luaEntry.depotKeys;
-  bool get hasKey => luaEntry.hasKey;
-}
 
 class LuaDlcSnapshot {
   LuaDlcSnapshot({
@@ -67,20 +48,16 @@ class LuaDlcSnapshot {
   SteamDlcInfo infoFor(int appId) =>
       catalog?.dlcs[appId] ?? SteamDlcInfo(appId: appId);
 
-  Set<int> missingDepotKeys(LuaDlcEntry entry) => {
-    for (final id in dlcDepotIds[entry.appId] ?? const <int>{})
-      if (!entry.depotKeys.containsKey(id) &&
-          !(id == entry.appId && entry.key != null))
-        id,
-  };
+  Set<int> missingDepotKeys(LuaDlcEntry entry) => DlcAttachmentCandidate(
+    info: infoFor(entry.appId),
+    luaEntry: entry,
+  ).missingDepotIds;
 
-  List<LuaDlcCandidate> get officialDlc => [
+  List<DlcAttachmentCandidate> get officialDlc => [
     for (final id in officialDlcIds)
-      LuaDlcCandidate(
+      DlcAttachmentCandidate(
+        info: infoFor(id),
         luaEntry: LuaDlcEntry(appId: id),
-        name: infoFor(id).name,
-        headerImage: infoFor(id).imageUrl,
-        canAdd: infoFor(id).depotKind == DlcDepotKind.shared,
       ),
   ];
 }
@@ -111,6 +88,10 @@ class LuaDlcService {
   final ContentResolver resolver;
   late final SteamDlcCatalogService _catalogs = SteamDlcCatalogService(
     keyCache: sources.keyCache,
+  );
+  late final DlcAttachmentService _attachments = DlcAttachmentService(
+    sources: sources,
+    catalogs: _catalogs,
   );
 
   Future<LuaDlcSnapshot> load(
@@ -143,7 +124,7 @@ class LuaDlcService {
     );
   }
 
-  Future<List<LuaDlcCandidate>> candidates(
+  Future<List<DlcAttachmentCandidate>> candidates(
     LuaDlcSnapshot snapshot, {
     String? sourceId,
     TaskContext? task,
@@ -152,8 +133,14 @@ class LuaDlcService {
     if (sourceId == null) return snapshot.officialDlc;
 
     final source = sources.source(sourceId);
-    if (source.kind == ContentSourceKind.subscription) {
-      return _subscriptionCandidates(snapshot, sourceId, task: task);
+    if (source.kind == ContentSourceKind.database) {
+      final result = await _attachments.load(
+        snapshot.catalog!,
+        sourceId: sourceId,
+        resolveMetadata: false,
+        task: task,
+      );
+      return result.candidates;
     }
 
     final bundle = await resolver.resolve(
@@ -183,54 +170,11 @@ class LuaDlcService {
     _registerDlcIds(snapshot, knownDlcIds);
     return [
       for (final entry in sourceDocument.entries)
-        LuaDlcCandidate(
+        DlcAttachmentCandidate(
+          info: snapshot.infoFor(entry.appId),
           luaEntry: entry,
-          name: snapshot.infoFor(entry.appId).name,
-          headerImage: snapshot.infoFor(entry.appId).imageUrl,
         ),
     ];
-  }
-
-  Future<List<LuaDlcCandidate>> _subscriptionCandidates(
-    LuaDlcSnapshot snapshot,
-    String sourceId, {
-    TaskContext? task,
-  }) async {
-    var cache = await sources.readKeyCache(sourceId);
-    if (cache.depotKeys.isEmpty && cache.appTokens.isEmpty) {
-      await sources.update(sourceId, task: task);
-      cache = await sources.readKeyCache(sourceId);
-    }
-    task?.checkCancelled();
-
-    final candidates = <LuaDlcCandidate>[];
-    for (final dlcId in snapshot.officialDlcIds) {
-      final info = snapshot.infoFor(dlcId);
-      final keys = <int, String>{
-        for (final depotId in snapshot.dlcDepotIds[dlcId] ?? const <int>{})
-          depotId: ?cache.depotKeys[depotId],
-      };
-      candidates.add(
-        LuaDlcCandidate(
-          name: info.name,
-          headerImage: info.imageUrl,
-          canAdd: switch (info.depotKind) {
-            DlcDepotKind.shared => true,
-            DlcDepotKind.separate => info.depotIds.every(keys.containsKey),
-            DlcDepotKind.unknown => false,
-          },
-          luaEntry: LuaDlcEntry(
-            appId: dlcId,
-            // An AppID is a key target only when public metadata identifies
-            // a depot with that exact ID. Tokens always belong to AppIDs.
-            key: keys[dlcId],
-            depotKeys: Map.unmodifiable(keys),
-            token: cache.appTokens[dlcId],
-          ),
-        ),
-      );
-    }
-    return candidates;
   }
 
   Future<void> supplementKeys(
@@ -287,7 +231,7 @@ class LuaDlcService {
 
   int stageAddCandidates(
     LuaDlcSnapshot snapshot,
-    Iterable<LuaDlcCandidate> candidates, {
+    Iterable<DlcAttachmentCandidate> candidates, {
     bool manual = false,
   }) => stageAdd(
     snapshot,

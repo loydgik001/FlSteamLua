@@ -9,6 +9,7 @@ import 'package:flutter/widgets.dart';
 import 'package:prism_ui/prism_ui.dart' as prism;
 
 import '../core/game_launch_mode.dart';
+import '../core/release_repository_client.dart';
 import '../core/task_center.dart';
 import '../features/cloud/remote/remote_store.dart';
 import '../features/multiplayer/multiplayer_service.dart';
@@ -44,6 +45,13 @@ String appErrorText(BuildContext context, Object error) {
   if (error is PluginInstallError) return error.message(texts);
   if (error case MultiplayerFailure(message: final message?)) return message;
   if (error is TaskExclusiveException) return texts.storageChangeBlockedByTasks;
+  if (error is RepositoryRateLimitedException) {
+    return texts.repositoryRequestRateLimited;
+  }
+  if (error is RepositoryAccessException &&
+      (error.cause is IOException || error.cause is TimeoutException)) {
+    return texts.connectionFailedRetry;
+  }
   if (error is GameLaunchException) {
     return switch (error.failure) {
       GameLaunchFailure.executableMissing => texts.gameExecutableMissing,

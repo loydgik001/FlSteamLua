@@ -948,7 +948,6 @@ class _AppShellState extends State<AppShell> {
     _ShellTab.contentSources => ContentSourcesPage(
       registry: services.contentSources,
       tasks: services.tasks,
-      onImportLocal: () => importLibraryFiles(context, services),
     ),
   };
 

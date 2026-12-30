@@ -52,9 +52,9 @@ extension CloudPluginRecovery on CloudService {
     final toml = await _readKernelConfig();
     final at = DateTime.now().toUtc();
     if (bytes != null) {
-      await atomicWrite(File(p.join(root.path, 'plugin.dll')), bytes);
+      await writeBytesAtomic(File(p.join(root.path, 'plugin.dll')), bytes);
     }
-    await atomicWrite(
+    await writeBytesAtomic(
       File(p.join(root.path, 'manifest.json')),
       utf8.encode(
         jsonEncode({

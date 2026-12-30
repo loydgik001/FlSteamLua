@@ -8,14 +8,15 @@ import 'dart:isolate';
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
-import 'package:html/parser.dart' as html;
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_paths.dart';
+import '../../core/atomic_file.dart';
 import '../../core/download_manager.dart';
 import '../../core/path_links.dart';
 import '../../core/release_repository.dart';
+import '../../core/release_repository_client.dart';
 import '../../core/resource_coordinator.dart';
 import '../library/lua_resources.dart';
 import '../../core/settings_store.dart';
@@ -63,6 +64,7 @@ typedef _SignatureLocation = ({
 });
 
 const kernelManifestProxyBase = 'http://127.0.0.1:47831/manifest';
+const _prettyJson = JsonEncoder.withIndent('  ');
 
 const _manifestLuaSource = r'''-- Managed by FlSteamLua.
 function fetch_manifest_code_ex(app_id, depot_id, gid)
@@ -599,7 +601,7 @@ class KernelService extends ChangeNotifier {
           if (await Directory(config.path).exists()) {
             await Directory(config.path).delete(recursive: true);
           }
-          await _atomicBytes(config, utf8.encode(migratedConfig));
+          await writeBytesAtomic(config, utf8.encode(migratedConfig));
           context?.checkCancelled();
           if (files.isNotEmpty || directoryNames.isNotEmpty) {
             stagedSource = await Directory(from)
@@ -691,11 +693,11 @@ class KernelService extends ChangeNotifier {
           break;
       }
     }
-    await _atomicJson(File(p.join(root, 'migration.json')), {
+    await writeJsonAtomic(File(p.join(root, 'migration.json')), {
       'createdAt': DateTime.now().toUtc().toIso8601String(),
       'targetRoot': targetRoot,
       'items': conflicts,
-    });
+    }, encoder: _prettyJson);
     await _writeRecoveryManifest(
       root,
       targetRoot,
@@ -864,44 +866,19 @@ class KernelService extends ChangeNotifier {
     final source = ReleaseRepository.parse(slug);
     context?.report(_texts.kernelProgressFetchingRepository(slug));
     try {
-      if (source.host == RepositoryHost.gitee) {
-        try {
-          await _refreshGiteePage(source, slug, context: context);
-          notifyListeners();
-          return packages;
-        } catch (_) {}
-      }
-      final repositoryResponse = await _client
-          .get(source.api(), headers: source.headers)
-          .timeout(const Duration(seconds: 30));
-      if (repositoryResponse.statusCode != 200) {
-        throw HttpException('Repository HTTP ${repositoryResponse.statusCode}');
-      }
-      final repository = jsonDecode(utf8.decode(repositoryResponse.bodyBytes));
-      if (repository is! Map<String, dynamic>) {
-        throw const FormatException('Invalid repository metadata');
-      }
-      _repositoryInfo = KernelRepositoryInfo(
-        slug: slug,
-        fork: repository['fork'] == true,
-        defaultBranch: repository['default_branch'] as String? ?? 'main',
-        archived: repository['archived'] == true,
-        parent: (repository['parent'] as Map?)?['full_name'] as String?,
-        pushedAt: DateTime.tryParse(repository['pushed_at'] as String? ?? ''),
-      );
-      final uri = source.releases();
-      final response = await _client
-          .get(uri, headers: source.headers)
-          .timeout(const Duration(seconds: 30));
-      if (response.statusCode != 200) {
-        throw HttpException(
-          'Repository releases HTTP ${response.statusCode}',
-          uri: uri,
+      final page = await RepositoryReleaseClient(_client)
+          .releases(source, task: context);
+      if (page.origin == RepositoryReleaseOrigin.api) {
+        final info = await _fetchRepositoryInfo(source, slug, context: context);
+        if (info != null) _repositoryInfo = info;
+      } else if (source.host == RepositoryHost.gitee) {
+        _repositoryInfo = KernelRepositoryInfo(
+          slug: slug,
+          fork: false,
+          defaultBranch: 'main',
+          archived: source.slug == kernelArchivedOfficialRepository,
+          parent: null,
         );
-      }
-      final releases = jsonDecode(utf8.decode(response.bodyBytes));
-      if (releases is! List) {
-        throw const FormatException('Invalid release list');
       }
       _packages.removeWhere(
         (package) =>
@@ -909,11 +886,9 @@ class KernelService extends ChangeNotifier {
             package.repository != null &&
             package.repository != slug,
       );
-      for (final item in releases) {
+      for (final release in page.releases) {
         context?.checkCancelled();
-        if (item is! Map<String, dynamic> || item['draft'] == true) continue;
-        final tag = item['tag_name'];
-        if (tag is! String || tag.isEmpty) continue;
+        final tag = release.tag;
         final id = '${source.webUrl}@$tag';
         if (_packages.any(
           (package) =>
@@ -923,31 +898,8 @@ class KernelService extends ChangeNotifier {
         )) {
           continue;
         }
-        final assets = item['assets'];
-        if (assets is! List) continue;
-        Map<String, dynamic>? zip;
-        for (final asset in assets) {
-          if (asset is! Map<String, dynamic>) continue;
-          final name = asset['name'];
-          if (name is String &&
-              name.contains('-Release') &&
-              name.toLowerCase().endsWith('.zip') &&
-              _isReleaseZip(asset, source)) {
-            zip = asset;
-            break;
-          }
-        }
-        if (zip == null) {
-          for (final asset in assets) {
-            if (asset is! Map<String, dynamic>) continue;
-            if (_isReleaseZip(asset, source)) {
-              zip = asset;
-              break;
-            }
-          }
-        }
-        if (zip == null || zip['browser_download_url'] is! String) continue;
-        final digest = zip['digest'];
+        final asset = _kernelReleaseAsset(release.assets);
+        if (asset == null) continue;
         _packages.add(
           KernelPackage(
             id: id,
@@ -955,24 +907,18 @@ class KernelService extends ChangeNotifier {
             displayName: tag,
             source: KernelSource.official,
             repository: slug,
-            releaseNotes: item['body'] as String? ?? '',
-            downloadUrl: zip['browser_download_url'] as String,
-            releaseUrl: source.releasePage(tag).toString(),
-            sizeBytes: (zip['size'] as num?)?.toInt() ?? 0,
-            publishedAt: DateTime.tryParse(
-              (source.host == RepositoryHost.gitee
-                          ? item['created_at']
-                          : item['published_at'])
-                      as String? ??
-                  '',
-            ),
-            sha256Digest: digest is String && digest.startsWith('sha256:')
-                ? digest.substring(7)
-                : null,
+            releaseNotes: release.notes,
+            downloadUrl: asset.url.toString(),
+            releaseUrl: release.pageUrl.toString(),
+            sizeBytes: asset.sizeBytes ?? 0,
+            publishedAt: release.publishedAt,
+            sha256Digest: asset.sha256Digest,
           ),
         );
       }
       _sortPackages();
+    } on RepositoryRateLimitedException {
+      rethrow;
     } on TaskCancelled {
       rethrow;
     } catch (error) {
@@ -982,95 +928,28 @@ class KernelService extends ChangeNotifier {
     return packages;
   }
 
-  Future<void> _refreshGiteePage(
+  Future<KernelRepositoryInfo?> _fetchRepositoryInfo(
     ReleaseRepository source,
     String slug, {
     TaskContext? context,
   }) async {
-    final response = await _client
-        .get(
-          source.releasesPage,
-          headers: const {'User-Agent': 'FlSteamLua', 'Accept': 'text/html'},
-        )
-        .timeout(const Duration(seconds: 30));
-    if (response.statusCode != 200) {
-      throw HttpException(
-        'Repository ${response.statusCode}',
-        uri: source.releasesPage,
+    try {
+      final repository = await RepositoryReleaseClient(_client)
+          .repositoryInfo(source, task: context);
+      if (repository == null) return null;
+      return KernelRepositoryInfo(
+        slug: slug,
+        fork: repository.fork,
+        defaultBranch: repository.defaultBranch,
+        archived: repository.archived,
+        parent: repository.parent,
+        pushedAt: repository.pushedAt,
       );
+    } on RepositoryRateLimitedException {
+      return null;
+    } on RepositoryAccessException {
+      return null;
     }
-    final document = html.parse(utf8.decode(response.bodyBytes));
-    final releases = document.querySelectorAll('.release-tag-item');
-    if (releases.isEmpty &&
-        document.querySelector('.releases-layout') == null) {
-      throw const FormatException('Invalid Gitee release page');
-    }
-    _repositoryInfo = KernelRepositoryInfo(
-      slug: slug,
-      fork: slug == kernelCommunityRepository,
-      defaultBranch: 'main',
-      archived: slug == kernelArchivedOfficialRepository,
-      parent: slug == kernelCommunityRepository
-          ? kernelArchivedOfficialRepository
-          : null,
-    );
-    _packages.removeWhere(
-      (package) =>
-          package.source == KernelSource.official &&
-          package.repository != null &&
-          package.repository != slug,
-    );
-    for (final release in releases) {
-      context?.checkCancelled();
-      final tag = release.attributes['data-tag'];
-      if (tag == null || tag.isEmpty) continue;
-      final links = release.querySelectorAll(
-        '.releases-download-list .item a[href]',
-      );
-      Uri? zipUrl;
-      String? zipName;
-      for (final link in links) {
-        final href = link.attributes['href'];
-        final name = link.text.trim();
-        final lower = name.toLowerCase();
-        if (href == null ||
-            !lower.endsWith('.zip') ||
-            lower.contains('source')) {
-          continue;
-        }
-        final parsed = Uri.tryParse(href);
-        final uri = parsed == null ? null : source.webUrl.resolveUri(parsed);
-        if (uri == null || !source.ownsReleaseAsset(uri)) continue;
-        if (zipUrl == null || lower.contains('-release')) {
-          zipUrl = uri;
-          zipName = name;
-        }
-        if (lower.contains('-release')) break;
-      }
-      if (zipUrl == null || zipName == null) continue;
-      final id = '${source.webUrl}@$tag';
-      if (_packages.any(
-        (package) =>
-            package.source == KernelSource.official &&
-            package.repository == slug &&
-            package.version == tag,
-      )) {
-        continue;
-      }
-      _packages.add(
-        KernelPackage(
-          id: id,
-          version: tag,
-          displayName: tag,
-          source: KernelSource.official,
-          repository: slug,
-          releaseNotes: release.querySelector('textarea')?.text.trim() ?? '',
-          downloadUrl: zipUrl.toString(),
-          releaseUrl: source.releasePage(tag).toString(),
-        ),
-      );
-    }
-    _sortPackages();
   }
 
   Future<KernelUpdateInfo?> checkForUpdate({TaskContext? context}) async {
@@ -1107,19 +986,45 @@ class KernelService extends ChangeNotifier {
     return info;
   }
 
-  static bool _isReleaseZip(
-    Map<String, dynamic> asset,
-    ReleaseRepository source,
-  ) {
-    final name = asset['name'];
-    final url = asset['browser_download_url'];
-    if (name is! String || url is! String) return false;
-    final lower = name.toLowerCase();
-    final uri = Uri.tryParse(url);
-    return lower.endsWith('.zip') &&
-        !lower.contains('source') &&
-        uri != null &&
-        source.ownsReleaseAsset(uri);
+  Future<KernelUpdateInfo?> checkLatestForSetup({TaskContext? context}) async {
+    final slug = repositorySlug;
+    final source = ReleaseRepository.parse(slug);
+    context?.report(_texts.kernelProgressFetchingRepository(slug));
+    final release = await RepositoryReleaseClient(_client)
+        .latest(source, task: context);
+    if (release == null) return null;
+    final asset = _kernelReleaseAsset(release.assets);
+    if (asset == null) return null;
+    final package = KernelPackage(
+      id: '${source.webUrl}@${release.tag}',
+      version: release.tag,
+      displayName: release.tag,
+      source: KernelSource.official,
+      repository: slug,
+      downloadUrl: asset.url.toString(),
+      releaseUrl: release.pageUrl.toString(),
+      sizeBytes: asset.sizeBytes ?? 0,
+      publishedAt: release.publishedAt,
+      sha256Digest: asset.sha256Digest,
+      releaseNotes: release.notes,
+    );
+    final local = installed.version;
+    return KernelUpdateInfo(
+      localVersion: local,
+      package: package,
+      hasUpdate: local == null || _isVersionOlder(local, package.version),
+    );
+  }
+
+  static RepositoryAsset? _kernelReleaseAsset(List<RepositoryAsset> assets) {
+    RepositoryAsset? fallback;
+    for (final asset in assets) {
+      final name = asset.name.toLowerCase();
+      if (!name.endsWith('.zip') || name.contains('source')) continue;
+      if (name.contains('-release')) return asset;
+      fallback ??= asset;
+    }
+    return fallback;
   }
 
   Future<KernelPackage> importLocal(
@@ -1137,7 +1042,7 @@ class KernelService extends ChangeNotifier {
     final digest = sha256.convert(bytes).toString();
     final id = 'local-${digest.substring(0, 10)}';
     await Directory(_packagesDir).create(recursive: true);
-    await _atomicBytes(File(_zipPath(id)), bytes);
+    await writeBytesAtomic(File(_zipPath(id)), bytes);
     final package = KernelPackage(
       id: id,
       version: p.basenameWithoutExtension(zipPath),
@@ -1194,7 +1099,7 @@ class KernelService extends ChangeNotifier {
     }
     context?.checkCancelled();
     await Directory(_packagesDir).create(recursive: true);
-    await _atomicBytes(File(_zipPath(package.id)), bytes);
+    await writeBytesAtomic(File(_zipPath(package.id)), bytes);
     final cached = package.copyWith(
       zipPath: _zipPath(package.id),
       sizeBytes: bytes.length,
@@ -3055,14 +2960,14 @@ class KernelService extends ChangeNotifier {
   Future<void> _writeBackupManifest(
     KernelBackup backup, {
     required bool protectedFromCleanup,
-  }) => _atomicJson(File(p.join(_backupDir, backup.id, 'snapshot.json')), {
+  }) => writeJsonAtomic(File(p.join(_backupDir, backup.id, 'snapshot.json')), {
     'id': backup.id,
     'createdAt': backup.createdAt.toIso8601String(),
     'reason': backup.reason,
     'files': backup.files,
     'activeId': backup.activePackageId,
     'protectedFromCleanup': protectedFromCleanup,
-  });
+  }, encoder: _prettyJson);
 
   Future<void> _completeBackup(KernelBackup backup) async {
     // Retention is housekeeping after a committed operation. Its failure must
@@ -3306,29 +3211,15 @@ class KernelService extends ChangeNotifier {
   }
 
   Future<void> _writeState(String? id) async {
-    await _atomicJson(_stateFile, {'activeId': id});
+    await writeJsonAtomic(_stateFile, {'activeId': id}, encoder: _prettyJson);
     _activePackageId = id;
   }
 
-  Future<void> _writeMeta(KernelPackage package) =>
-      _atomicJson(File(_metaPath(package.id)), package.toJson());
-
-  Future<void> _atomicJson(File file, Map<String, dynamic> json) =>
-      _atomicBytes(
-        file,
-        utf8.encode(const JsonEncoder.withIndent('  ').convert(json)),
-      );
-
-  Future<void> _atomicBytes(File file, List<int> bytes) async {
-    await file.parent.create(recursive: true);
-    final temp = File('${file.path}.tmp');
-    try {
-      await temp.writeAsBytes(bytes, flush: true);
-      await temp.rename(file.path);
-    } finally {
-      if (await temp.exists()) await temp.delete();
-    }
-  }
+  Future<void> _writeMeta(KernelPackage package) => writeJsonAtomic(
+    File(_metaPath(package.id)),
+    package.toJson(),
+    encoder: _prettyJson,
+  );
 
   void _replacePackage(KernelPackage package) {
     _packages.removeWhere((item) => item.id == package.id);

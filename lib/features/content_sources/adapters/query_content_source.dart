@@ -2,8 +2,8 @@ import '../../../core/task_center.dart';
 import '../../manifests/manifest_source_service.dart';
 import '../content_models.dart';
 
-class ScriptContentSourceAdapter {
-  const ScriptContentSourceAdapter(this.service);
+class QueryContentSourceAdapter {
+  const QueryContentSourceAdapter(this.service);
   final ManifestSourceService service;
 
   Future<ContentSourcePayload> fetch(

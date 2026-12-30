@@ -1,6 +1,7 @@
 // Network preferences adapted from Fluent-Steam-Lua (zlib license).
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
@@ -517,7 +518,10 @@ class NetworkPreferences {
       final watch = Stopwatch()..start();
       final label = _mirrorLabel(host);
       try {
-        await _probe(_mirrorProbeUri(host)!);
+        await _probe(
+          _mirrorProbeUri(host)!,
+          timeout: const Duration(seconds: 3),
+        );
         results.add(
           NetworkProbeResult(
             sourceId: host,
@@ -574,15 +578,29 @@ class NetworkPreferences {
     return mirrorHosts.contains(host) ? 'https://$host' : null;
   }
 
-  Future<List<({String host, Duration elapsed})>> _probeMirrorCandidates(
+  Future<({String host, Duration elapsed})?> _probeMirrorCandidates(
     Iterable<String> hosts, {
     Future<void>? cancelled,
   }) async {
-    final results = await Future.wait([
-      for (final host in hosts)
-        _probeMirrorCandidate(host, cancelled: cancelled),
-    ]);
-    return results.whereType<({String host, Duration elapsed})>().toList();
+    final candidates = hosts.toList();
+    if (candidates.isEmpty) return null;
+    final winner = Completer<({String host, Duration elapsed})?>();
+    var remaining = candidates.length;
+    for (final host in candidates) {
+      _probeMirrorCandidate(host, cancelled: cancelled).then(
+        (result) {
+          if (result != null) {
+            if (!winner.isCompleted) winner.complete(result);
+          } else if (--remaining == 0 && !winner.isCompleted) {
+            winner.complete(null);
+          }
+        },
+        onError: (Object error, StackTrace stack) {
+          if (!winner.isCompleted) winner.completeError(error, stack);
+        },
+      );
+    }
+    return winner.future;
   }
 
   Future<({String host, Duration elapsed})?> _probeMirrorCandidate(
@@ -605,6 +623,8 @@ class NetworkPreferences {
       return null;
     } on TimeoutException {
       return null;
+    } on IOException {
+      return null;
     } on FormatException {
       return null;
     }
@@ -616,6 +636,8 @@ class NetworkPreferences {
     Future<void>? cancelled,
     Duration timeout = const Duration(seconds: 8),
   }) async {
+    const maxBytes = 64 * 1024;
+    const licenseMarker = 'GNU GENERAL PUBLIC LICENSE';
     final abort = Completer<void>();
     cancelled?.then((_) {
       if (!abort.isCompleted) abort.complete();
@@ -625,23 +647,42 @@ class NetworkPreferences {
       uri,
       abortTrigger: abort.future,
     )..headers['Range'] = 'bytes=0-127';
-    final response = await _client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(
-          timeout,
-          onTimeout: () {
-            if (!abort.isCompleted) abort.complete();
-            throw TimeoutException(null, timeout);
-          },
+    Future<List<int>> readPrefix() async {
+      final response = await _client.send(request);
+      if (response.statusCode != 200 && response.statusCode != 206) {
+        await response.stream.listen(null).cancel();
+        throw http.ClientException('HTTP ${response.statusCode}', uri);
+      }
+      final bytes = <int>[];
+      await for (final chunk in response.stream) {
+        final remaining = maxBytes - bytes.length;
+        if (remaining <= 0) break;
+        bytes.addAll(
+          chunk.length <= remaining ? chunk : chunk.sublist(0, remaining),
         );
-    if (response.statusCode != 200 && response.statusCode != 206) {
-      throw http.ClientException('HTTP ${response.statusCode}', uri);
+        if (image
+            ? bytes.length >= 12
+            : latin1
+                  .decode(bytes, allowInvalid: true)
+                  .contains(licenseMarker)) {
+          break;
+        }
+      }
+      return bytes;
     }
-    if (image && !isImage(response.bodyBytes)) {
+
+    final bytes = await readPrefix().timeout(
+      timeout,
+      onTimeout: () {
+        if (!abort.isCompleted) abort.complete();
+        throw TimeoutException(null, timeout);
+      },
+    );
+    if (image && !isImage(bytes)) {
       throw const FormatException('The endpoint did not return an image');
     }
-    if (!image && !response.body.contains('GNU GENERAL PUBLIC LICENSE')) {
+    if (!image &&
+        !latin1.decode(bytes, allowInvalid: true).contains(licenseMarker)) {
       throw const FormatException('The mirror returned unexpected content');
     }
   }
@@ -718,6 +759,7 @@ class GithubSmartDownloadRuntime {
   }) async {
     if (await environment.shouldForceDirect(
       preferences._client,
+      proxyMode: DartProxySettings.modeFor(preferences.settings),
       cancelled: cancelled,
     )) {
       return _GithubDownloadSelection.direct(original);
@@ -745,16 +787,10 @@ class GithubSmartDownloadRuntime {
       for (final host in preferences.mirrorTargets)
         if (preferences.downloadUriFor(host, original) != null) host,
     ];
-    final probes = await preferences._probeMirrorCandidates(
+    final winner = await preferences._probeMirrorCandidates(
       candidates,
       cancelled: cancelled,
     );
-    ({String host, Duration elapsed})? winner;
-    for (final result in probes) {
-      if (winner == null || result.elapsed < winner.elapsed) {
-        winner = result;
-      }
-    }
     if (winner == null) return _GithubDownloadSelection.direct(original);
 
     final best = _BestGithubDownload(winner.host);
@@ -955,6 +991,12 @@ class NetworkHttpClient extends http.BaseClient {
       } on http.ClientException {
         if (selection.trackQuality) _smartRuntime._invalidate(selection);
         rethrow;
+      } on TimeoutException {
+        if (selection.trackQuality) _smartRuntime._invalidate(selection);
+        rethrow;
+      } on IOException {
+        if (selection.trackQuality) _smartRuntime._invalidate(selection);
+        rethrow;
       }
       if (selection.trackQuality &&
           (response.statusCode < 200 || response.statusCode >= 300)) {
@@ -994,6 +1036,10 @@ class NetworkHttpClient extends http.BaseClient {
     } on http.RequestAbortedException {
       rethrow;
     } on http.ClientException {
+      if (selection.trackQuality) _smartRuntime._invalidate(selection);
+    } on TimeoutException {
+      if (selection.trackQuality) _smartRuntime._invalidate(selection);
+    } on IOException {
       if (selection.trackQuality) _smartRuntime._invalidate(selection);
     }
     return _inner.send(copy(request.url));

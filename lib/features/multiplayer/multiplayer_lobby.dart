@@ -89,7 +89,11 @@ class _Lobby extends StatefulWidget {
 
 enum _RoomAnchor { method, status, exit }
 
+enum _RoomPanel { members, chat, ports }
+
 class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
+  static const _dividerExtent = 18.0;
+
   MultiplayerService get service => widget.service;
   AppLocalizations get text => context.l10n;
   late bool _entered =
@@ -107,10 +111,15 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
     CurveTween(curve: const Interval(.55, 1, curve: Curves.easeOutCubic)),
   );
   bool _showCode = false;
+  _RoomPanel _selectedPanel = _RoomPanel.chat;
   double? _memberWidth;
   double? _portHeight;
   final _message = TextEditingController();
-  final _focus = FocusNode();
+  late final _focus = FocusNode()..addListener(_onComposerFocus);
+
+  void _onComposerFocus() {
+    if (_focus.hasFocus) _selectedPanel = _RoomPanel.chat;
+  }
 
   @override
   void didUpdateWidget(_Lobby oldWidget) {
@@ -245,7 +254,7 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
     );
   }
 
-  Widget _chat(double scale) {
+  Widget _chat(double scale, {bool compact = false}) {
     final messages = service.messages;
     final colors = ui.Theme.of(context).colorScheme;
     return ui.Card(
@@ -256,7 +265,8 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Text(text.mpChat, style: ui.AppTextStyle.headline.of(context)),
+          if (!compact)
+            Text(text.mpChat, style: ui.AppTextStyle.headline.of(context)),
           Expanded(
             child: messages.isEmpty
                 ? Column(
@@ -281,6 +291,8 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
                     ],
                   )
                 : ListView.builder(
+                    key: const PageStorageKey(_RoomPanel.chat),
+                    padding: EdgeInsets.zero,
                     reverse: true,
                     itemCount: messages.length,
                     itemBuilder: (context, index) {
@@ -372,6 +384,7 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
           ),
           Expanded(
             child: ListView(
+              key: const PageStorageKey(_RoomPanel.members),
               padding: EdgeInsets.zero,
               children: [
                 if (people.isEmpty)
@@ -543,6 +556,7 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
                     ),
                   )
                 : ListView(
+                    key: const PageStorageKey(_RoomPanel.ports),
                     padding: EdgeInsets.zero,
                     children: [
                       if (empty)
@@ -871,8 +885,8 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
               ? null
               : (event) => drag(-event.delta.dy),
           child: SizedBox(
-            width: vertical ? 18 : double.infinity,
-            height: vertical ? double.infinity : 18,
+            width: vertical ? _dividerExtent : double.infinity,
+            height: vertical ? double.infinity : _dividerExtent,
             child: Center(
               child: Container(
                 width: vertical ? 3 : 38,
@@ -890,51 +904,100 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
     );
   }
 
-  Widget _panels(double scale) {
-    final room = service.room;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final width = (_memberWidth ?? box.maxWidth * .38).clamp(
-          (room.latency ? 280 : 226) * scale,
-          box.maxWidth - 360 * scale,
-        );
-        final height = (_portHeight ?? box.maxHeight * .29).clamp(
-          140 * scale,
-          (box.maxHeight - 224 * scale).clamp(140 * scale, double.infinity),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: room.chat
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SizedBox(width: width, child: _members()),
-                        _handle(
-                          vertical: true,
-                          drag: (dx) =>
-                              setState(() => _memberWidth = width + dx),
-                        ),
-                        Expanded(child: _chat(scale)),
-                      ],
-                    )
-                  : _members(),
-            ),
-            if (service.sharingPorts) ...[
-              _handle(
-                vertical: false,
-                drag: (dy) => setState(() => _portHeight = height + dy),
-              ),
-              SizedBox(height: height, child: _portsPanel()),
-            ],
-          ],
-        );
-      },
+  Widget _compactPanels(
+    double scale, {
+    required bool chat,
+    required bool ports,
+  }) {
+    final segments = [
+      (_RoomPanel.members, text.mpMembers),
+      if (chat) (_RoomPanel.chat, text.mpChat),
+      if (ports) (_RoomPanel.ports, text.mpPorts),
+    ];
+    final selected = segments.any((entry) => entry.$1 == _selectedPanel)
+        ? _selectedPanel
+        : _RoomPanel.members;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        ui.SegmentedControl<_RoomPanel>(
+          segments: segments,
+          value: selected,
+          onChanged: (panel) => setState(() => _selectedPanel = panel),
+        ),
+        Expanded(
+          child: switch (selected) {
+            _RoomPanel.members => _members(),
+            _RoomPanel.chat => _chat(scale, compact: true),
+            _RoomPanel.ports => _portsPanel(),
+          },
+        ),
+      ],
     );
   }
 
-  Widget _roomBody(IndexedWidgetBuilder item, BoxConstraints box) {
+  Widget _panels(double scale, double width, double height) {
+    final room = service.room;
+    final ports = service.sharingPorts;
+    final minMemberWidth = (room.latency ? 280 : 226) * scale;
+    final maxMemberWidth = width - _dividerExtent - 340 * scale;
+    // Scale the text rows, leaving the controls and card insets at their own sizes.
+    final lineHeight = ui.AppTextStyle.body.leading * scale;
+    final minHeight = 110.0 + 3 * lineHeight;
+    if (maxMemberWidth < minMemberWidth && (room.chat || ports)) {
+      return SizedBox(
+        height: math.max(minHeight, height),
+        child: _compactPanels(scale, chat: room.chat, ports: ports),
+      );
+    }
+
+    Widget main = _members();
+    if (room.chat) {
+      final memberWidth = (_memberWidth ?? width * .38).clamp(
+        minMemberWidth,
+        maxMemberWidth,
+      );
+      main = Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(width: memberWidth, child: main),
+          _handle(
+            vertical: true,
+            drag: (dx) => setState(() => _memberWidth = memberWidth + dx),
+          ),
+          Expanded(child: _chat(scale)),
+        ],
+      );
+    }
+    if (!ports) {
+      return SizedBox(height: math.max(minHeight, height), child: main);
+    }
+
+    final minPortHeight = 84.0 + 2 * lineHeight;
+    final available = height - _dividerExtent;
+    final portHeight = graphics.clampDouble(
+      _portHeight ?? height * .29,
+      minPortHeight,
+      math.max(minPortHeight, available - minHeight),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: math.max(minHeight, available - portHeight),
+          child: main,
+        ),
+        _handle(
+          vertical: false,
+          drag: (dy) => setState(() => _portHeight = portHeight + dy),
+        ),
+        SizedBox(height: portHeight, child: _portsPanel()),
+      ],
+    );
+  }
+
+  Widget _roomBody(IndexedWidgetBuilder item) {
     if (!_entered) {
       return Center(
         child: SingleChildScrollView(
@@ -953,39 +1016,43 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
       1.0,
       double.infinity,
     );
-    final compact = box.maxWidth < 660 * scale;
-    final header = _header(item, compact: compact);
-    final scroll = compact || box.maxHeight < 560 * scale || _lanDevices;
-    final sections = _lanDevices
-        ? _devices()
-        : scroll
-        ? Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              SizedBox(height: 250 * scale, child: _members()),
-              if (service.room.chat)
-                SizedBox(height: 310 * scale, child: _chat(scale)),
-              if (service.sharingPorts)
-                SizedBox(height: 186 * scale, child: _portsPanel()),
-            ],
-          )
-        : _panels(scale);
-    final panels = FadeTransition(
-      opacity: _content,
-      child: ClipRect(clipper: _ExpandRoom(_content), child: sections),
-    );
-    final layout = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 14,
-      children: [
-        header,
-        scroll ? panels : Expanded(child: panels),
+    final layout = CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: LayoutBuilder(
+            builder: (context, box) =>
+                _header(item, compact: box.maxWidth < 660 * scale),
+          ),
+        ),
+        SliverLayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 14.0;
+            // The header can wrap. Only scroll when the panels no longer fit below it.
+            final height =
+                constraints.viewportMainAxisExtent -
+                constraints.precedingScrollExtent -
+                gap;
+            return SliverToBoxAdapter(
+              child: FadeTransition(
+                opacity: _content,
+                child: ClipRect(
+                  clipper: _ExpandRoom(_content),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: gap),
+                    child: _lanDevices
+                        ? _devices()
+                        : _panels(scale, constraints.crossAxisExtent, height),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ],
     );
     return AnimatedBuilder(
       animation: _arrival,
-      child: scroll ? SingleChildScrollView(child: layout) : layout,
+      child: layout,
       builder: (context, child) => ExcludeFocus(
         excluding: _details.value < .5,
         child: IgnorePointer(ignoring: _details.value < .5, child: child),
@@ -1009,26 +1076,21 @@ class _LobbyState extends State<_Lobby> with SingleTickerProviderStateMixin {
             ),
           ),
         Padding(
-          padding: EdgeInsets.fromLTRB(
-            24,
-            flapp.pageContentTopInset,
-            24,
-            24 + MediaQuery.paddingOf(context).bottom,
+          padding: ui.Scrollbar.pageContentPadding(
+            context,
+            horizontal: 24,
+            top: flapp.pageContentTopInset,
+            bottom: 24 + MediaQuery.paddingOf(context).bottom,
           ),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              if (MediaQuery.disableAnimationsOf(context)) {
-                return _roomBody(_anchor, box);
-              }
-              return flapp.ItemReflow<_RoomAnchor>(
-                group: _animateEntry,
-                items: _RoomAnchor.values,
-                idOf: (anchor) => anchor,
-                itemBuilder: _anchor,
-                builder: (item, _) => _roomBody(item, box),
-              );
-            },
-          ),
+          child: MediaQuery.disableAnimationsOf(context)
+              ? _roomBody(_anchor)
+              : flapp.ItemReflow<_RoomAnchor>(
+                  group: _animateEntry,
+                  items: _RoomAnchor.values,
+                  idOf: (anchor) => anchor,
+                  itemBuilder: _anchor,
+                  builder: (item, _) => _roomBody(item),
+                ),
         ),
       ],
     );

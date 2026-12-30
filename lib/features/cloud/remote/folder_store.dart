@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
-import '../cloud_credentials.dart';
+import '../../../core/atomic_file.dart';
 import 'remote_store.dart';
 
 class FolderRemoteStore implements RemoteStore {
@@ -43,7 +43,7 @@ class FolderRemoteStore implements RemoteStore {
   Future<Uint8List> read(String path) => File(_path(path)).readAsBytes();
   @override
   Future<void> write(String path, List<int> bytes) =>
-      atomicWrite(File(_path(path)), bytes);
+      writeBytesAtomic(File(_path(path)), bytes);
   @override
   Future<void> delete(String path) async {
     final target = _path(path);

@@ -1293,7 +1293,7 @@ abstract class AppLocalizations {
   /// Explains automatic GitHub mirror selection.
   ///
   /// In en, this message translates to:
-  /// **'Available only when no Windows system proxy or active VPN virtual adapter is detected and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until an actual download is slow, which triggers a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.'**
+  /// **'Available only when the effective request does not use a proxy (Dart proxy is Direct, or System mode has no enabled Windows system proxy), no active VPN virtual adapter is detected, and the public IP is in China. It probes direct GitHub, preset mirrors, and the custom mirror concurrently, then uses the fastest source. Later downloads reuse the last best source until a failed or slow download clears it for a fresh probe. Other conditions connect to GitHub directly while still following the Dart proxy above.'**
   String get githubMirrorSmartDescription;
 
   /// No description provided for @quickStartSkip.
@@ -6656,7 +6656,7 @@ abstract class AppLocalizations {
   /// No description provided for @updateKeySubscriptionsAutomatically.
   ///
   /// In en, this message translates to:
-  /// **'Update key subscriptions automatically'**
+  /// **'Update database sources automatically'**
   String get updateKeySubscriptionsAutomatically;
 
   /// No description provided for @whenEnabledCheckEnabledSubscriptionsHourlyAndDownloadUpdatesWhenTheirSourceIntervalIs.
@@ -7969,23 +7969,197 @@ abstract class AppLocalizations {
   /// **'Needs attention'**
   String get failedSources;
 
-  /// No description provided for @subscriptionSource.
+  /// No description provided for @databaseSource.
   ///
   /// In en, this message translates to:
-  /// **'Key subscription'**
-  String get subscriptionSource;
+  /// **'Database source'**
+  String get databaseSource;
 
-  /// No description provided for @scriptSource.
+  /// No description provided for @databaseDetails.
   ///
   /// In en, this message translates to:
-  /// **'JS script'**
-  String get scriptSource;
+  /// **'Database details'**
+  String get databaseDetails;
 
-  /// No description provided for @localSource.
+  /// No description provided for @databaseRecordCount.
   ///
   /// In en, this message translates to:
-  /// **'Local'**
-  String get localSource;
+  /// **'Total records'**
+  String get databaseRecordCount;
+
+  /// No description provided for @databaseRecordUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{record} other{records}}'**
+  String databaseRecordUnit(int count);
+
+  /// No description provided for @databaseCollectionCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get databaseCollectionCount;
+
+  /// No description provided for @databaseValueDataSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Value data size'**
+  String get databaseValueDataSize;
+
+  /// No description provided for @databaseCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get databaseCollections;
+
+  /// No description provided for @databaseCollectionSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{recordCount} records · Value data {valueSize}'**
+  String databaseCollectionSummary(int recordCount, String valueSize);
+
+  /// No description provided for @databaseRecentUpdate.
+  ///
+  /// In en, this message translates to:
+  /// **'Last update'**
+  String get databaseRecentUpdate;
+
+  /// No description provided for @databaseAddedRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get databaseAddedRecords;
+
+  /// No description provided for @databaseRemovedRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Removed'**
+  String get databaseRemovedRecords;
+
+  /// No description provided for @databaseChangedRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Changed'**
+  String get databaseChangedRecords;
+
+  /// No description provided for @databaseSkippedRecords.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get databaseSkippedRecords;
+
+  /// No description provided for @databaseUpdateStatisticsScope.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes in Depot keys and App tokens from the last update.'**
+  String get databaseUpdateStatisticsScope;
+
+  /// No description provided for @databaseNoUpdateStatistics.
+  ///
+  /// In en, this message translates to:
+  /// **'No update statistics yet'**
+  String get databaseNoUpdateStatistics;
+
+  /// No description provided for @databaseNoCollections.
+  ///
+  /// In en, this message translates to:
+  /// **'No collection records yet'**
+  String get databaseNoCollections;
+
+  /// No description provided for @databaseNotUpdatedDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This source has no saved database records yet. Update the source, then refresh to view them.'**
+  String get databaseNotUpdatedDescription;
+
+  /// No description provided for @databaseLastUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Updated at'**
+  String get databaseLastUpdated;
+
+  /// No description provided for @databaseRevision.
+  ///
+  /// In en, this message translates to:
+  /// **'Database revision'**
+  String get databaseRevision;
+
+  /// No description provided for @databaseManualUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Manual updates only'**
+  String get databaseManualUpdates;
+
+  /// No description provided for @databaseStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Database status'**
+  String get databaseStatus;
+
+  /// No description provided for @sourceType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get sourceType;
+
+  /// No description provided for @sourceOrigin.
+  ///
+  /// In en, this message translates to:
+  /// **'Script origin'**
+  String get sourceOrigin;
+
+  /// No description provided for @builtInSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in'**
+  String get builtInSource;
+
+  /// No description provided for @databaseSharedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared database file'**
+  String get databaseSharedFile;
+
+  /// No description provided for @databaseSharedFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared file size'**
+  String get databaseSharedFileSize;
+
+  /// No description provided for @databaseEncryption.
+  ///
+  /// In en, this message translates to:
+  /// **'Database encryption'**
+  String get databaseEncryption;
+
+  /// No description provided for @databaseSqlCipher.
+  ///
+  /// In en, this message translates to:
+  /// **'SQLCipher'**
+  String get databaseSqlCipher;
+
+  /// No description provided for @databaseSharedFileDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'File size is for the main database shared by all sources and excludes WAL files. Value data sizes cover only this source\'s JSON values, excluding record keys and database overhead.'**
+  String get databaseSharedFileDescription;
+
+  /// No description provided for @databaseDepotKeys.
+  ///
+  /// In en, this message translates to:
+  /// **'Depot keys'**
+  String get databaseDepotKeys;
+
+  /// No description provided for @databaseAppTokens.
+  ///
+  /// In en, this message translates to:
+  /// **'App tokens'**
+  String get databaseAppTokens;
+
+  /// No description provided for @querySource.
+  ///
+  /// In en, this message translates to:
+  /// **'Online query source'**
+  String get querySource;
 
   /// No description provided for @manifestIds.
   ///
@@ -8005,17 +8179,53 @@ abstract class AppLocalizations {
   /// **'Add content source'**
   String get addContentSource;
 
-  /// No description provided for @addSubscriptionSource.
+  /// No description provided for @newContentSource.
   ///
   /// In en, this message translates to:
-  /// **'Add key subscription'**
-  String get addSubscriptionSource;
+  /// **'New content source'**
+  String get newContentSource;
+
+  /// No description provided for @newDatabaseSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank database source'**
+  String get newDatabaseSource;
+
+  /// No description provided for @newQuerySource.
+  ///
+  /// In en, this message translates to:
+  /// **'Blank online query source'**
+  String get newQuerySource;
+
+  /// No description provided for @createSourceFromTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create from template'**
+  String get createSourceFromTemplate;
+
+  /// No description provided for @databaseTemplate.
+  ///
+  /// In en, this message translates to:
+  /// **'Database template'**
+  String get databaseTemplate;
+
+  /// No description provided for @repositoryContentSource.
+  ///
+  /// In en, this message translates to:
+  /// **'GitHub repository query'**
+  String get repositoryContentSource;
 
   /// No description provided for @importScriptSource.
   ///
   /// In en, this message translates to:
-  /// **'Import JS content source'**
+  /// **'Import from local JS file'**
   String get importScriptSource;
+
+  /// No description provided for @importScriptFromUrl.
+  ///
+  /// In en, this message translates to:
+  /// **'Import from URL'**
+  String get importScriptFromUrl;
 
   /// No description provided for @importLocalContent.
   ///
@@ -8154,6 +8364,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose DLC to include'**
   String get contentImportDlcSelection;
+
+  /// No description provided for @contentImportDlcValidationFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected DLC content is incomplete.'**
+  String get contentImportDlcValidationFailed;
+
+  /// No description provided for @contentImportDlcInvalidAppIds.
+  ///
+  /// In en, this message translates to:
+  /// **'DLCs that cannot be attached or are missing content: {ids}'**
+  String contentImportDlcInvalidAppIds(String ids);
+
+  /// No description provided for @contentImportDlcInvalidDepotIds.
+  ///
+  /// In en, this message translates to:
+  /// **'Depots with missing or mismatched keys: {ids}'**
+  String contentImportDlcInvalidDepotIds(String ids);
+
+  /// No description provided for @contentImportDlcReconfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Invalid selections were cleared. Confirm the DLC selection again before previewing.'**
+  String get contentImportDlcReconfirm;
 
   /// No description provided for @contentImportDlcSelectionSummary.
   ///
@@ -8395,41 +8629,11 @@ abstract class AppLocalizations {
   /// **'App tokens JSON URL'**
   String get appTokensUrl;
 
-  /// No description provided for @addressSourceMode.
-  ///
-  /// In en, this message translates to:
-  /// **'Address source'**
-  String get addressSourceMode;
-
-  /// No description provided for @useFixedLinks.
-  ///
-  /// In en, this message translates to:
-  /// **'Fixed links'**
-  String get useFixedLinks;
-
-  /// No description provided for @useDynamicScript.
-  ///
-  /// In en, this message translates to:
-  /// **'Script'**
-  String get useDynamicScript;
-
   /// No description provided for @dynamicSubscriptionSource.
   ///
   /// In en, this message translates to:
-  /// **'Dynamic address script'**
+  /// **'Database script'**
   String get dynamicSubscriptionSource;
-
-  /// No description provided for @editDynamicScript.
-  ///
-  /// In en, this message translates to:
-  /// **'Edit dynamic script'**
-  String get editDynamicScript;
-
-  /// No description provided for @dynamicSubscriptionScriptConfigured.
-  ///
-  /// In en, this message translates to:
-  /// **'Configured'**
-  String get dynamicSubscriptionScriptConfigured;
 
   /// No description provided for @dynamicSubscriptionScriptNotConfigured.
   ///
@@ -8440,8 +8644,14 @@ abstract class AppLocalizations {
   /// No description provided for @dynamicSubscriptionScriptDescription.
   ///
   /// In en, this message translates to:
-  /// **'Runs custom JavaScript before every update. Define async function download(ctx) and return depotKeysUrl and tokenKeysUrl.'**
+  /// **'The settings below come from the script\'s @param metadata.'**
   String get dynamicSubscriptionScriptDescription;
+
+  /// No description provided for @invalidSubscriptionScript.
+  ///
+  /// In en, this message translates to:
+  /// **'The script needs valid metadata with @type database and update(ctx), query(ctx) and download(ctx) entry points.'**
+  String get invalidSubscriptionScript;
 
   /// No description provided for @sourceUpdateInterval.
   ///
@@ -8479,10 +8689,16 @@ abstract class AppLocalizations {
   /// **'Test succeeded'**
   String get sourceTestSucceeded;
 
+  /// No description provided for @sourceTestFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Test failed'**
+  String get sourceTestFailed;
+
   /// No description provided for @sourceUpdateComplete.
   ///
   /// In en, this message translates to:
-  /// **'Update complete'**
+  /// **'Updated'**
   String get sourceUpdateComplete;
 
   /// No description provided for @includeDlc.
@@ -9102,13 +9318,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Downloads, kernel and account'**
   String get downloadsKernelAndAccount;
-
-  /// No description provided for @manageSubscriptionsScriptsAndTheirLuaManifestIdAndManifestFileCapabilities.
-  ///
-  /// In en, this message translates to:
-  /// **'Manage subscriptions, scripts and their Lua, manifest ID and manifest file capabilities.'**
-  String
-  get manageSubscriptionsScriptsAndTheirLuaManifestIdAndManifestFileCapabilities;
 
   /// No description provided for @kernelManager.
   ///
@@ -12484,7 +12693,7 @@ abstract class AppLocalizations {
   /// No description provided for @subscriptionAutoUpdateScope.
   ///
   /// In en, this message translates to:
-  /// **'Applies to all subscriptions; each uses its own update interval.'**
+  /// **'Applies to all database sources, each using its own update interval.'**
   String get subscriptionAutoUpdateScope;
 
   /// No description provided for @subscriptionIntervalDescription.
@@ -12582,6 +12791,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not connect. Check your network and try again.'**
   String get connectionFailedRetry;
+
+  /// No description provided for @repositoryRequestRateLimited.
+  ///
+  /// In en, this message translates to:
+  /// **'The repository request limit has been reached. Try again later.'**
+  String get repositoryRequestRateLimited;
 
   /// No description provided for @fileOperationFailedHint.
   ///

@@ -1,5 +1,6 @@
 // @name ManifestHub (Trionine)
 // @id trionine
+// @type query
 // @provides lua,manifest
 // @manifest-types files
 // @description 使用 Trionine 网站的 Lua 索引与清单文件仓库，无需 API Key。清单按指定版本或公开分支下载。

@@ -45,6 +45,10 @@ FlSteamLua 以 GNU GPL v3 分发。界面、功能与原生组件使用不同上
 
 Markdown 来源参考 [flutter_markdown_plus](https://github.com/foresightmobile/flutter_markdown_plus) 与 [dart-lang/markdown](https://github.com/dart-lang/markdown)，BSD 3-Clause。许可通过 Flutter 注册及应用许可页展示，用于发行说明的 GitHub-flavored Markdown 呈现。
 
+## SQLite、SQLCipher 与 OpenSSL
+
+订阅存储使用 [sqlite3](https://pub.dev/packages/sqlite3) 的 Dart 接口，其 MIT 许可由 Flutter 的许可登记包含。原生数据库采用该包提供的 SQLCipher 4 构建，SQLCipher 的 Copyright (c) 2025 ZETETIC LLC 与 BSD 原始声明保留在 `assets/licenses/SQLCipher-BSD.txt`。构建所使用的 OpenSSL 采用 Apache 2.0，原始许可位于 `assets/licenses/OpenSSL-Apache-2.0.txt`。两个原生依赖的许可均在应用许可页展示。
+
 ## 游戏联机
 
 联机核心和内置插件的 Rust 依赖声明见 `third_party/meridian/THIRD-PARTY.txt`。Steam 插件通过 steamworks-rs 使用 Valve 的 Steamworks API，随插件提供 Steamworks SDK 运行库 steam_api64.dll。Steam 和 Steamworks 为 Valve Corporation 的商标。

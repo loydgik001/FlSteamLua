@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 import 'package:fl_steam_lua/core/app_paths.dart';
+import 'package:fl_steam_lua/core/release_repository_client.dart';
 import 'package:fl_steam_lua/core/settings_store.dart';
 import 'package:fl_steam_lua/core/steam_process_actions.dart';
 import 'package:fl_steam_lua/core/task_center.dart';
@@ -1214,7 +1215,7 @@ void main() {
           ContentSourceDefinition(
             id: 'script:request-codes',
             name: 'Request codes',
-            kind: ContentSourceKind.script,
+            kind: ContentSourceKind.query,
             capabilities: {ContentCapability.manifestRequestCodes},
           ),
         ],
@@ -1254,19 +1255,21 @@ void main() {
     },
   );
 
-  test('Gitee release page avoids the rate-limited API', () async {
-    await settings.set('kernelRepository', kernelMaintainedRepository);
-    service.dispose();
-    final requested = <Uri>[];
-    service = KernelService(
-      paths: paths,
-      settings: settings,
-      isSteamRunning: () async => false,
-      client: MockClient((request) async {
-        requested.add(request.url);
-        if (request.url.path == '/LoyDgIk/OpenSteamTool/releases') {
-          return http.Response(
-            '''
+  test(
+    'Gitee uses its API by default and falls back to the page when limited',
+    () async {
+      await settings.set('kernelRepository', kernelMaintainedRepository);
+      service.dispose();
+      final requested = <Uri>[];
+      service = KernelService(
+        paths: paths,
+        settings: settings,
+        isSteamRunning: () async => false,
+        client: MockClient((request) async {
+          requested.add(request.url);
+          if (request.url.path == '/LoyDgIk/OpenSteamTool/releases') {
+            return http.Response(
+              '''
 <div class="releases-layout">
   <div class="release-tag-item" data-tag="v1.5.5.5">
     <a class="title" href="/LoyDgIk/OpenSteamTool/releases/tag/v1.5.5.5">
@@ -1283,27 +1286,91 @@ void main() {
   </div>
 </div>
 ''',
-            200,
-            headers: const {'content-type': 'text/html; charset=utf-8'},
+              200,
+              headers: const {'content-type': 'text/html; charset=utf-8'},
+            );
+          }
+          return http.Response('rate limited', 403);
+        }),
+      );
+
+      await service.refresh();
+
+      expect(requested, hasLength(2));
+      expect(
+        requested.first.path,
+        '/api/v5/repos/LoyDgIk/OpenSteamTool/releases',
+      );
+      expect(requested.last.path, '/LoyDgIk/OpenSteamTool/releases');
+      expect(service.warnings, isEmpty);
+      final package = service.packages.single;
+      expect(package.version, 'v1.5.5.5');
+      expect(package.releaseNotes, 'Important update announcement');
+      expect(
+        package.downloadUrl,
+        'https://gitee.com/LoyDgIk/OpenSteamTool/releases/download/'
+        'v1.5.5.5/OpenSteamTool-1.5.5.5-Release.zip',
+      );
+    },
+  );
+
+  test('setup keeps the configured GitHub repository when pages back up a rate limit', () async {
+    const repository = 'Example/CustomKernel';
+    await settings.set('kernelRepository', repository);
+    service.dispose();
+    final requested = <Uri>[];
+    service = KernelService(
+      paths: paths,
+      settings: settings,
+      isSteamRunning: () async => false,
+      client: MockClient((request) async {
+        requested.add(request.url);
+        if (request.url.host == 'api.github.com' &&
+            request.url.path == '/repos/$repository/releases/latest') {
+          return http.Response(
+            '{"message":"API rate limit exceeded"}',
+            403,
+            headers: {'x-ratelimit-remaining': '0'},
           );
         }
-        return http.Response('rate limited', 403);
+        if (request.url.path == '/$repository/releases/latest') {
+          return http.Response(
+            '',
+            302,
+            headers: {'location': '/$repository/releases/tag/1.6.0'},
+          );
+        }
+        if (request.url.path == '/$repository/releases/expanded_assets/1.6.0') {
+          return http.Response(
+            '''
+<a href="/$repository/releases/download/1.6.0/OpenSteamTool-1.6.0-Debug.zip">debug</a>
+<a href="/$repository/releases/download/1.6.0/OpenSteamTool-Source.zip">source</a>
+<a href="/$repository/releases/download/1.6.0/OpenSteamTool-1.6.0-Release.zip">release</a>
+''',
+            200,
+            headers: {'content-type': 'text/html; charset=utf-8'},
+          );
+        }
+        throw StateError('Unexpected request: ${request.url}');
       }),
     );
 
-    await service.refresh();
+    final update = await service.checkLatestForSetup();
 
-    expect(requested, hasLength(1));
-    expect(requested.single.path, '/LoyDgIk/OpenSteamTool/releases');
-    expect(service.warnings, isEmpty);
-    final package = service.packages.single;
-    expect(package.version, 'v1.5.5.5');
-    expect(package.releaseNotes, 'Important update announcement');
+    expect(requested.map((uri) => '${uri.host}${uri.path}'), [
+      'api.github.com/repos/$repository/releases/latest',
+      'github.com/$repository/releases/latest',
+      'github.com/$repository/releases/expanded_assets/1.6.0',
+    ]);
+    expect(update, isNotNull);
+    expect(update!.package.version, '1.6.0');
+    expect(update.package.repository, repository);
     expect(
-      package.downloadUrl,
-      'https://gitee.com/LoyDgIk/OpenSteamTool/releases/download/'
-      'v1.5.5.5/OpenSteamTool-1.5.5.5-Release.zip',
+      update.package.downloadUrl,
+      'https://github.com/$repository/releases/download/'
+      '1.6.0/OpenSteamTool-1.6.0-Release.zip',
     );
+    expect(service.updateInfo, isNull);
   });
 
   test(
@@ -1335,20 +1402,30 @@ void main() {
           if (request.url.path.endsWith('.zip')) {
             return http.Response.bytes(oldZip, 200);
           }
-          expect(request.url.path, '/LoyDgIk/OpenSteamTool/releases');
+          if (request.url.path == '/api/v5/repos/LoyDgIk/OpenSteamTool') {
+            return http.Response('{"default_branch":"main"}', 200);
+          }
+          expect(
+            request.url.path,
+            '/api/v5/repos/LoyDgIk/OpenSteamTool/releases',
+          );
           return http.Response(
-            '''
-<div class="releases-layout">
-${tags.map((tag) => '''
-  <div class="release-tag-item" data-tag="$tag">
-    <textarea>Announcement for $tag</textarea>
-    <div class="releases-download-list"><div class="item">
-      <a href="/LoyDgIk/OpenSteamTool/releases/download/$tag/OpenSteamTool-Release.zip">OpenSteamTool-Release.zip</a>
-    </div></div>
-  </div>''').join()}
-</div>''',
+            jsonEncode([
+              for (final tag in tags)
+                {
+                  'tag_name': tag,
+                  'body': 'Announcement for $tag',
+                  'assets': [
+                    {
+                      'name': 'OpenSteamTool-Release.zip',
+                      'browser_download_url':
+                          '$kernelMaintainedRepository/releases/download/'
+                          '$tag/OpenSteamTool-Release.zip',
+                    },
+                  ],
+                },
+            ]),
             200,
-            headers: {'content-type': 'text/html; charset=utf-8'},
           );
         }),
       );
@@ -1373,7 +1450,7 @@ ${tags.map((tag) => '''
   );
 
   test(
-    'release network failure leaves cached packages and explicit warning',
+    'both release transports rate-limited raises explicit rate limit',
     () async {
       final local = await importFull('local.zip', 'one');
       service.dispose();
@@ -1382,9 +1459,12 @@ ${tags.map((tag) => '''
         settings: settings,
         client: MockClient((_) async => http.Response('rate limited', 403)),
       );
-      await service.refresh();
+      await expectLater(
+        service.refresh(),
+        throwsA(isA<RepositoryRateLimitedException>()),
+      );
       expect(service.packages.single.id, local.id);
-      expect(service.warnings.single, contains('HTTP 403'));
+      expect(service.warnings, isEmpty);
     },
   );
 

@@ -10,6 +10,7 @@ import 'package:path/path.dart' as p;
 import '../../core/app_paths.dart';
 import '../../core/download_manager.dart';
 import '../../core/release_repository.dart';
+import '../../core/release_repository_client.dart';
 import '../../core/settings_store.dart';
 import '../../core/task_center.dart';
 import '../network/network_preferences.dart';
@@ -46,7 +47,7 @@ class OfflinePatchAsset {
 
   final String name;
   final Uri url;
-  final int size;
+  final int? size;
   final String? sha256;
   final OfflinePatchTool tool;
 
@@ -259,73 +260,45 @@ class OfflinePatchService {
     OfflinePatchTool tool = OfflinePatchTool.goldberg,
   }) async {
     final repository = repositoryForTool(tool);
-    final response = await _client
-        .get(repository.releases(page: page), headers: repository.headers)
-        .timeout(const Duration(seconds: 30));
-    if (response.statusCode != 200) {
-      throw OfflinePatchException('downloadFailed', '${response.statusCode}');
-    }
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-    if (decoded is! List) throw const OfflinePatchException('invalidRelease');
-    final releases = <OfflinePatchRelease>[];
-    for (final value in decoded) {
-      if (value is! Map<String, dynamic> ||
-          value['tag_name'] is! String ||
-          (value['tag_name'] as String).isEmpty ||
-          value['assets'] is! List) {
+    try {
+      final pageResult = await RepositoryReleaseClient(_client)
+          .releases(repository, page: page);
+      return OfflinePatchReleasePage(
+        releases: [
+          for (final release in pageResult.releases)
+            OfflinePatchRelease(
+              version: release.tag,
+              name: release.name.isEmpty ? release.tag : release.name,
+              notes: release.notes,
+              publishedAt: release.publishedAt,
+              prerelease: release.prerelease,
+              assets: [
+                for (final asset in release.assets)
+                  OfflinePatchAsset(
+                    name: asset.name,
+                    url: asset.url,
+                    size: asset.sizeBytes,
+                    tool: tool,
+                    sha256: asset.sha256Digest,
+                  ),
+              ],
+            ),
+        ],
+        hasMore: pageResult.hasMore,
+      );
+    } on RepositoryRateLimitedException {
+      rethrow;
+    } on RepositoryAccessException catch (error) {
+      if (error.statusCode != null) {
+        throw OfflinePatchException('downloadFailed', '${error.statusCode}');
+      }
+      if (error.cause is FormatException || error.cause == null) {
         throw const OfflinePatchException('invalidRelease');
       }
-      if (value['draft'] == true) continue;
-      final assets = <OfflinePatchAsset>[];
-      for (final raw in value['assets'] as List) {
-        if (raw is! Map<String, dynamic> ||
-            raw['name'] is! String ||
-            raw['browser_download_url'] is! String ||
-            raw['size'] is! int) {
-          throw const OfflinePatchException('invalidRelease');
-        }
-        final name = raw['name'] as String;
-        final url = Uri.tryParse(raw['browser_download_url'] as String);
-        final size = raw['size'] as int;
-        final digest = raw['digest'];
-        if (name.isEmpty ||
-            p.windows.basename(name) != name ||
-            name.contains('/') ||
-            url == null ||
-            !repository.ownsReleaseAsset(url) ||
-            size < 0 ||
-            (digest != null &&
-                (digest is! String ||
-                    !RegExp(r'^sha256:[0-9a-fA-F]{64}$').hasMatch(digest)))) {
-          throw const OfflinePatchException('invalidRelease');
-        }
-        assets.add(
-          OfflinePatchAsset(
-            name: name,
-            url: url,
-            size: size,
-            tool: tool,
-            sha256: digest is String ? digest.substring(7).toLowerCase() : null,
-          ),
-        );
-      }
-      releases.add(
-        OfflinePatchRelease(
-          version: value['tag_name'] as String,
-          name: value['name'] as String? ?? value['tag_name'] as String,
-          notes: value['body'] as String? ?? '',
-          publishedAt: DateTime.tryParse(
-            value['published_at'] as String? ?? '',
-          ),
-          prerelease: value['prerelease'] == true,
-          assets: assets,
-        ),
-      );
+      throw OfflinePatchException('downloadFailed', error.message);
+    } on FormatException {
+      throw const OfflinePatchException('invalidRelease');
     }
-    return OfflinePatchReleasePage(
-      releases: releases,
-      hasMore: (response.headers['link'] ?? '').contains('rel="next"'),
-    );
   }
 
   Future<void> install(

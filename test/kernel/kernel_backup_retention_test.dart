@@ -315,6 +315,8 @@ void main() {
       final replacement = await package('installed');
       service.dispose();
       var sabotage = true;
+      late File sabotagedSnapshot;
+      late List<int> snapshotBytes;
       service = createService(
         writer: (file, bytes) async {
           await file.parent.create(recursive: true);
@@ -325,8 +327,13 @@ void main() {
                 .list()
                 .where((entry) => entry is Directory)
                 .single;
-            await Directory(p.join(snapshotDirectory.path, 'snapshot.json.tmp'))
-                .create();
+            final snapshot = File(
+              p.join(snapshotDirectory.path, 'snapshot.json'),
+            );
+            sabotagedSnapshot = snapshot;
+            snapshotBytes = await snapshot.readAsBytes();
+            await snapshot.delete();
+            await Directory(snapshot.path).create();
           }
         },
       );
@@ -339,6 +346,8 @@ void main() {
         'core-installed',
       );
       expect(service.warnings, isNotEmpty);
+      await Directory(sabotagedSnapshot.path).delete();
+      await sabotagedSnapshot.writeAsBytes(snapshotBytes, flush: true);
       await service.loadLocal();
       expect(service.backups.single.protectedFromCleanup, isTrue);
     },

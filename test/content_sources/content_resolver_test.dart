@@ -86,7 +86,7 @@ void main() {
     registry.definitions[id] = ContentSourceDefinition(
       id: id,
       name: id,
-      kind: ContentSourceKind.script,
+      kind: ContentSourceKind.query,
       capabilities: capabilities,
     );
     registry.payloads[id] = payload;
@@ -409,11 +409,10 @@ void main() {
   });
 
   test('one source serving both capabilities is fetched once', () async {
-    source(
-      'script:both',
-      {ContentCapability.lua, ContentCapability.manifestFiles},
-      ContentSourcePayload(artifacts: [lua('addappid(440)'), manifest()]),
-    );
+    source('script:both', {
+      ContentCapability.lua,
+      ContentCapability.manifestFiles,
+    }, ContentSourcePayload(artifacts: [lua('addappid(440)'), manifest()]));
     final bundle = await resolver.resolve(
       440,
       const ContentPlan(

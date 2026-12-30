@@ -1,5 +1,6 @@
 // @name SteamToolsApp
 // @id steamtoolsapp
+// @type query
 // @provides lua
 // @description 从 SteamToolsApp 公开接口获取 Lua，无需 API Key；下载可能受网站访问验证限制。
 // @author FlSteamLua

@@ -49,7 +49,9 @@ class _FixtureRunner implements ManifestScriptRunner {
     required ManifestRequestHandler request,
     required void Function(String) log,
     Map<String, Object?> environment = const {},
+    ManifestHostHandler? host,
     TaskContext? task,
+    ScriptDatabaseContext? database,
   }) => function == 'authorization'
       ? Future.value(<String, dynamic>{'authorized': false})
       : action(params, request, log);
@@ -79,27 +81,54 @@ void main() {
     () {
       final definition = ManifestScriptParser.parse('''
       // @id fixture
+      // @type query
       // @name Fixture source
       // @param key type=password label="Access key" required=true
       // @param mode type=text default="zip file"
       async function download(ctx) { return {}; }
     ''');
       expect(definition.id, 'fixture');
+      expect(definition.kind, ContentSourceKind.query);
       expect(definition.parameters.first.isSecret, isTrue);
       expect(definition.parameters.first.label, 'Access key');
       expect(definition.parameters.last.defaultValue, 'zip file');
       expect(
-        () => ManifestScriptParser.parse('// @id ../bad'),
+        () => ManifestScriptParser.parse('// @id ../bad\n// @type query'),
         throwsFormatException,
       );
       expect(
         () => ManifestScriptParser.parse(
-          '// @id good\n// @param key\n// @param key',
+          '// @id good\n// @type query\n// @param key\n// @param key',
         ),
         throwsFormatException,
       );
     },
   );
+
+  test('source type is explicit and independent of function names', () {
+    for (final kind in ContentSourceKind.values) {
+      final definition = ManifestScriptParser.parse('''
+// @id fixture
+// @type ${kind.name}
+async function update(ctx) { return {}; }
+async function download(ctx) { return {}; }
+''');
+      expect(definition.kind, kind);
+    }
+    for (final declaration in [
+      '',
+      '// @type',
+      '// @type local',
+      '// @type query\n// @type query',
+      '// @type database\n// @type query',
+    ]) {
+      expect(
+        () => ManifestScriptParser.parse('// @id fixture\n$declaration'),
+        throwsFormatException,
+        reason: declaration,
+      );
+    }
+  });
 
   test('bundled sources have metadata and await host requests', () async {
     final files = await Directory('assets/manifest_sources')
@@ -118,6 +147,7 @@ void main() {
       final script = await file.readAsString(encoding: utf8);
       final definition = ManifestScriptParser.parse(script, builtIn: true);
       expect(definition.id, name);
+      expect(definition.kind, ContentSourceKind.query);
       expect(ids.add(definition.id), isTrue, reason: 'Duplicate built-in ID');
       expect(definition.version, isNotEmpty);
       expect(definition.name, isNotEmpty);
@@ -152,6 +182,14 @@ void main() {
     final original = service.scriptFor('luatools');
     final edited = '$original\n// edited in FlSteamLua';
 
+    await expectLater(
+      service.saveScript(
+        'luatools',
+        original.replaceFirst('// @type query', '// @type database'),
+      ),
+      throwsFormatException,
+    );
+    expect(service.scriptFor('luatools'), original);
     await service.saveScript('luatools', edited);
     expect(service.scriptFor('luatools'), contains('edited in FlSteamLua'));
     expect(
@@ -168,6 +206,10 @@ void main() {
     await reloaded.initialize();
     expect(reloaded.scriptFor('luatools'), contains('edited in FlSteamLua'));
     expect(
+      reloaded.sources.singleWhere((it) => it.id == 'luatools').kind,
+      ContentSourceKind.query,
+    );
+    expect(
       reloaded.sources.singleWhere((it) => it.id == 'luatools').builtIn,
       true,
     );
@@ -179,6 +221,200 @@ void main() {
     );
     expect(await reloaded.scriptFileFor('luatools').exists(), false);
   });
+
+  test('query imports and templates reject database scripts', () async {
+    final directory = await Directory.systemTemp.createTemp('query-import-');
+    addTearDown(() => directory.delete(recursive: true));
+    final service = ManifestSourceService(
+      paths: AppPaths(directory.path),
+      assetLoader: _loadScript,
+    );
+    addTearDown(service.dispose);
+    const query = '// @id fixture\n// @type query\n// @name Fixture';
+    final database = query.replaceFirst('@type query', '@type database');
+    await expectLater(
+      service.importScriptText(database),
+      throwsFormatException,
+    );
+    expect(service.sources, isEmpty);
+    expect(await service.scriptFileFor('fixture').exists(), isFalse);
+    await service.importScriptText(query);
+    expect(service.sources.single.kind, ContentSourceKind.query);
+    expect(await service.scriptFileFor('fixture').readAsString(), query);
+    await expectLater(service.importScriptText(query), throwsFormatException);
+    final file = File('${directory.path}/import.js');
+    await file.writeAsString(
+      query.replaceFirst('@id fixture', '@id from_file'),
+    );
+    await service.importScript(file);
+    expect(service.scriptFor('from_file'), contains('@type query'));
+    final created = await service.createFromTemplate(
+      'assets/content_source_templates/query.js',
+    );
+    expect(created.kind, ContentSourceKind.query);
+    await expectLater(
+      service.createFromTemplate('assets/content_source_templates/database.js'),
+      throwsFormatException,
+    );
+    await service
+        .scriptFileFor('wrong')
+        .writeAsString(database.replaceFirst('@id fixture', '@id wrong'));
+    await expectLater(
+      service.initialize(),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('query source'),
+        ),
+      ),
+    );
+    expect(service.scriptFor('fixture'), query);
+  });
+
+  test(
+    'repository source names save with parameters and persist in metadata',
+    () async {
+      final directory = await Directory.systemTemp.createTemp('query-name-');
+      addTearDown(() => directory.delete(recursive: true));
+      final paths = AppPaths(directory.path);
+      final secrets = _MemorySecrets();
+      final runner = _FixtureRunner(
+        (_, _, _) async => throw StateError('No network expected'),
+      );
+      final service = ManifestSourceService(
+        paths: paths,
+        assetLoader: (path) async =>
+            (await _loadScript(path))
+                .replaceAll('\r\n', '\n')
+                .replaceAll('\n', '\r\n'),
+        secrets: secrets,
+        runner: runner,
+      );
+      addTearDown(service.dispose);
+      final created = await service.createFromTemplate(
+        'assets/content_source_templates/repository.js',
+      );
+      await service.saveConfig(created.id, {
+        'repository': 'fixture/content',
+      }, name: ' 我的仓库 ');
+      final updated = service.sources.single;
+      expect(updated.name, '我的仓库');
+      expect(updated.id, created.id);
+      expect(updated.kind, ContentSourceKind.query);
+      expect(
+        service.configFor(created.id).values['repository'],
+        'fixture/content',
+      );
+      expect(
+        ManifestScriptParser.parse(service.scriptFor(created.id)).name,
+        '我的仓库',
+      );
+      expect(
+        RegExp(
+          r'^// @name ',
+          multiLine: true,
+        ).allMatches(service.scriptFor(created.id)),
+        hasLength(1),
+      );
+      expect(service.scriptFor(created.id), contains('@name 我的仓库\r\n'));
+      final previousScript = await service
+          .scriptFileFor(created.id)
+          .readAsString(encoding: utf8);
+      for (final invalid in [
+        '',
+        '  ',
+        'bad\n// @type database',
+        'bad\rname',
+        'bad\u0000name',
+      ]) {
+        await expectLater(
+          service.saveConfig(created.id, {
+            'repository': 'changed/content',
+          }, name: invalid),
+          throwsFormatException,
+        );
+      }
+      expect(service.scriptFor(created.id), previousScript);
+      expect(
+        service.configFor(created.id).values['repository'],
+        'fixture/content',
+      );
+      final reloaded = ManifestSourceService(
+        paths: paths,
+        assetLoader: _loadScript,
+        secrets: secrets,
+        runner: runner,
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.initialize();
+      expect(
+        reloaded.sources.singleWhere((source) => source.id == created.id).name,
+        '我的仓库',
+      );
+      expect(
+        reloaded.configFor(created.id).values['repository'],
+        'fixture/content',
+      );
+    },
+  );
+
+  test(
+    'script downloads preserve UTF8 and defer source classification',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'script-download-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      const script = '// @id remote\n// @type database\n// @name 数据库';
+      List<int> bytes = utf8.encode(script);
+      var requests = 0;
+      final client = MockClient((request) async {
+        requests++;
+        expect(request.url.scheme, 'https');
+        return http.Response.bytes(bytes, 200);
+      });
+      addTearDown(client.close);
+      final service = ManifestSourceService(
+        paths: AppPaths(directory.path),
+        client: client,
+      );
+      addTearDown(service.dispose);
+      expect(
+        await service.downloadScript(' https://source.test/script.js '),
+        script,
+      );
+      expect(service.sources, isEmpty);
+      for (final address in [
+        'http://source.test/script.js',
+        'file:///script.js',
+        'https://',
+        'https://user:password@source.test/script.js',
+      ]) {
+        await expectLater(
+          service.downloadScript(address),
+          throwsFormatException,
+        );
+      }
+      expect(requests, 1);
+      bytes = [0xff];
+      await expectLater(
+        service.downloadScript('https://source.test/script.js'),
+        throwsFormatException,
+      );
+      bytes = List.filled(1024 * 1024 + 1, 32);
+      await expectLater(
+        service.downloadScript('https://source.test/script.js'),
+        throwsA(
+          isA<ManifestSourceException>().having(
+            (error) => error.kind,
+            'kind',
+            'invalid_response',
+          ),
+        ),
+      );
+    },
+  );
 
   test(
     'host bridges JSON/text/base64 and POST without exposing tokens in errors',

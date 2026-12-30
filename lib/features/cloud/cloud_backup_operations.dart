@@ -98,7 +98,7 @@ extension CloudBackupOperations on CloudService {
       }
     }
     data['verified_at'] = DateTime.now().toUtc().toIso8601String();
-    await atomicWrite(
+    await writeBytesAtomic(
       File(p.join(backup.path, 'manifest.json')),
       utf8.encode(jsonEncode(data)),
     );
@@ -114,7 +114,7 @@ extension CloudBackupOperations on CloudService {
       final data = await _backupDocument(backup);
       data['note'] = note.trim();
       data['pinned'] = pinned;
-      await atomicWrite(
+      await writeBytesAtomic(
         File(p.join(backup.path, 'manifest.json')),
         utf8.encode(jsonEncode(data)),
       );
