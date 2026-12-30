@@ -120,6 +120,7 @@ class _AppShellState extends State<AppShell> {
   late bool _sidebarPersisted;
   final Set<String> _promptedLanOffers = {};
   final Set<String> _promptedUpdates = {};
+  bool _promptedKeyCacheConfiguration = false;
   bool _steamSignatureUpdateFlow = false;
   AppServices get services => widget.services;
 
@@ -136,6 +137,7 @@ class _AppShellState extends State<AppShell> {
     _sidebarExpanded = services.settings.sidebarExpanded;
     _sidebarPersisted = _sidebarExpanded;
     services.addListener(_servicesChanged);
+    services.keyCache.addListener(_keyCacheConfigurationChanged);
     services.settings.addListener(_settingsChanged);
     services.lanTransfer.addListener(_lanTransferChanged);
     services.preferences.addListener(_updateStateChanged);
@@ -144,6 +146,7 @@ class _AppShellState extends State<AppShell> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _showStartupErrors();
+      _keyCacheConfigurationChanged();
       _updateStateChanged();
       if (Platform.isWindows) {
         _storeActivation.setMethodCallHandler((call) async {
@@ -197,7 +200,46 @@ class _AppShellState extends State<AppShell> {
   }
 
   void _servicesChanged() {
-    if (mounted) _showStartupErrors();
+    if (!mounted) return;
+    _showStartupErrors();
+    _keyCacheConfigurationChanged();
+  }
+
+  void _keyCacheConfigurationChanged() {
+    if (!mounted ||
+        _promptedKeyCacheConfiguration ||
+        services.keyCache.configurationError == null) {
+      return;
+    }
+    _promptedKeyCacheConfiguration = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || services.keyCache.configurationError == null) return;
+      unawaited(_confirmKeyCacheConfigurationRemoval());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  Future<void> _confirmKeyCacheConfigurationRemoval() async {
+    final confirmed = await appui.AppDialogs.confirm(
+      context,
+      title: context.l10n.databaseSourceConfigurationIncompatible,
+      message: context.l10n.databaseSourceConfigurationIncompatibleDescription,
+      confirmText: context.l10n.databaseSourceConfigurationRemove,
+      cancelText: context.l10n.databaseSourceConfigurationKeep,
+      destructive: true,
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await services.keyCache.removeIncompatibleConfiguration();
+      if (mounted) {
+        appui.showAppSuccess(
+          context,
+          context.l10n.databaseSourceConfigurationRemoved,
+        );
+      }
+    } catch (error) {
+      if (mounted) appui.showAppError(context, error);
+    }
   }
 
   void _settingsChanged() {
@@ -327,6 +369,7 @@ class _AppShellState extends State<AppShell> {
   void dispose() {
     if (Platform.isWindows) _storeActivation.setMethodCallHandler(null);
     services.removeListener(_servicesChanged);
+    services.keyCache.removeListener(_keyCacheConfigurationChanged);
     services.settings.removeListener(_settingsChanged);
     services.lanTransfer.removeListener(_lanTransferChanged);
     services.preferences.removeListener(_updateStateChanged);

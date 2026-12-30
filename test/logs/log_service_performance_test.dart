@@ -48,6 +48,40 @@ void main() {
     await temporary.delete(recursive: true);
   });
 
+  test(
+    'a native log burst keeps the latest entries from each source',
+    () async {
+      await application.initialize();
+      application.record(LogLevel.error, 'multiplayer:steam', '[disconnected]');
+      await application.flush();
+      final failure = logs.entries.single;
+      const count = LogService.maxEntries;
+      final kernel = File(p.join(steam.path, 'opensteamtool', 'main.log'));
+      await kernel.parent.create(recursive: true);
+      await kernel.writeAsString(
+        List.generate(
+          count,
+          (i) => '[2026-12-05 12:00:00.000] [info] Kernel $i\n',
+        ).join(),
+      );
+      await File(p.join(steam.path, 'cloud_redirect.log')).writeAsString(
+        List.generate(count, (i) => '[12:35:01] Cloud $i\n').join(),
+      );
+
+      await logs.refresh();
+
+      expect(logs.entries, hasLength(count));
+      expect(logs.entries.first, same(failure));
+      final share = (count - 1) ~/ 2;
+      for (final source in [LogSource.kernel, LogSource.cloud]) {
+        final records = logs.entries.where((entry) => entry.source == source);
+        expect(records.length, inInclusiveRange(share, share + 1));
+        expect(records.first.message, endsWith(' ${count - records.length}'));
+        expect(records.last.message, endsWith(' ${count - 1}'));
+      }
+    },
+  );
+
   test('batches a 2000-record burst and ignores unchanged polling', () async {
     var notifications = 0;
     logs.addListener(() => notifications++);

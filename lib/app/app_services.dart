@@ -440,6 +440,13 @@ class AppServices extends ChangeNotifier {
     }
     try {
       await keyCache.load();
+    } on KeyCacheConfigurationException catch (error, stack) {
+      applicationLog.record(
+        LogLevel.error,
+        'startup',
+        'Key subscriptions: $error',
+        stack: stack,
+      );
     } catch (error) {
       startupErrors.add('Key subscriptions: $error');
     }

@@ -3,6 +3,32 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.50] - 2026-12-31
+
+### 中文
+
+#### 改进
+
+- 联机任务记录插件诊断、连接结束原因和退出码。
+- 日志页在多来源记录达到上限时保留各来源的最近记录。
+
+#### 修复
+
+- 数据库源配置不兼容时提供清理配置的选项。
+- 修复联机错误在任务面板和日志页中重复或丢失的问题。
+
+### English
+
+#### Improved
+
+- Multiplayer tasks record plugin diagnostics, connection end reasons and exit codes.
+- The log page keeps recent records from each source when the shared limit is reached.
+
+#### Fixed
+
+- Offer a configuration cleanup option when database source settings are incompatible.
+- Prevent multiplayer errors from being duplicated or lost between task and log views.
+
 ## [0.1.49] - 2026-12-30
 
 ### 中文

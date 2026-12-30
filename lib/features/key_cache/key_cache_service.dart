@@ -89,6 +89,7 @@ class KeyCacheService extends ChangeNotifier {
   final Set<Future<bool>> _databaseChecks = {};
   final Set<Future<KeyCacheDatabaseDetails>> _databaseDetailsReads = {};
   Future<String>? _databaseKey;
+  KeyCacheConfigurationException? _configurationError;
   Future<void>? _shuttingDown;
   bool _closed = false;
   final Map<int, SteamAppInfoCacheRecord> _publicMetadataRecords = {};
@@ -99,6 +100,7 @@ class KeyCacheService extends ChangeNotifier {
 
   List<KeyCacheSubscription> get subscriptions =>
       List.unmodifiable(_subscriptions);
+  KeyCacheConfigurationException? get configurationError => _configurationError;
   String get _configPath => paths.file('data/key-cache-subscriptions.json');
   String get _databasePath =>
       paths.file('cache/key-subscriptions/content.sqlite');
@@ -190,32 +192,9 @@ class KeyCacheService extends ChangeNotifier {
       bundledScripts[source.id] = script;
     }
     if (await file.exists()) {
-      final raw = jsonDecode(
-        _unprotect(await file.readAsString(encoding: utf8)),
-      );
-      if (raw is! Map<String, dynamic> ||
-          raw['version'] != 2 ||
-          raw['sources'] is! List) {
-        throw const FormatException('Invalid database source configuration');
-      }
-      final ids = <String>{};
-      for (final item in raw['sources'] as List) {
-        if (item is! Map<String, dynamic>) {
-          throw const FormatException('Invalid database source configuration');
-        }
-        final bundled = sources[item['id']];
-        final source = KeyCacheSubscription.fromJson(
-          item,
-          script: bundled?.script,
-          builtIn: bundled != null,
-        );
-        _validateSubscription(source);
-        if (!ids.add(source.id)) {
-          throw const FormatException('Duplicate database source ID');
-        }
-        sources[source.id] = source;
-      }
+      sources.addAll(await _readConfiguredSources(file, sources));
     }
+    _configurationError = null;
     if (await File(_databasePath).exists()) {
       final key = await _loadDatabaseKey();
       final databasePath = _databasePath;
@@ -234,6 +213,59 @@ class KeyCacheService extends ChangeNotifier {
     _subscriptions.addAll(sources.values);
     _changed();
   }
+
+  Future<Map<String, KeyCacheSubscription>> _readConfiguredSources(
+    File file,
+    Map<String, KeyCacheSubscription> bundledSources,
+  ) async {
+    try {
+      final raw = jsonDecode(
+        _unprotect(await file.readAsString(encoding: utf8)),
+      );
+      if (raw is! Map<String, dynamic> ||
+          raw['version'] != 2 ||
+          raw['sources'] is! List) {
+        throw const FormatException('Invalid database source configuration');
+      }
+      final configured = <String, KeyCacheSubscription>{};
+      for (final item in raw['sources'] as List) {
+        if (item is! Map<String, dynamic>) {
+          throw const FormatException('Invalid database source configuration');
+        }
+        final bundled = bundledSources[item['id']];
+        final source = KeyCacheSubscription.fromJson(
+          item,
+          script: bundled?.script,
+          builtIn: bundled != null,
+        );
+        _validateSubscription(source);
+        if (configured.containsKey(source.id)) {
+          throw const FormatException('Duplicate database source ID');
+        }
+        configured[source.id] = source;
+      }
+      return configured;
+    } on FormatException catch (error, stack) {
+      final configurationError = KeyCacheConfigurationException(
+        file.path,
+        error.message,
+      );
+      _configurationError = configurationError;
+      _changed();
+      Error.throwWithStackTrace(configurationError, stack);
+    }
+  }
+
+  Future<void> removeIncompatibleConfiguration() => _serialize(() async {
+    _ensureOpen();
+    if (_configurationError == null) {
+      throw StateError('No incompatible database source configuration');
+    }
+    final file = File(_configPath);
+    if (await file.exists()) await file.delete();
+    _loading = null;
+    await load();
+  });
 
   Future<T> _serialize<T>(Future<T> Function() operation) {
     final result = _operations.then((_) => operation());

@@ -1,5 +1,17 @@
-# v0.1.49 compared with published v0.1.48.
-test/content_sources/content_registry_test.dart
-test/manifests/manifest_sources_test.dart
+# v0.1.50 compared with published v0.1.49.
+test/multiplayer/connection_log_test.dart
+test/multiplayer/game_tracking_test.dart
+test/multiplayer/plugin_installer_test.dart
+test/multiplayer/room_layout_test.dart
+test/logs/app_log_service_test.dart
+test/logs/log_service_performance_test.dart
+test/logs/log_service_test.dart
+test/logs/logs_page_test.dart
+test/key_cache/key_cache_service_test.dart
+test/app/shell_test.dart
+test/core/task_center_exclusive_test.dart
+test/core/task_center_retry_test.dart
+test/app/task_panel_test.dart
+test/l10n/localization_test.dart
 test/app/release_notes_test.dart
 test/core/app_changelog_test.dart

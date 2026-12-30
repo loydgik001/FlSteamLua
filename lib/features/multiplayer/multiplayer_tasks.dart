@@ -3,12 +3,18 @@ part of 'multiplayer_service.dart';
 extension _MultiplayerTasks on MultiplayerService {
   String _diagnostic(String code) => '[$code] ${errorMessage(code, _text)}';
 
+  String get _logModule =>
+      plugin == null ? 'multiplayer' : 'multiplayer:${plugin!.id}';
+
   void _reportIssue(String title, String code) {
     try {
-      final task = tasks.begin('${_text.mpTitle} · $title');
+      final task = tasks.begin(
+        '${_text.mpTitle} · $title',
+        logModule: _logModule,
+      );
       tasks.fail(task, _diagnostic(code));
     } on TaskExclusiveException {
-      error = 'exclusive';
+      applicationLog?.record(LogLevel.error, _logModule, _diagnostic(code));
     }
   }
 
@@ -21,42 +27,50 @@ extension _MultiplayerTasks on MultiplayerService {
       method.id,
       ?method.version,
       action,
+      if (action == 'start') host ? _text.mpHost : _text.mpJoin,
       if (option != null) option.get(_text.localeName),
     ].join(' · ');
   }
 
-  TaskContext _beginRoomTask(String action) =>
-      tasks.begin('$action · ${plugin!.name.get(_text.localeName)}');
+  TaskContext _beginRoomTask(String action) => tasks.begin(
+    '$action · ${plugin!.name.get(_text.localeName)}',
+    logModule: _logModule,
+  );
 
   void _logRoomEvent(
     JsonObject event,
     int? previousCount,
     TaskContext? opening,
   ) {
-    final message = switch (event['event']) {
-      'members' ||
-      'peers' when peerCount != previousCount => _text.mpPeers(peerCount!),
-      'primary' ||
-      'sharing' => _text.mpPortChanges(primaryPorts.length + shared.length),
-      'bindings' => '${_text.mpLocal} ${bindings.length}',
-      'notice' => _diagnostic(error!),
-      'configured' =>
-        event['error'] == null
-            ? _text.mpSaved
-            : _diagnostic(event['error'] as String),
-      'offers' when error == 'bind' => _diagnostic('bind'),
-      'invited' when event['sent'] == false => _text.mpSendFailed,
+    final entry = switch (event['event']) {
+      'members' || 'peers' when peerCount != previousCount => (
+        _text.mpPeers(peerCount!),
+        LogLevel.info,
+      ),
+      'primary' || 'sharing' => (
+        _text.mpPortChanges(primaryPorts.length + shared.length),
+        LogLevel.info,
+      ),
+      'bindings' => ('${_text.mpLocal} ${bindings.length}', LogLevel.info),
+      'notice' => (_diagnostic(error!), LogLevel.warning),
+      'configured' when event['error'] != null => (
+        _diagnostic(event['error'] as String),
+        LogLevel.warning,
+      ),
+      'configured' => (_text.mpSaved, LogLevel.info),
+      'offers' when error == 'bind' => (_diagnostic('bind'), LogLevel.warning),
+      'invited' when event['sent'] == false => (
+        _text.mpSendFailed,
+        LogLevel.warning,
+      ),
       _ => null,
     };
-    if (message == null) return;
+    if (entry == null) return;
+    final (message, level) = entry;
     if (opening != null) {
-      opening.log(message);
+      opening.log(message, warning: level == LogLevel.warning);
     } else {
-      applicationLog?.record(
-        event['event'] == 'notice' ? LogLevel.warning : LogLevel.info,
-        'multiplayer:${plugin!.id}',
-        message,
-      );
+      applicationLog?.record(level, _logModule, message);
     }
   }
 
@@ -79,6 +93,10 @@ extension _MultiplayerTasks on MultiplayerService {
       tasks.addListener(cancel);
       try {
         task.checkCancelled();
+        operation.captureDiagnostics(
+          selected,
+          (message) => task.log(message, warning: true),
+        );
         task.log(_operationInfo(selected, operation.arguments.first));
         final result = await run(operation, task);
         if (operation.cancelled) {
@@ -93,12 +111,10 @@ extension _MultiplayerTasks on MultiplayerService {
         }
         // Engine requests and raw exceptions may contain credentials or invite codes.
         final reason = _reason(e);
-        final message = _diagnostic(reason);
-        task.log(message);
-        throw MultiplayerFailure(reason, message);
+        throw MultiplayerFailure(reason, _diagnostic(reason));
       } finally {
         tasks.removeListener(cancel);
       }
-    });
+    }, logModule: 'multiplayer:${selected.id}');
   }
 }

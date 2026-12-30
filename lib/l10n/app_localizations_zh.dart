@@ -4203,6 +4203,22 @@ class AppLocalizationsZh extends AppLocalizations {
   String get startupConfiguration => '启动配置';
 
   @override
+  String get databaseSourceConfigurationIncompatible => '数据库源配置不兼容';
+
+  @override
+  String get databaseSourceConfigurationIncompatibleDescription =>
+      '数据库源配置与当前版本不兼容，无法加载数据库源。移除 key-cache-subscriptions.json 后将恢复内置源，自定义来源和参数需要重新配置。';
+
+  @override
+  String get databaseSourceConfigurationKeep => '暂不处理';
+
+  @override
+  String get databaseSourceConfigurationRemove => '移除旧配置';
+
+  @override
+  String get databaseSourceConfigurationRemoved => '已移除旧配置，内置数据库源已恢复。';
+
+  @override
   String get appStarting => '正在启动 FlSteamLua…';
 
   @override

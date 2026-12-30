@@ -26,6 +26,7 @@ class TaskProgress {
     this.title, {
     this.appId,
     this.actionId,
+    this.logModule,
     this.details,
     this.activity,
   });
@@ -33,6 +34,7 @@ class TaskProgress {
   final String title;
   final int? appId;
   final String? actionId;
+  final String? logModule;
   final Object? details;
   final TaskActivity? activity;
   final DateTime startedAt = DateTime.now();
@@ -44,6 +46,8 @@ class TaskProgress {
   Object? error;
   bool cancellationRequested = false;
   final List<String> logs = [];
+  late final _warningLogIndexes = <int>{};
+  bool isWarningLog(int index) => _warningLogIndexes.contains(index);
   Future<void> Function(TaskContext)? _retryAction;
   bool _exclusive = false;
 
@@ -75,8 +79,8 @@ class TaskContext {
     _notify();
   }
 
-  void log(String message) {
-    _appendLog(message);
+  void log(String message, {bool warning = false}) {
+    _appendLog(message, warning: warning);
     _notify();
   }
 
@@ -91,9 +95,10 @@ class TaskContext {
     _notify();
   }
 
-  void _appendLog(String message) {
+  void _appendLog(String message, {bool warning = false}) {
     final value = message.trim();
     if (value.isEmpty || task.logs.lastOrNull == value) return;
+    if (warning) task._warningLogIndexes.add(task.logs.length);
     task.logs.add(value);
   }
 }
@@ -123,6 +128,7 @@ class TaskCenter extends ChangeNotifier {
     String title,
     Future<T> Function(TaskContext) action, {
     int? appId,
+    String? logModule,
     Object? details,
     TaskActivity? activity,
     bool retryable = false,
@@ -133,6 +139,7 @@ class TaskCenter extends ChangeNotifier {
       '${DateTime.now().microsecondsSinceEpoch}-${_sequence++}',
       title,
       appId: appId,
+      logModule: logModule,
       details: details,
       activity: activity,
     ).._exclusive = exclusive;
@@ -198,6 +205,7 @@ class TaskCenter extends ChangeNotifier {
     String title, {
     int? appId,
     String? actionId,
+    String? logModule,
     TaskActivity? activity,
   }) {
     _ensureCanStart(false);
@@ -206,6 +214,7 @@ class TaskCenter extends ChangeNotifier {
       title,
       appId: appId,
       actionId: actionId,
+      logModule: logModule,
       activity: activity,
     );
     _tasks.insert(0, task);

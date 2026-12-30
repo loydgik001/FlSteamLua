@@ -55,6 +55,7 @@ void main() {
     KeyCacheMetadataLoader? loader,
     PicsAppInfoLoader? picsLoader,
     Future<String> Function(String)? assetLoader,
+    String Function(String)? decryptConfiguration,
     DateTime Function()? now,
   }) {
     final value = KeyCacheService(
@@ -63,7 +64,7 @@ void main() {
       assetLoader:
           assetLoader ?? (path) => File(path).readAsString(encoding: utf8),
       protect: protect,
-      unprotect: unprotect,
+      unprotect: decryptConfiguration ?? unprotect,
       metadataLoader: loader,
       picsLoader: picsLoader,
       now: now,
@@ -491,32 +492,129 @@ async function download(ctx) {
     },
   );
 
-  test('old address configuration is rejected without conversion', () async {
-    final config = File(paths.file('data/key-cache-subscriptions.json'));
-    await config.parent.create(recursive: true);
-    final previous = protect(
-      jsonEncode({
-        'sources': [
-          {
-            'id': 'old-address-source',
-            'name': 'Old source',
-            'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json',
-            'tokenKeysUrl': 'https://fixtures.invalid/appaccesstokens.json',
-            'intervalHours': 24,
-            'enabled': true,
-          },
-        ],
-      }),
-    );
-    await config.writeAsString(previous, encoding: utf8);
-    await expectLater(service().load(), throwsFormatException);
-    expect(await config.readAsString(encoding: utf8), previous);
-    expect(networkCalls, 0);
-    expect(
-      File(paths.file('cache/key-subscriptions/content.sqlite')).existsSync(),
-      isFalse,
-    );
-  });
+  test(
+    'old configuration stays until explicit removal restores bundled sources',
+    () async {
+      final config = File(paths.file('data/key-cache-subscriptions.json'));
+      await config.parent.create(recursive: true);
+      final previous = protect(
+        jsonEncode({
+          'sources': [
+            {
+              'id': 'old-address-source',
+              'name': 'Old source',
+              'depotKeysUrl': 'https://fixtures.invalid/depotkeys.json',
+              'tokenKeysUrl': 'https://fixtures.invalid/appaccesstokens.json',
+              'intervalHours': 24,
+              'enabled': true,
+            },
+          ],
+        }),
+      );
+      await config.writeAsString(previous, encoding: utf8);
+      final cache = service();
+      await expectLater(
+        cache.load(),
+        throwsA(isA<KeyCacheConfigurationException>()),
+      );
+      expect(cache.configurationError!.path, config.path);
+      expect(cache.subscriptions, isEmpty);
+      expect(await config.readAsString(encoding: utf8), previous);
+      expect(networkCalls, 0);
+      expect(
+        File(paths.file('cache/key-subscriptions/content.sqlite')).existsSync(),
+        isFalse,
+      );
+      await cache.removeIncompatibleConfiguration();
+      expect(await config.exists(), isFalse);
+      expect(cache.configurationError, isNull);
+      expect(cache.subscriptions.map((source) => source.id), [
+        'default',
+        'steam-toolbox',
+      ]);
+      expect(cache.subscriptions.every((source) => source.builtIn), isTrue);
+      expect(networkCalls, 0);
+      expect(
+        File(paths.file('cache/key-subscriptions/content.sqlite')).existsSync(),
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'incompatible source entries can be removed without deleting database data',
+    () async {
+      final data = <String, dynamic>{
+        'depotKeys': {'10': key('a')},
+        'appTokens': {'10': '123'},
+      };
+      await writeData('default', data);
+      final keyFile = File(paths.file('data/key-cache-db-key.dpapi'));
+      final protectedKey = await keyFile.readAsString(encoding: utf8);
+      final override = File(paths.file('data/database-scripts/default.js'));
+      await override.parent.create(recursive: true);
+      final script = '$subscriptionScript\n// fixture override\n';
+      await override.writeAsString(script, encoding: utf8);
+      final config = File(paths.file('data/key-cache-subscriptions.json'));
+      final previous = protect(
+        jsonEncode({
+          'version': 2,
+          'sources': [
+            {
+              'id': 'default',
+              'name': 'Partially read name',
+              'values': <String, String>{},
+              'intervalHours': 7,
+              'enabled': false,
+            },
+            'invalid source entry',
+          ],
+        }),
+      );
+      await config.writeAsString(previous, encoding: utf8);
+      final cache = service();
+      await expectLater(
+        cache.load(),
+        throwsA(isA<KeyCacheConfigurationException>()),
+      );
+      expect(cache.subscriptions, isEmpty);
+      expect(await config.readAsString(encoding: utf8), previous);
+      await cache.removeIncompatibleConfiguration();
+      expect(await config.exists(), isFalse);
+      expect(cache.configurationError, isNull);
+      final restored = cache.subscriptions.first;
+      expect(restored.name, isNot('Partially read name'));
+      expect(restored.enabled, isTrue);
+      expect(restored.intervalHours, 24);
+      expect(restored.script, script);
+      expect((await storedData('default')).data, data);
+      expect(await keyFile.readAsString(encoding: utf8), protectedKey);
+      expect(await override.readAsString(encoding: utf8), script);
+      expect(networkCalls, 0);
+    },
+  );
+
+  test(
+    'configuration IO failures do not allow incompatible configuration removal',
+    () async {
+      final config = File(paths.file('data/key-cache-subscriptions.json'));
+      await config.parent.create(recursive: true);
+      const previous = 'protected configuration fixture';
+      await config.writeAsString(previous, encoding: utf8);
+      final cache = service(
+        decryptConfiguration: (_) =>
+            throw const FileSystemException('Fixture DPAPI failure'),
+      );
+      await expectLater(cache.load(), throwsA(isA<FileSystemException>()));
+      expect(cache.configurationError, isNull);
+      await expectLater(
+        cache.removeIncompatibleConfiguration(),
+        throwsStateError,
+      );
+      expect(await config.readAsString(encoding: utf8), previous);
+      expect(networkCalls, 0);
+    },
+  );
 
   test('CRUD, encrypted configuration and per-source cache persist', () async {
     final cache = service();

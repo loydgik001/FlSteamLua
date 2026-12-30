@@ -164,13 +164,30 @@ class LogService extends ChangeNotifier {
 
   void _trimEntries() {
     if (_entries.length <= maxEntries) return;
-    final excess = _entries.length - maxEntries;
-    for (final entry in _entries.take(excess)) {
+    final counts = List.filled(LogSource.values.length, 0);
+    for (final entry in _entries) {
+      counts[entry.source.index]++;
+    }
+    // Native history arrives in file order and can predate live application
+    // events. Compute each source's excess before compacting the list once.
+    final removals = List.filled(counts.length, 0);
+    for (var total = _entries.length; total > maxEntries; total--) {
+      var largest = 0;
+      for (var i = 1; i < counts.length; i++) {
+        if (counts[i] > counts[largest]) largest = i;
+      }
+      counts[largest]--;
+      removals[largest]++;
+    }
+    _entries.removeWhere((entry) {
+      final index = entry.source.index;
+      if (removals[index] == 0) return false;
+      removals[index]--;
       if (entry.source == LogSource.application) {
         _seenApplication.remove(entry.id);
       }
-    }
-    _entries.removeRange(0, excess);
+      return true;
+    });
   }
 
   void _invalidateEntriesView() {

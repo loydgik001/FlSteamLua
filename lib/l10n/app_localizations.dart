@@ -7656,6 +7656,36 @@ abstract class AppLocalizations {
   /// **'Startup configuration'**
   String get startupConfiguration;
 
+  /// No description provided for @databaseSourceConfigurationIncompatible.
+  ///
+  /// In en, this message translates to:
+  /// **'Incompatible database source configuration'**
+  String get databaseSourceConfigurationIncompatible;
+
+  /// No description provided for @databaseSourceConfigurationIncompatibleDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'The database source configuration is incompatible with this version, so database sources could not load. Removing key-cache-subscriptions.json will restore the bundled sources. Custom sources and parameters will need to be configured again.'**
+  String get databaseSourceConfigurationIncompatibleDescription;
+
+  /// No description provided for @databaseSourceConfigurationKeep.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get databaseSourceConfigurationKeep;
+
+  /// No description provided for @databaseSourceConfigurationRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove old configuration'**
+  String get databaseSourceConfigurationRemove;
+
+  /// No description provided for @databaseSourceConfigurationRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'The old configuration was removed and the bundled database sources were restored.'**
+  String get databaseSourceConfigurationRemoved;
+
   /// No description provided for @appStarting.
   ///
   /// In en, this message translates to:

@@ -4325,6 +4325,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get startupConfiguration => 'Startup configuration';
 
   @override
+  String get databaseSourceConfigurationIncompatible =>
+      'Incompatible database source configuration';
+
+  @override
+  String get databaseSourceConfigurationIncompatibleDescription =>
+      'The database source configuration is incompatible with this version, so database sources could not load. Removing key-cache-subscriptions.json will restore the bundled sources. Custom sources and parameters will need to be configured again.';
+
+  @override
+  String get databaseSourceConfigurationKeep => 'Not now';
+
+  @override
+  String get databaseSourceConfigurationRemove => 'Remove old configuration';
+
+  @override
+  String get databaseSourceConfigurationRemoved =>
+      'The old configuration was removed and the bundled database sources were restored.';
+
+  @override
   String get appStarting => 'Starting FlSteamLua…';
 
   @override

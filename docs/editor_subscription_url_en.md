@@ -6,9 +6,9 @@ A database source persists data and implements `update`, `query` and `download`.
 
 ## Upgrading from 0.1.47 or earlier
 
-The old URL subscription configuration and JSON key caches are no longer read. Exit the app before upgrading. In the current storage directory, back up `data/key-cache-subscriptions.json` as `data/key-cache-subscriptions.json.v0.1.47.bak` and move the original file out of the way. The default storage directory is `%LOCALAPPDATA%\FlSteamLua`. Use the location in app settings if you configured a custom directory.
+The old URL subscription configuration and JSON key caches are no longer read. If an upgrade makes the database-source configuration incompatible, the app asks for confirmation. Choosing **Not now** keeps `data/key-cache-subscriptions.json`, and database sources cannot load until the configuration is handled. Choosing **Remove old configuration** deletes that file and reloads the built-in database sources. Custom sources and their parameters must be configured again. This action does not delete saved databases or script files.
 
-After starting the new version, create sources from the database template on the content-source page, enter the previous Depot key and App token URLs, and run an update. The backup keeps the old configuration. Database sources do not read or convert it automatically.
+The configuration file is in the current storage directory. The default location is `%LOCALAPPDATA%\FlSteamLua`; use the location in app settings if you configured a custom directory.
 
 For query scripts you imported or edited, add the type declaration described in [the content-source guide](editor_content_source_en.md#upgrading-old-query-scripts).
 

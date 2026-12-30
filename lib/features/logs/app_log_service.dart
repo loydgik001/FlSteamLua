@@ -415,7 +415,7 @@ class AppLogService extends ChangeNotifier {
     _seenTasks.removeWhere((id, _) => !currentIds.contains(id));
     for (final task in tasks.reversed) {
       final seen = _seenTasks[task.id];
-      final module = 'task:${task.id}';
+      final module = task.logModule ?? 'task:${task.id}';
       if (seen == null && task.status == TaskStatus.running) {
         _record(
           LogLevel.info,
@@ -424,8 +424,13 @@ class AppLogService extends ChangeNotifier {
           time: task.startedAt,
         );
       }
-      for (final message in task.logs.skip(seen?.logCount ?? 0)) {
-        record(LogLevel.info, module, message);
+      final firstLog = seen?.logCount ?? 0;
+      for (var index = firstLog; index < task.logs.length; index++) {
+        record(
+          task.isWarningLog(index) ? LogLevel.warning : LogLevel.info,
+          module,
+          task.logs[index],
+        );
       }
       if (task.status != TaskStatus.running && seen?.status != task.status) {
         final error = task.error;

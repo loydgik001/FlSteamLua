@@ -4,6 +4,12 @@ import '../../core/script_database.dart';
 
 export '../../core/script_database.dart' show ScriptDatabaseCollectionInfo;
 
+class KeyCacheConfigurationException extends FormatException {
+  const KeyCacheConfigurationException(this.path, super.message);
+
+  final String path;
+}
+
 class KeyCacheSubscription {
   const KeyCacheSubscription({
     required this.id,

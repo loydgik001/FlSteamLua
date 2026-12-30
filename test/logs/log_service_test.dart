@@ -182,69 +182,63 @@ void main() {
     },
   );
 
-  test(
-    'restored startup history stays ordered and moving logs replaces its snapshot',
-    () async {
-      logs.dispose();
-      await application.close();
-      application.dispose();
-      final paths = AppPaths(p.join(temp.path, 'restarted-app'));
-      final file = File(paths.file('logs/application.jsonl'));
-      await file.parent.create(recursive: true);
-      await file.writeAsString(
-        '${jsonEncode({'version': 1, 'time': '2026-11-28T08:00:00Z', 'level': 'info', 'module': 'application', 'message': 'Previous session event'})}\n',
-      );
-      application = AppLogService(paths: paths);
-      logs = LogService(
-        application: application,
-        kernelRoot: () => kernelPath,
-        steamRoot: () => steam.path,
-      );
-      application.record(
-        LogLevel.info,
-        'application',
-        'Starting current session',
-      );
-      await application.initialize();
-      expect(logs.entries.map((entry) => entry.message), [
-        'Previous session event',
-        'Starting current session',
-      ]);
-      await write(
-        'opensteamtool/main.log',
-        kernelLine('Native event retained'),
-      );
-      await logs.refresh();
-      final native = logs.entries.singleWhere(
-        (entry) => entry.source == LogSource.kernel,
-      );
-      await application.flush();
-      final oldDirectory = Directory(paths.root);
-      final destination = p.join(temp.path, 'moved-application-data');
-      await oldDirectory.rename(destination);
-      paths.configureBasePath(destination);
-      await application.reopen();
-      final applicationEntries = logs.entries.where(
-        (entry) => entry.source == LogSource.application,
-      );
-      expect(applicationEntries.map((entry) => entry.message), [
-        'Previous session event',
-        'Starting current session',
-      ]);
-      expect(
-        applicationEntries.map((entry) => p.normalize(entry.filePath)),
-        everyElement(p.normalize(paths.file('logs/application.jsonl'))),
-      );
-      expect(logs.entries, hasLength(3));
-      expect(
-        logs.entries.singleWhere((entry) => entry.source == LogSource.kernel),
-        same(native),
-      );
-      expect(await oldDirectory.exists(), isFalse);
-      await logs.refresh();
-      expect(logs.entries, hasLength(3));
-    },
-  );
+  test('restored startup history stays ordered and moving logs replaces its snapshot', () async {
+    logs.dispose();
+    await application.close();
+    application.dispose();
+    final paths = AppPaths(p.join(temp.path, 'restarted-app'));
+    final file = File(paths.file('logs/application.jsonl'));
+    await file.parent.create(recursive: true);
+    await file.writeAsString(
+      '${jsonEncode({'version': 1, 'time': '2026-11-28T08:00:00Z', 'level': 'info', 'module': 'application', 'message': 'Previous session event'})}\n',
+    );
+    application = AppLogService(paths: paths);
+    logs = LogService(
+      application: application,
+      kernelRoot: () => kernelPath,
+      steamRoot: () => steam.path,
+    );
+    application.record(
+      LogLevel.info,
+      'application',
+      'Starting current session',
+    );
+    await application.initialize();
+    expect(logs.entries.map((entry) => entry.message), [
+      'Previous session event',
+      'Starting current session',
+    ]);
+    await write('opensteamtool/main.log', kernelLine('Native event retained'));
+    await logs.refresh();
+    final native = logs.entries.singleWhere(
+      (entry) => entry.source == LogSource.kernel,
+    );
+    await application.flush();
+    final oldDirectory = Directory(paths.root);
+    final destination = p.join(temp.path, 'moved-application-data');
+    await oldDirectory.rename(destination);
+    paths.configureBasePath(destination);
+    await application.reopen();
+    final applicationEntries = logs.entries.where(
+      (entry) => entry.source == LogSource.application,
+    );
+    expect(applicationEntries.map((entry) => entry.message), [
+      'Previous session event',
+      'Starting current session',
+    ]);
+    expect(
+      applicationEntries.map((entry) => p.normalize(entry.filePath)),
+      everyElement(p.normalize(paths.file('logs/application.jsonl'))),
+    );
+    expect(logs.entries, hasLength(3));
+    expect(
+      logs.entries.singleWhere((entry) => entry.source == LogSource.kernel),
+      same(native),
+    );
+    expect(await oldDirectory.exists(), isFalse);
+    await logs.refresh();
+    expect(logs.entries, hasLength(3));
+  });
 
   test('keeps UTF-8 and an unfinished line across multiple appends', () async {
     final file = await write('cloud_redirect.log', '');
@@ -353,68 +347,65 @@ void main() {
     expect(logs.entries.single.message, 'New record');
   });
 
-  test(
-    'uses the live dedicated bridge then follows its saved copy without duplicates',
-    () async {
-      kernelPath = p.join(temp.path, 'Dedicated');
-      final marker = await write(
-        '.launcher-runtime/42/runtime.ready',
-        '',
-        root: kernelPath,
-      );
-      await write(
-        'opensteamtool/main.log',
-        kernelLine('Dedicated main'),
-        root: kernelPath,
-      );
-      await write(
-        'opensteamtool/manifest.log',
-        kernelLine('Stale saved module'),
-        root: kernelPath,
-      );
-      final live = await write(
-        'opensteamtool/manifest.log',
-        kernelLine('Live module'),
-      );
-      final liveCloud = await write(
-        'cloud_redirect.log',
-        '[12:35:01] Live cloud\n',
-      );
-      await logs.refresh();
-      expect(
-        logs.entries.any((entry) => entry.message.contains('Stale')),
-        isFalse,
-      );
-      expect(logs.entries, hasLength(3));
+  test('uses the live dedicated bridge then follows its saved copy without duplicates', () async {
+    kernelPath = p.join(temp.path, 'Dedicated');
+    final marker = await write(
+      '.launcher-runtime/42/runtime.ready',
+      '',
+      root: kernelPath,
+    );
+    await write(
+      'opensteamtool/main.log',
+      kernelLine('Dedicated main'),
+      root: kernelPath,
+    );
+    await write(
+      'opensteamtool/manifest.log',
+      kernelLine('Stale saved module'),
+      root: kernelPath,
+    );
+    final live = await write(
+      'opensteamtool/manifest.log',
+      kernelLine('Live module'),
+    );
+    final liveCloud = await write(
+      'cloud_redirect.log',
+      '[12:35:01] Live cloud\n',
+    );
+    await logs.refresh();
+    expect(
+      logs.entries.any((entry) => entry.message.contains('Stale')),
+      isFalse,
+    );
+    expect(logs.entries, hasLength(3));
 
-      final saved = await live.copy(
-        p.join(kernelPath, 'opensteamtool/manifest.log'),
-      );
-      await liveCloud.copy(p.join(kernelPath, 'cloud_redirect.log'));
-      await marker.delete();
-      await live.writeAsString(
-        kernelLine('Restored unrelated Steam module'),
-        flush: true,
-      );
-      await logs.refresh();
-      expect(logs.entries, hasLength(3));
-      expect(
-        logs.entries.every((entry) => p.isWithin(kernelPath, entry.filePath)),
-        isTrue,
-      );
-      await saved.writeAsString(
-        kernelLine('Saved module continuation'),
-        mode: FileMode.append,
-        flush: true,
-      );
-      await logs.refresh();
-      expect(logs.entries.last.message, endsWith('Saved module continuation'));
-      expect(
-        p.normalize(logs.entries.last.filePath),
-        p.normalize(saved.absolute.path),
-      );
-    },
-  );
+    final saved = await live.copy(
+      p.join(kernelPath, 'opensteamtool/manifest.log'),
+    );
+    await liveCloud.copy(p.join(kernelPath, 'cloud_redirect.log'));
+    await marker.delete();
+    await live.writeAsString(
+      kernelLine('Restored unrelated Steam module'),
+      flush: true,
+    );
+    await logs.refresh();
+    expect(logs.entries, hasLength(3));
+    expect(
+      logs.entries.every((entry) => p.isWithin(kernelPath, entry.filePath)),
+      isTrue,
+    );
+    await saved.writeAsString(
+      kernelLine('Saved module continuation'),
+      mode: FileMode.append,
+      flush: true,
+    );
+    await logs.refresh();
+    expect(logs.entries.last.message, endsWith('Saved module continuation'));
+    expect(
+      p.normalize(logs.entries.last.filePath),
+      p.normalize(saved.absolute.path),
+    );
+  });
 
   test(
     'reads only known log files and reports an unreadable log separately',
@@ -482,65 +473,55 @@ void main() {
     },
   );
 
-  test(
-    'hidden viewers pause native polling and resume once while application logs stay live',
-    () async {
-      final file = await write(
-        'cloud_redirect.log',
-        '[12:35:01] Before hide\n',
-      );
-      logs.dispose();
-      final reader = _PollingLogs(
-        application: application,
-        kernelRoot: () => kernelPath,
-        steamRoot: () => steam.path,
-      );
-      logs = reader;
-      await _withPollingTimers((timers) async {
-        logs.start();
-        logs.start();
-        await reader.latestRefresh;
-        expect(reader.refreshRequests, 1);
-        final original = timers.single;
-        expect(original.interval, const Duration(seconds: 1));
+  test('hidden viewers pause native polling and resume once while application logs stay live', () async {
+    final file = await write('cloud_redirect.log', '[12:35:01] Before hide\n');
+    logs.dispose();
+    final reader = _PollingLogs(
+      application: application,
+      kernelRoot: () => kernelPath,
+      steamRoot: () => steam.path,
+    );
+    logs = reader;
+    await _withPollingTimers((timers) async {
+      logs.start();
+      logs.start();
+      await reader.latestRefresh;
+      expect(reader.refreshRequests, 1);
+      final original = timers.single;
+      expect(original.interval, const Duration(seconds: 1));
 
-        logs.setForeground(false);
-        expect(original.isActive, isFalse);
-        await file.writeAsString(
-          '[12:35:02] While hidden\n',
-          mode: FileMode.append,
-          flush: true,
-        );
-        original.fire();
-        application.record(
-          LogLevel.info,
-          'fixture',
-          'Application while hidden',
-        );
-        await application.flush();
-        expect(reader.refreshRequests, 1);
-        expect(logs.entries.map((entry) => entry.message), [
-          'Before hide',
-          'Application while hidden',
-        ]);
-        final persisted = await File(
-          application.paths.file('logs/application.jsonl'),
-        ).readAsString();
-        expect(persisted, contains('Application while hidden'));
+      logs.setForeground(false);
+      expect(original.isActive, isFalse);
+      await file.writeAsString(
+        '[12:35:02] While hidden\n',
+        mode: FileMode.append,
+        flush: true,
+      );
+      original.fire();
+      application.record(LogLevel.info, 'fixture', 'Application while hidden');
+      await application.flush();
+      expect(reader.refreshRequests, 1);
+      expect(logs.entries.map((entry) => entry.message), [
+        'Before hide',
+        'Application while hidden',
+      ]);
+      final persisted = await File(
+        application.paths.file('logs/application.jsonl'),
+      ).readAsString();
+      expect(persisted, contains('Application while hidden'));
 
-        logs.setForeground(true);
-        logs.setForeground(true);
-        await reader.latestRefresh;
-        expect(reader.refreshRequests, 2);
-        expect(logs.entries.last.message, 'While hidden');
-        expect(timers.where((timer) => timer.isActive), hasLength(1));
-        timers.last.fire();
-        await reader.latestRefresh;
-        expect(reader.refreshRequests, 3);
-        logs.stop();
-      });
-    },
-  );
+      logs.setForeground(true);
+      logs.setForeground(true);
+      await reader.latestRefresh;
+      expect(reader.refreshRequests, 2);
+      expect(logs.entries.last.message, 'While hidden');
+      expect(timers.where((timer) => timer.isActive), hasLength(1));
+      timers.last.fire();
+      await reader.latestRefresh;
+      expect(reader.refreshRequests, 3);
+      logs.stop();
+    });
+  });
 
   test('hidden start defers polling and stop prevents restoration', () async {
     logs.dispose();

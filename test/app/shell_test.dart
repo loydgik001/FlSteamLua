@@ -4,6 +4,7 @@ import 'package:fl_steam_lua/app/presentation/update_release_sheet.dart'
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:fl_steam_lua/app/app_services.dart';
@@ -17,6 +18,7 @@ import 'package:fl_steam_lua/features/cloud/cloud_worker.dart';
 import 'package:fl_steam_lua/features/content_sources/content_import_dialog.dart';
 import 'package:fl_steam_lua/features/content_sources/content_source_registry.dart';
 import 'package:fl_steam_lua/features/family_sharing/family_sharing_page.dart';
+import 'package:fl_steam_lua/features/key_cache/key_cache_service.dart';
 import 'package:fl_steam_lua/features/logs/logs_page.dart';
 import 'package:fl_steam_lua/features/patching/game_patch_navigation_page.dart';
 import 'package:fl_steam_lua/features/store/store_service.dart';
@@ -125,6 +127,43 @@ class _ColdStartServices extends AppServices {
     kernelRoot: () => kernel.installRoot,
     capabilityProbe: (_) async => const CloudPluginCapabilities(),
     processReader: () async => [],
+  );
+}
+
+class _ConfigurationKeyCache extends KeyCacheService {
+  _ConfigurationKeyCache({required super.paths, required super.settings})
+    : _ioZone = Zone.current,
+      super(
+        assetLoader: (asset) => File(asset).readAsString(encoding: utf8),
+        protect: (value) => base64Encode(utf8.encode(value)),
+        unprotect: (value) => utf8.decode(base64Decode(value)),
+      );
+
+  final Zone _ioZone;
+  final removal = Completer<void>();
+
+  @override
+  Future<void> removeIncompatibleConfiguration() => _ioZone.run(() async {
+    try {
+      await super.removeIncompatibleConfiguration();
+      removal.complete();
+    } catch (error, stack) {
+      removal.completeError(error, stack);
+      rethrow;
+    }
+  });
+}
+
+class _ConfigurationServices extends _ShellServices {
+  _ConfigurationServices(super.paths) {
+    super.keyCache.dispose();
+  }
+
+  @override
+  _ConfigurationKeyCache get keyCache => _keyCache;
+  late final _keyCache = _ConfigurationKeyCache(
+    paths: paths,
+    settings: settings,
   );
 }
 
@@ -385,6 +424,95 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
       await tester.pumpAndSettle();
       expect(find.text('启动时有 1 项配置未能完成，可查看详情。'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'incompatible database configuration is removed only after confirmation',
+    (tester) async {
+      final config = File('${root.path}/data/key-cache-subscriptions.json');
+      final previous = base64Encode(
+        utf8.encode(jsonEncode({'sources': <Object>[]})),
+      );
+      final app = (await tester.runAsync(() async {
+        await services.shutdown();
+        services.dispose();
+        final fixture = _ConfigurationServices(AppPaths(root.path));
+        services = fixture;
+        await fixture.settings.load();
+        await config.parent.create(recursive: true);
+        await config.writeAsString(previous, encoding: utf8);
+        return fixture;
+      }))!;
+      await mount(tester);
+      expect(find.byType(AlertDialog), findsNothing);
+      await tester.runAsync(
+        () => expectLater(
+          app.keyCache.load(),
+          throwsA(isA<KeyCacheConfigurationException>()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('数据库源配置不兼容'), findsOneWidget);
+      expect(
+        find.textContaining('key-cache-subscriptions.json'),
+        findsOneWidget,
+      );
+      expect(
+        await tester.runAsync(() => config.readAsString(encoding: utf8)),
+        previous,
+      );
+      await tester.tap(find.text('暂不处理'));
+      await tester.pumpAndSettle();
+      services.notifyListeners();
+      await tester.runAsync(
+        () => expectLater(
+          app.keyCache.load(),
+          throwsA(isA<KeyCacheConfigurationException>()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(app.keyCache.removal.isCompleted, isFalse);
+      expect(
+        await tester.runAsync(() => config.readAsString(encoding: utf8)),
+        previous,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      final restarted = (await tester.runAsync(() async {
+        await services.shutdown();
+        services.dispose();
+        final fixture = _ConfigurationServices(AppPaths(root.path));
+        services = fixture;
+        await fixture.settings.load();
+        await expectLater(
+          fixture.keyCache.load(),
+          throwsA(isA<KeyCacheConfigurationException>()),
+        );
+        return fixture;
+      }))!;
+      await mount(tester);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('移除旧配置'));
+      await tester.pump();
+      await tester.runAsync(
+        () => restarted.keyCache.removal.future.timeout(
+          const Duration(seconds: 5),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await tester.runAsync(config.exists), isFalse);
+      expect(restarted.keyCache.configurationError, isNull);
+      expect(restarted.keyCache.subscriptions.map((source) => source.id), [
+        'default',
+        'steam-toolbox',
+      ]);
+      expect(find.text('已移除旧配置，内置数据库源已恢复。'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

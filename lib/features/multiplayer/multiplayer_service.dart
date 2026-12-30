@@ -1011,6 +1011,17 @@ class MultiplayerService extends ChangeNotifier {
       final task = opening = _beginRoomTask(host ? _text.mpHost : _text.mpJoin);
       tasks.addListener(cancelOpening);
       cancelOpening();
+      operation.captureDiagnostics(plugin!, (message) {
+        if (opening case final pending?) {
+          pending.log(message, warning: true);
+        } else {
+          applicationLog?.record(
+            LogLevel.warning,
+            _logModule,
+            '${host ? _text.mpHost : _text.mpJoin} · $message',
+          );
+        }
+      });
       task.log(_operationInfo(plugin!, 'start'));
       task.report(_text.mpOpening);
       if (host && sharingPorts) {
@@ -1053,11 +1064,6 @@ class MultiplayerService extends ChangeNotifier {
       if (!operation.cancelled) {
         error = _reason(e);
         if (opening == null && started != null) {
-          applicationLog?.record(
-            LogLevel.error,
-            'multiplayer:${plugin!.id}',
-            _diagnostic(error!),
-          );
           _reportIssue(plugin!.name.get(_text.localeName), error!);
         }
       }
@@ -1069,9 +1075,7 @@ class MultiplayerService extends ChangeNotifier {
           tasks.cancelManual(pending);
           error = null;
         } else {
-          final message = _diagnostic(error!);
-          pending.log(message);
-          tasks.fail(pending, message);
+          tasks.fail(pending, _diagnostic(error!));
         }
       }
       _session = null;
@@ -1194,6 +1198,8 @@ class MultiplayerService extends ChangeNotifier {
         if (offers.any((o) => o.failed && !previous.contains(o)) ||
             listEquals(previous, offers) && offers.any((o) => o.failed)) {
           error = 'bind';
+        } else if (error == 'bind') {
+          error = null;
         }
       case 'chat':
         if (messages.length >= 200) messages.removeAt(0);
@@ -1339,6 +1345,13 @@ class MultiplayerService extends ChangeNotifier {
       // Managed providers can open the same on-disk node as a room or login.
       if (previous != null) await previous;
       if (query.cancelled) return;
+      query.captureDiagnostics(plugin!, (message) {
+        applicationLog?.record(
+          LogLevel.warning,
+          _logModule,
+          'account · $message',
+        );
+      });
       final event = await query.query() as JsonObject;
       if (query != _statusQuery) return;
       _identities[provider.id] = MultiplayerIdentity.fromJson(event);
@@ -1347,7 +1360,7 @@ class MultiplayerService extends ChangeNotifier {
       _identities.remove(provider.id);
       applicationLog?.record(
         LogLevel.warning,
-        'multiplayer:${plugin!.id}',
+        _logModule,
         _diagnostic(_reason(e)),
       );
     } finally {
@@ -1386,12 +1399,12 @@ class MultiplayerService extends ChangeNotifier {
       await _runTask(label, operation, (operation, task) async {
         if (_readingIdentity != null) await _readingIdentity;
         if (operation.cancelled) return;
+        JsonObject? response;
         await for (final event in operation.events()) {
           if (operation.cancelled) return;
           switch (event['event']) {
-            case 'account':
-              _identities[provider.id] = MultiplayerIdentity.fromJson(event);
-              return;
+            case 'account' || 'error':
+              response = event;
             case 'authorize':
               final url = Uri.parse(event['url'] as String);
               if (!(url.scheme == 'https' &&
@@ -1404,13 +1417,16 @@ class MultiplayerService extends ChangeNotifier {
               authorization = url;
               _publish();
               await openAuthorization();
-            case 'error':
-              throw MultiplayerFailure(event['code'] as String);
             default:
               throw const MultiplayerFailure('protocol');
           }
         }
-        if (!operation.cancelled) throw const MultiplayerFailure('exited');
+        if (operation.cancelled) return;
+        if (response == null) throw const MultiplayerFailure('exited');
+        if (response['event'] == 'error') {
+          throw MultiplayerFailure(response['code'] as String);
+        }
+        _identities[provider.id] = MultiplayerIdentity.fromJson(response);
       });
     } on TaskCancelled {
       error = null;
