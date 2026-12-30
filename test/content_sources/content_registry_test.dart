@@ -108,14 +108,23 @@ void main() {
   late _Runner runner;
   late MockClient client;
   var downloadedScript = '';
+  var templateLineEnding = '\n';
+  Future<String> loadAsset(String path) async {
+    final text = await File(path).readAsString(encoding: utf8);
+    return path.startsWith('assets/content_source_templates/')
+        ? text.replaceAll('\r\n', '\n').replaceAll('\n', templateLineEnding)
+        : text;
+  }
+
   setUp(() async {
+    templateLineEnding = '\n';
     directory = await Directory.systemTemp.createTemp('fl-content-registry-');
     final paths = AppPaths(directory.path);
     settings = SettingsStore(paths);
     subscriptions = KeyCacheService(
       paths: paths,
       settings: settings,
-      assetLoader: (path) => File(path).readAsString(encoding: utf8),
+      assetLoader: loadAsset,
       protect: (text) => text,
       unprotect: (text) => text,
     );
@@ -130,13 +139,13 @@ void main() {
       runner: runner,
       secrets: _Secrets(),
       client: client,
-      assetLoader: (path) => File(path).readAsString(encoding: utf8),
+      assetLoader: loadAsset,
     );
     registry = ContentSourceRegistry(
       manifests: scripts,
       keyCache: subscriptions,
       settings: settings,
-      assetLoader: (path) => File(path).readAsString(encoding: utf8),
+      assetLoader: loadAsset,
     );
     await registry.initialize();
   });
@@ -257,31 +266,34 @@ void main() {
   test(
     'blank and configured templates create independent ordinary sources',
     () async {
-      for (final entry in {
-        'database': ContentSourceKind.database,
-        'query': ContentSourceKind.query,
-        'key_subscription': ContentSourceKind.database,
-        'repository': ContentSourceKind.query,
-      }.entries) {
-        final asset = 'assets/content_source_templates/${entry.key}.js';
-        final first = await registry.createFromTemplate(
-          asset,
-          name: 'Custom ${entry.key}',
-        );
-        final second = await registry.createFromTemplate(asset);
-        expect(first.kind, entry.value);
-        expect(second.kind, entry.value);
-        expect(first.id, isNot(second.id));
-        expect(first.name, 'Custom ${entry.key}');
-        expect(first.builtIn, isFalse);
-        expect(second.builtIn, isFalse);
-        expect(registry.source(first.id).name, first.name);
-        await registry.remove(first.id);
-        expect(
-          registry.sources.any((source) => source.id == first.id),
-          isFalse,
-        );
-        expect(registry.source(second.id).id, second.id);
+      for (final lineEnding in ['\n', '\r\n']) {
+        templateLineEnding = lineEnding;
+        for (final entry in {
+          'database': ContentSourceKind.database,
+          'query': ContentSourceKind.query,
+          'key_subscription': ContentSourceKind.database,
+          'repository': ContentSourceKind.query,
+        }.entries) {
+          final asset = 'assets/content_source_templates/${entry.key}.js';
+          final first = await registry.createFromTemplate(
+            asset,
+            name: 'Custom ${entry.key}',
+          );
+          final second = await registry.createFromTemplate(asset);
+          expect(first.kind, entry.value);
+          expect(second.kind, entry.value);
+          expect(first.id, isNot(second.id));
+          expect(first.name, 'Custom ${entry.key}');
+          expect(first.builtIn, isFalse);
+          expect(second.builtIn, isFalse);
+          expect(registry.source(first.id).name, first.name);
+          await registry.remove(first.id);
+          expect(
+            registry.sources.any((source) => source.id == first.id),
+            isFalse,
+          );
+          expect(registry.source(second.id).id, second.id);
+        }
       }
     },
   );

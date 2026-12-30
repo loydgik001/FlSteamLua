@@ -3,6 +3,20 @@
 各版本先列出中文说明，再列出英文说明。发布说明取自对应的版本章节。
 Each release lists Chinese notes first, followed by English.
 
+## [0.1.49] - 2026-12-30
+
+### 中文
+
+#### 修复
+
+- 修复采用 Windows 换行格式的模板无法创建内容源的问题。
+
+### English
+
+#### Fixed
+
+- Fixed content-source creation from templates using Windows line endings.
+
 ## [0.1.48] - 2026-12-30
 
 ### 中文

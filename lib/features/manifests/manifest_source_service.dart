@@ -690,7 +690,7 @@ class ManifestSourceService extends ChangeNotifier {
       id = '${template.id}_${++suffix}';
     }
     script = script.replaceFirst(
-      RegExp(r'^\s*//\s*@id\s+[^\r\n]+', multiLine: true),
+      RegExp(r'^[ \t]*//[ \t]*@id[ \t]+[^\r\n]+', multiLine: true),
       '// @id $id',
     );
     if (name != null) {
@@ -698,7 +698,7 @@ class ManifestSourceService extends ChangeNotifier {
         throw const FormatException('Invalid content source name');
       }
       script = script.replaceFirst(
-        RegExp(r'^\s*//\s*@name\s+[^\r\n]+', multiLine: true),
+        RegExp(r'^[ \t]*//[ \t]*@name[ \t]+[^\r\n]+', multiLine: true),
         '// @name ${name.trim()}',
       );
     }
